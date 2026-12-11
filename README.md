@@ -23,8 +23,6 @@ Write code, watch machines run it, and learn ideas you'll use everywhere: with a
 
 ## The story
 
-<img src="docs/media/meridian.jpg" alt="MERIDIAN, the city run by one server" width="100%">
-
 **MERIDIAN** was one city run by one server. Trucks, power and water all ran on one program, until a single bad message crashed it, and every machine lost its orders.
 
 You wake up in the valley outside the dead city. A few survivors, a broken camp, a pile of scrap and **HUB**, the camp's old maintenance assistant. The machines still work. They just need someone to tell them what to do.
@@ -33,30 +31,65 @@ You wake up in the valley outside the dead city. A few survivors, a broken camp,
 
 ---
 
-## How it plays
+## You write the code. The world runs it.
 
-> **Find a problem. Write code. Watch the camp change.**
+<img src="docs/media/code-running.gif" alt="A cart running the player's loop: the highlighted line moves as the cart drives to the scrap pile and the shelter" width="100%">
 
-<img src="docs/media/camp-growth.gif" alt="The camp growing as carts run the player's code" width="100%">
+The player's program runs **live in the 3D world**. Watch the highlighted line move as the cart drives, picks up and drops; the panel under the editor shows every step it took, and you can pause, step one line at a time or rewind.
 
-Every mission is a real problem in the camp, not an exercise: a cart that stops halfway, a storehouse that overflows, a camp that goes dark at night. You fix it by programming the machines, and the world runs your program in front of you.
+Every mission is a real problem in the camp, not an exercise: a cart that stops halfway, a storehouse that overflows, a camp that goes dark at night. You fix it with code.
+
+---
+
+## From cards to real code
+
+Each chapter adds one programming idea, always because the camp needs it.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/cards.jpg" alt="Programming a cart with instruction cards"></td>
-    <td width="50%"><img src="docs/media/night-if.jpg" alt="Text code with an if statement that turns on floodlights at night"></td>
+    <td width="50%"><img src="docs/media/code-sequence.jpg" alt="Instruction cards: go to scrap pile, go to hub, pick up materials, drop all"></td>
+    <td width="50%"><img src="docs/media/code-loops.jpg" alt="Cards inside a repeat 4 times block"></td>
   </tr>
   <tr>
-    <td><b>Start with cards.</b> Beginners snap instruction cards together, with no syntax to get wrong.</td>
-    <td><b>Graduate to real code.</b> The same program as text, with autocomplete, live errors, step-by-step debugging and rewind.</td>
+    <td><b>1 · Sequence.</b> The cart's cards are jumbled: it drives to the hub before it picks anything up. Put the steps in the right order.<br><sub>Real life: a recipe, or directions to a place.</sub></td>
+    <td><b>2 · Loops.</b> One trip is not enough. Wrap the cards in <code>repeat 4 times</code> and the cart keeps the camp supplied by itself.<br><sub>Real life: delivery routes, a factory line.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/scan.jpg" alt="A scout buggy scanning the valley for resources"></td>
-    <td><img src="docs/media/big-camp.jpg" alt="A large settlement run by the player's programs"></td>
+    <td><img src="docs/media/code-variables.jpg" alt="The same program as text code with a trip counter"></td>
+    <td><img src="docs/media/code-conditions.jpg" alt="repeat 3 times with if hub is full inside"></td>
   </tr>
   <tr>
-    <td><b>Explore the valley.</b> Send scouts out, scan for resources and decide what the camp builds next.</td>
-    <td><b>Grow a city.</b> Line by line, a broken camp becomes a settlement that runs itself.</td>
+    <td><b>3 · Cards become text.</b> The same program, now as real code, with autocomplete and live error messages, plus a variable that counts the trips.<br><sub>Real life: a step counter, a scoreboard.</sub></td>
+    <td><b>4 · Conditions.</b> The hub is almost full. <code>if hub is full:</code> sends the cart somewhere else instead of piling cargo up.<br><sub>Real life: traffic lights, thermostats.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/code-functions.jpg" alt="function haul(source, dest) and function pick_dest() with return"></td>
+    <td><img src="docs/media/code-lists.jpg" alt="set piles to a list and for each pile in piles: haul(pile, dest)"></td>
+  </tr>
+  <tr>
+    <td><b>5 · Functions.</b> <code>haul(source, dest)</code> is written once and reused; <code>pick_dest()</code> <b>returns</b> where to go.<br><sub>Real life: a checklist you follow every time.</sub></td>
+    <td><b>6 · Lists & for each.</b> One loop visits every scrap pile: <code>for each pile in piles: haul(pile, dest)</code>.<br><sub>Real life: going through a to-do list.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/code-debugging.jpg" alt="The running line highlighted, with the step trace under the editor"></td>
+    <td><img src="docs/media/concept-conditions.jpg" alt="Concept card: conditions in the game and in real life"></td>
+  </tr>
+  <tr>
+    <td><b>7 · Debugging.</b> The cart goes to the wrong place? Step through the program, watch each line light up and read the trace.<br><sub>Real life: finding why something broke.</sub></td>
+    <td><b>Every concept, in real life.</b> Each idea comes with a card that links the code back to the world outside the game.</td>
+  </tr>
+</table>
+
+Later chapters add **logs and monitoring**, **error handling** (`try / error`, so a cart has a plan B), **encoding** and **delegating** work to other people in the camp.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/binary.jpg" alt="Binary signal encoder puzzle"></td>
+    <td width="50%"><img src="docs/media/logic-gates.jpg" alt="Logic gates circuit puzzle"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Binary:</b> flip bits to send the right frequency</td>
+    <td align="center"><b>Logic gates:</b> wire AND / OR / NOT chips to power the coils</td>
   </tr>
 </table>
 
@@ -67,7 +100,7 @@ Every mission is a real problem in the camp, not an exercise: a cart that stops 
 <table>
   <tr>
     <td width="50%"><img src="docs/media/ask-hub.jpg" alt="HUB explaining why the cart stops"></td>
-    <td width="50%"><img src="docs/media/hub-arabic.jpg" alt="HUB answering a question in Arabic"></td>
+    <td width="50%"><img src="docs/media/hub-chat.jpg" alt="HUB answering in Arabic and English next to the player code"></td>
   </tr>
 </table>
 
@@ -90,38 +123,10 @@ flowchart LR
     A <--> S[(Memory<br/>SQLite + summaries)]
 ```
 
+
 ---
 
-## Programming is a way of thinking
-
-REBOOT teaches concepts, not syntax trivia. Each one shows up as something the camp needs, and each one is something you already use in real life.
-
-<img src="docs/media/concept-conditions.jpg" alt="Conditions: in the game, if hub is full go to warehouse; in real life, traffic lights and thermostats" width="100%">
-
-| Concept | In the camp | In real life |
-|---|---|---|
-| **Sequence** | Put the hauler's steps in the right order | Any recipe or set of directions |
-| **Loops** | Carts repeat a supply route on their own | Delivery routes, factory lines |
-| **Conditions** | `if hub is full: go to warehouse` | Traffic lights, thermostats |
-| **Functions** | One routine reused by every building | A checklist you follow every time |
-| **Lists & for each** | Visit every shelter in one loop | Going through a to-do list |
-| **Error handling** | A backup plan so carts don't freeze | Plan B when something fails |
-| **Monitoring** | Logs show what a machine really did | Dashboards, smoke alarms |
-| **Encoding** | Decode the radio tower's signal | QR codes, Wi-Fi, Morse code |
-| **Logic gates** | Wire the generator's circuit | Every chip in your phone |
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/binary.jpg" alt="Binary signal encoder puzzle"></td>
-    <td width="50%"><img src="docs/media/logic-gates.jpg" alt="Logic gates circuit puzzle"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Binary encoder:</b> flip bits to send the right signal</td>
-    <td align="center"><b>Logic gates:</b> wire AND / OR chips to power the coils</td>
-  </tr>
-</table>
-
-### 11 chapters
+## 11 chapters
 
 | # | Chapter | # | Chapter |
 |---|---|---|---|
