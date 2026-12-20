@@ -21,6 +21,8 @@ export const goals: Record<string, string> = {
   'use-lists': 'Put two scrap piles in a list, like a shopping list of places. Use one loop to visit both.',
   'grow-list': 'Add "north scrap pile" to the same list. Keep the loop as it is.',
   'list-sites': 'Put two building sites in a list. Use one loop to deliver materials to both.',
+  'catch-error':
+    'Include empty "roadside scrap" and wrap the haul in try / on error so Cart-1 skips it and still delivers.',
 };
 export const tips: Record<string, string> = {
   order: 'Pick up at the scrap pile, then travel to the Hub before dropping.',
@@ -42,6 +44,8 @@ export const tips: Record<string, string> = {
     'Make a piles list with scrap pile and east scrap pile. Loop for each pile in piles and haul from pile.',
   'grow-list': 'Only edit the list so it includes north scrap pile. Do not add a second loop.',
   'list-sites': 'Place two buildings first, then list their site names and loop for each site in sites.',
+  'catch-error':
+    'Put risky haul steps under try: and a backup step under on error: so Cart-1 recovers from empty roadside scrap.',
 };
 export const instructions = {
   Cards: 'Move cards with the arrows.',
@@ -67,6 +71,8 @@ const technicalGoals: Record<string, string> = {
   'use-lists': 'Store two scrap piles in a list and iterate over them with a for each loop.',
   'grow-list': 'Add "north scrap pile" to the existing list without duplicating the loop.',
   'list-sites': 'Store two construction site names in a list and supply both in one for each loop.',
+  'catch-error':
+    'Wrap the haul in try: / on error: and include empty "roadside scrap" so Cart-1 catches the failure and still delivers.',
 };
 export function lessonGoal(task: Task, mode: Mode) {
   if (mode === 'Blocks') {
@@ -85,6 +91,8 @@ export function lessonGoal(task: Task, mode: Mode) {
       return 'Click the list block and add , north scrap pile at the end. Leave the loop alone.';
     if (task === 'list-sites')
       return 'Make a list named sites with your two building site names. Loop for each site in sites.';
+    if (task === 'catch-error')
+      return 'Use "Wrap in try / on error", snap a backup block into "on error", and include roadside scrap so Cart-1 skips it and delivers.';
     if (task === 'loop')
       return 'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?';
   }
@@ -177,6 +185,33 @@ export function addToList(source: string, place: string) {
   const inner = m[2].trim();
   const next = 'set ' + m[1] + ' to [' + (inner ? inner + ', ' : '') + '"' + place + '"]';
   return source.replace(m[0], next);
+}
+/** Guided step: wrap the for-each body (or main steps after list setup) in "try: / on error:". */
+export function wrapInTry(
+  source: string,
+  recovery: 'wait 2 seconds' | 'say "Skipping empty pile"' = 'say "Skipping empty pile"',
+) {
+  const rows = source.trimEnd().split('\n');
+  const eachIdx = rows.findIndex((l) => /^for each [A-Za-z_]\w* in [A-Za-z_]\w*:$/.test(l.trim()));
+  if (eachIdx >= 0) {
+    const baseIndent = rows[eachIdx].slice(0, rows[eachIdx].search(/\S/));
+    const bodyIndent = baseIndent + '    ';
+    let end = eachIdx + 1;
+    while (end < rows.length && (!rows[end].trim() || rows[end].startsWith(bodyIndent))) end++;
+    while (end > eachIdx + 1 && !rows[end - 1].trim()) end--;
+    const body = rows.slice(eachIdx + 1, end).map((l) => (l.trim() ? '    ' + l : l));
+    const wrapped = [bodyIndent + 'try:', ...body, bodyIndent + 'on error:', bodyIndent + '    ' + recovery];
+    return [...rows.slice(0, eachIdx + 1), ...wrapped, ...rows.slice(end)].join('\n');
+  }
+  const [defs, main] = splitFunctions(source);
+  const mainRows = main ? main.split('\n') : [];
+  const head: string[] = [];
+  let i = 0;
+  while (i < mainRows.length && /^set [A-Za-z_]\w* to \[/.test(mainRows[i].trim())) head.push(mainRows[i++]);
+  const body = mainRows.slice(i).map((l) => (l.trim() ? '    ' + l : l));
+  const block = ['try:', ...body, 'on error:', '    ' + recovery].join('\n');
+  const nextMain = [...head, block].join('\n');
+  return defs ? defs + '\n\n' + nextMain : nextMain;
 }
 export function repeatRoute(source: string, count: number) {
   return (

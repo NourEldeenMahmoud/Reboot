@@ -12,9 +12,10 @@ import {
   routeToFunction,
   swapSteps,
   wrapInForEach,
+  wrapInTry,
   type Task,
 } from './pilot';
-import { isFunctionTask, isListTask } from './blockProgram';
+import { isErrorTask, isFunctionTask, isListTask } from './blockProgram';
 import './pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
@@ -65,6 +66,17 @@ const listLines: Record<string, string[]> = {
     ...actions,
   ],
 };
+const errorLines = [
+  'set piles to ["roadside scrap", "scrap pile", "east scrap pile"]',
+  'say "Skipping empty pile"',
+  'haul(pile, "warehouse")',
+  'haul(pile, dest)',
+  'go to roadside scrap',
+  'go to pile',
+  'go to warehouse',
+  'wait 2 seconds',
+  ...actions,
+];
 const counters = [
   'set trips to 0',
   'set trips to 1',
@@ -101,21 +113,25 @@ export function PilotEditor({
   const hasLoop = rows.some((l) => l.trim().startsWith('repeat '));
   const hasForEach = rows.some((l) => l.trim().startsWith('for each '));
   const hasList = rows.some((l) => /^set [A-Za-z_]\w* to \[/.test(l.trim()));
+  const hasTry = rows.some((l) => l.trim() === 'try:');
   const guard = rows.some((l) => l.trim() === 'if hub is full:');
   const fn = isFunctionTask(task);
   const list = isListTask(task);
+  const err = isErrorTask(task);
   const hasFunction = rows.some((l) => l.startsWith('function '));
   const commands = fn
     ? functionLines[task]
     : list
       ? listLines[task]
-      : task === 'variables'
-        ? ['go to east scrap pile', ...actions, ...counters]
-        : task === 'conditions'
-          ? [...actions, 'stop', 'wait 2 seconds']
-          : task === 'order' || task === 'loop'
-            ? actions
-            : siteActions;
+      : err
+        ? errorLines
+        : task === 'variables'
+          ? ['go to east scrap pile', ...actions, ...counters]
+          : task === 'conditions'
+            ? [...actions, 'stop', 'wait 2 seconds']
+            : task === 'order' || task === 'loop'
+              ? actions
+              : siteActions;
   return (
     <div className="pilot-work guided">
       <div className="pilot-tools">
@@ -151,7 +167,32 @@ export function PilotEditor({
             + Add for each site loop
           </button>
         )}
-        {task !== 'order' && !fn && !list && !hasLoop && (
+        {err && !hasTry && (
+          <select
+            aria-label="Choose a recovery action"
+            value=""
+            onChange={(e) =>
+              commit(
+                wrapInTry(source, e.target.value === 'wait' ? 'wait 2 seconds' : 'say "Skipping empty pile"'),
+              )
+            }
+          >
+            <option value="" disabled>
+              Wrap in try / on error...
+            </option>
+            <option value="say">On error, say ?Skipping empty pile?</option>
+            <option value="wait">On error, wait 2 seconds</option>
+          </select>
+        )}
+        {err && !hasList && (
+          <button onClick={() => commit(addList(source, 'piles', ['scrap pile', 'east scrap pile']))}>
+            + Add piles list
+          </button>
+        )}
+        {err && hasList && !hasForEach && (
+          <button onClick={() => commit(wrapInForEach(source, 'pile', 'piles'))}>+ Add for each loop</button>
+        )}
+        {task !== 'order' && !fn && !list && !err && !hasLoop && (
           <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
         )}
         {task === 'variables' && (
@@ -201,7 +242,7 @@ export function PilotEditor({
             useGame.getState().bump();
           }}
         >
-          ↶ Undo
+          â†¶ Undo
         </button>
       </div>
       {rows.map((raw, i) => {
@@ -267,7 +308,7 @@ export function PilotEditor({
                     disabled={swapSteps(source, i, i + d) === source}
                     onClick={() => move(i + d)}
                   >
-                    {d < 0 ? '↑' : '↓'}
+                    {d < 0 ? 'â†‘' : 'â†“'}
                   </button>
                 ))}
                 <button aria-label={'Remove step ' + (i + 1)} onClick={remove}>
@@ -283,7 +324,10 @@ export function PilotEditor({
         value=""
         onChange={(e) =>
           commit(
-            source + (source ? '\n' : '') + ((hasLoop || hasForEach) && !fn ? '    ' : '') + e.target.value,
+            source +
+              (source ? '\n' : '') +
+              ((hasLoop || hasForEach || hasTry) && !fn ? '    ' : '') +
+              e.target.value,
           )
         }
       >

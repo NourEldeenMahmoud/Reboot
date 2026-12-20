@@ -82,6 +82,7 @@ export const BLOCK_COLOURS = {
   speech: '#7355bf',
   function: '#b8456b',
   list: '#c74b2b',
+  error: '#9e3333',
   run: '#26794d',
   grid: '#adbcc1',
 } as const;

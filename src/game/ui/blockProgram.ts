@@ -7,6 +7,7 @@ export const parts = {
   collect: ['pick up materials', 'cargo'],
   drop: ['drop all', 'cargo'],
   repeat: ['repeat %1 times', 'control'],
+  forever: ['repeat forever', 'control'],
   check: ['if Hub is full', 'control'],
   stop: ['stop', 'control'],
   wait: ['wait 2 seconds', 'control'],
@@ -18,6 +19,7 @@ export const parts = {
   ret: ['return %1', 'function'],
   list: ['set %1 to list [ %2 ]', 'list'],
   each: ['for each %1 in %2', 'list'],
+  try: ['try', 'error'],
 } as const;
 /** Top-level "define" block: a named job with its own stack (Scratch's "My Blocks"). */
 export const defineLabel = ['define %1 ( %2 )', 'function'] as const;
@@ -29,6 +31,8 @@ const literals: Partial<Record<Kind, string>> = {
   wait: 'wait 2 seconds',
   count: 'set trips to trips + 1',
   check: 'if hub is full:',
+  forever: 'repeat forever:',
+  try: 'try:',
 };
 export const places = [
   'scrap pile',
@@ -36,6 +40,7 @@ export const places = [
   'warehouse',
   'building site',
   'scraps',
+  'roadside scrap',
   'east scrap pile',
   'north scrap pile',
   'solar 2 site',
@@ -45,6 +50,8 @@ const FUNCTION_TASKS = new Set(['func-define', 'func-params', 'func-return']);
 export const isFunctionTask = (task: Task) => FUNCTION_TASKS.has(task);
 const LIST_TASKS = new Set(['use-lists', 'grow-list', 'list-sites']);
 export const isListTask = (task: Task) => LIST_TASKS.has(task);
+const ERROR_TASKS = new Set(['catch-error']);
+export const isErrorTask = (task: Task) => ERROR_TASKS.has(task);
 
 export function toolbox(task: Task) {
   const focus: string[] =
@@ -60,7 +67,22 @@ export function toolbox(task: Task) {
               ? ['define', 'call', 'let', 'ret', 'check', 'repeat']
               : isListTask(task)
                 ? ['list', 'each', 'call', 'define', 'repeat']
-                : ['repeat'];
+                : isErrorTask(task)
+                  ? [
+                      'try',
+                      'say',
+                      'list',
+                      'each',
+                      'call',
+                      'define',
+                      'forever',
+                      'repeat',
+                      'wait',
+                      'let',
+                      'ret',
+                      'check',
+                    ]
+                  : ['repeat'];
   return {
     kind: 'flyoutToolbox',
     contents: [...focus, 'drive', 'collect', 'drop'].map((k) => ({ kind: 'block', type: 'cart_' + k })),
@@ -124,7 +146,8 @@ function piece(line: string): Piece {
     const place = line.slice(6);
     if (places.includes(place) || IDENT.test(place)) return make('drive', { VALUE: place });
   }
-  if (line === 'say trips' || line === 'say "Trip done!"') return make('say', { VALUE: line.slice(4) });
+  if (line === 'say trips' || line === 'say "Trip done!"' || line === 'say "Skipping empty pile"')
+    return make('say', { VALUE: line.slice(4) });
   if ((m = line.match(/^set trips to ([01])$/))) return make('set', { VALUE: Number(m[1]) });
   if ((m = line.match(/^repeat (\d+) times:$/))) return make('repeat', { VALUE: Number(m[1]) });
   if ((m = line.match(/^set ([A-Za-z_]\w*) to ([A-Za-z_]\w*)\(\)$/)))
@@ -162,7 +185,7 @@ export function readProgram(source: string): BlockProgram {
         continue;
       }
       const indent = row.search(/\S/);
-      if (indent < depth || text === 'else:') break;
+      if (indent < depth || text === 'else:' || text === 'on error:') break;
       if (indent !== depth) throw Error('Unexpected indentation');
       if (depth === 0 && FUNCTION_HEADER.test(text)) break;
       i++;
@@ -181,6 +204,10 @@ export function readProgram(source: string): BlockProgram {
       if (text.endsWith(':')) {
         step.inputs = { BODY: { block: chain(depth + 4) } };
         if (step.type === 'cart_check' && rows[i] === ' '.repeat(depth) + 'else:') {
+          i++;
+          step.inputs.OTHER = { block: chain(depth + 4) };
+        }
+        if (step.type === 'cart_try' && rows[i] === ' '.repeat(depth) + 'on error:') {
           i++;
           step.inputs.OTHER = { block: chain(depth + 4) };
         }
@@ -276,12 +303,12 @@ export function writeProgram(root: Piece, defs: Piece[] = []) {
       )
         missing = true;
       push(pad + line, b);
-      if (kind === 'repeat' || kind === 'check' || kind === 'each') {
+      if (kind === 'repeat' || kind === 'forever' || kind === 'check' || kind === 'each' || kind === 'try') {
         const body = b.inputs?.BODY?.block;
         if (!body) missing = true;
         emit(body, pad + '    ');
-        if (kind === 'check') {
-          push(pad + 'else:', b);
+        if (kind === 'check' || kind === 'try') {
+          push(pad + (kind === 'try' ? 'on error:' : 'else:'), b);
           const other = b.inputs?.OTHER?.block;
           if (!other) missing = true;
           emit(other, pad + '    ');

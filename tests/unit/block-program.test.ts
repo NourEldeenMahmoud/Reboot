@@ -180,3 +180,80 @@ it('offers list and for-each blocks in the Chapter 7 list lessons', () => {
     );
   }
 });
+
+const ERROR_PROGRAMS = [
+  `try:
+    go to roadside scrap
+    pick up materials
+    go to hub
+    drop all
+on error:
+    go to scrap pile
+    pick up materials
+    go to hub
+    drop all`,
+  `set piles to ["roadside scrap", "scrap pile", "east scrap pile"]
+for each pile in piles:
+    try:
+        go to pile
+        pick up materials
+        go to hub
+        drop all
+    on error:
+        say "Skipping empty pile"`,
+  `function haul(source, dest):
+    go to source
+    pick up materials
+    go to dest
+    drop all
+
+function pick_dest():
+    if hub is full:
+        return "warehouse"
+    else:
+        return "hub"
+
+set piles to ["roadside scrap", "scrap pile", "east scrap pile"]
+repeat forever:
+    for each pile in piles:
+        try:
+            set dest to pick_dest()
+            haul(pile, dest)
+        on error:
+            say "Skipping empty pile"`,
+];
+
+it('round-trips Chapter 8 try/on error and repeat forever with lists and functions', () => {
+  for (const source of ERROR_PROGRAMS) {
+    const { root, defs } = readProgram(source);
+    const out = writeProgram(root, defs);
+    expect(out.source).toBe(source);
+    expect(out.missing).toBe(false);
+    expect(parseProgram(out.source).diagnostics).toEqual([]);
+    expect(blocksCanShow(source)).toBe(true);
+  }
+});
+
+it('flags empty try or on error slots and rejects incomplete try blocks', () => {
+  const missingBody = readProgram('try:\n    drop all\non error:\n    say "Skipping empty pile"');
+  delete missingBody.root.next!.block!.inputs!.BODY.block;
+  expect(writeProgram(missingBody.root).missing).toBe(true);
+
+  const missingHandler = readProgram('try:\n    drop all\non error:\n    say "Skipping empty pile"');
+  delete missingHandler.root.next!.block!.inputs!.OTHER.block;
+  expect(writeProgram(missingHandler.root).missing).toBe(true);
+
+  const missingForever = readProgram('repeat forever:\n    drop all');
+  delete missingForever.root.next!.block!.inputs!.BODY.block;
+  expect(writeProgram(missingForever.root).missing).toBe(true);
+
+  expect(blocksCanShow('try:\n    drop all')).toBe(false);
+  expect(blocksCanShow('on error:\n    drop all')).toBe(false);
+});
+
+it('offers try/on error, say, list, and loop blocks in Chapter 8', () => {
+  const types = toolbox('catch-error').contents.map((b) => b.type);
+  expect(types).toEqual(
+    expect.arrayContaining(['cart_try', 'cart_say', 'cart_list', 'cart_each', 'cart_forever']),
+  );
+});

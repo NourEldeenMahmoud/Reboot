@@ -8,6 +8,7 @@ import type { Machine, Program } from '../sim/types';
 import { useGame } from '../store';
 import {
   defineLabel,
+  isErrorTask,
   isFunctionTask,
   isListTask,
   parts,
@@ -46,6 +47,7 @@ const definitions = Object.entries(parts).map(([key, [label, group]]) => {
                       dropdown([
                         ['trips', 'trips'],
                         ['Trip done!', '"Trip done!"'],
+                        ['Skipping empty pile', '"Skipping empty pile"'],
                       ]),
                     ]
                   : key === 'set' || key === 'repeat'
@@ -61,13 +63,15 @@ const definitions = Object.entries(parts).map(([key, [label, group]]) => {
                       ]
                     : [];
   const body =
-    key === 'repeat' || key === 'check' || key === 'each'
+    key === 'repeat' || key === 'forever' || key === 'check' || key === 'each' || key === 'try'
       ? { message1: '%1', args1: [{ type: 'input_statement', name: 'BODY' }] }
       : {};
   const otherwise =
     key === 'check'
       ? { message2: 'else', message3: '%1', args3: [{ type: 'input_statement', name: 'OTHER' }] }
-      : {};
+      : key === 'try'
+        ? { message2: 'on error', message3: '%1', args3: [{ type: 'input_statement', name: 'OTHER' }] }
+        : {};
   return {
     type: 'cart_' + key,
     colour: colours[group],
@@ -130,6 +134,7 @@ function wrap(ws: B.WorkspaceSvg | null, task: Task) {
   if (!ws) return;
   if (isFunctionTask(task)) return wrapInFunction(ws);
   if (isListTask(task)) return wrapInList(ws);
+  if (isErrorTask(task)) return wrapInTry(ws);
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
   const loop = task !== 'conditions';
   const first = loop ? run?.getNextBlock() : run?.getDescendants(false).find((b) => b.type === 'cart_drop');
@@ -188,6 +193,26 @@ function wrapInList(ws: B.WorkspaceSvg) {
     run.nextConnection!.connect(list.previousConnection!);
     list.nextConnection!.connect(each.previousConnection!);
     each.getInput('BODY')!.connection!.connect(first.previousConnection!);
+  } finally {
+    B.Events.setGroup(false);
+  }
+}
+// Wrap the for-each body (or When Run stack) in "try / on error", leaving "on error" for the player to fill.
+function wrapInTry(ws: B.WorkspaceSvg) {
+  const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
+  if (!run) return;
+  const each = run.getDescendants(false).find((b) => b.type === 'cart_each');
+  const targetConn = each?.getInput('BODY')?.connection ?? run.nextConnection;
+  const first = targetConn?.targetBlock();
+  if (!targetConn || !first) return;
+  B.Events.setGroup(true);
+  try {
+    first.previousConnection?.disconnect();
+    const block = ws.newBlock('cart_try');
+    block.initSvg();
+    block.render();
+    targetConn.connect(block.previousConnection!);
+    block.getInput('BODY')!.connection!.connect(first.previousConnection!);
   } finally {
     B.Events.setGroup(false);
   }
@@ -266,7 +291,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
             ? !defs.length && !!root.getNextBlock()
             : isListTask(task)
               ? !out.source.includes('for each ') && !!root.getNextBlock()
-              : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
+              : isErrorTask(task)
+                ? !out.source.includes('try:') && !!root.getNextBlock()
+                : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
       );
 
       setStatus(
@@ -324,7 +351,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
                 ? 'Turn route into a function'
                 : isListTask(task)
                   ? 'Loop over a list of piles'
-                  : 'Wrap route in Repeat'}
+                  : isErrorTask(task)
+                    ? 'Wrap in try / on error'
+                    : 'Wrap route in Repeat'}
           </button>
         )}
         <button onClick={() => handle.current?.undo(false)}>Undo</button>
@@ -349,7 +378,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
                   ? 'A define block gives a job a name. Put the steps inside it, then use a "do" block under When Run to call it.'
                   : isListTask(task)
                     ? 'A list is a shopping list of places. Use "for each" to visit every place on the list with one loop.'
-                    : 'Build a program by snapping the pieces together.'}
+                    : isErrorTask(task)
+                      ? 'Put risky steps inside "try". If a pile is empty, Cart-1 jumps to "on error" instead of stopping.'
+                      : 'Build a program by snapping the pieces together.'}
             </p>
             <ol>
               <li>Drag a block from the left.</li>

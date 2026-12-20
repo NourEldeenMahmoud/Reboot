@@ -32,6 +32,7 @@ import {
   repeatRoute,
   swapSteps,
   wrapInForEach,
+  wrapInTry,
 } from '../../src/game/ui/pilot';
 import { parseProgram } from '../../src/script';
 
@@ -70,7 +71,7 @@ describe('Concept tagging and adaptive chapter switch', () => {
     expect(ADAPTIVE_CHAPTERS['5']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['6']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['7']).toBe(true);
-    expect(ADAPTIVE_CHAPTERS['8']).toBe(false);
+    expect(ADAPTIVE_CHAPTERS['8']).toBe(true);
 
     expect(pilotTask('3', 'order')).toBe('order');
     expect(pilotTask('3', 'repair')).toBeNull();
@@ -102,7 +103,8 @@ describe('Concept tagging and adaptive chapter switch', () => {
     expect(pilotTask('7', 'grow-list')).toBe('grow-list');
     expect(pilotTask('7', 'list-sites')).toBe('list-sites');
     expect(objectiveConcept('8', 'catch-error')).toBe('error');
-    expect(pilotTask('8', 'catch-error')).toBeNull();
+    expect(pilotTask('8', 'catch-error')).toBe('catch-error');
+    expect(supportsCards('catch-error')).toBe(false);
     expect(objectiveConcept('radio', 'decode-radio')).toBe('encoding');
     expect(objectiveConcept('explore', 'order-explore')).toBe('delegation');
   });
@@ -502,6 +504,7 @@ describe('Structured editor helpers and Chapter 5 routes', () => {
       'use-lists',
       'grow-list',
       'list-sites',
+      'catch-error',
     ]) {
       expect(lessonGoal(id, 'Blocks').length).toBeGreaterThan(10);
       expect(lessonGoal(id, 'Code').length).toBeGreaterThan(10);
@@ -517,5 +520,26 @@ describe('Structured editor helpers and Chapter 5 routes', () => {
     }
     expect(grown).toContain('set piles to ["scrap pile", "east scrap pile", "north scrap pile"]');
     expect(grown).toContain('for each pile in piles:');
+
+    const tryRoute = wrapInTry(route);
+    const tryLoop = wrapInTry(looped);
+    const delayed = wrapInTry(looped, 'wait 2 seconds');
+    expect(delayed).toContain('    on error:\n        wait 2 seconds');
+    expect(canStructure(delayed)).toBe(true);
+    expect(parseProgram(delayed).diagnostics).toEqual([]);
+    for (const source of [tryRoute, tryLoop]) {
+      expect(canStructure(source)).toBe(true);
+      expect(parseProgram(source).diagnostics).toEqual([]);
+      expect(source).toContain('try:');
+      expect(source).toContain('on error:');
+      // Wrapping never auto-solves by inserting roadside scrap.
+      expect(source).not.toContain('roadside scrap');
+    }
+    expect(parseProgram(tryLoop).program.concepts.has('errors')).toBe(true);
+    expect(editorPath(child, 'catch-error', newPath())).toMatchObject({
+      effectiveLevel: 1,
+      start: 'Blocks',
+      available: ['Blocks'],
+    });
   });
 });

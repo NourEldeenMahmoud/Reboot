@@ -209,6 +209,13 @@ export function jumpToChapter(target: ChapterId): void {
     w.unlock('return-values');
     w.unlock('lists');
   }
+  // Chapter Select skips the player's Chapter 7 route. Supply a working list, without the recovery step.
+  if (target === '8' && hauler?.programId) {
+    w.setProgramSource(
+      hauler.programId,
+      'set piles to ["scrap pile", "east scrap pile"]\nfor each pile in piles:\n    go to pile\n    pick up materials\n    go to hub\n    drop all',
+    );
+  }
   // Ch 8+: Lists completed, Error Handling unlocked
   if (idx >= 7) {
     w.flags.add('used_lists');
