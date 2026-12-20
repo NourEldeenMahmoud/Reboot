@@ -31,9 +31,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const catalogPath = resolve(root, 'src/game/content/voice/hubVoiceLines.json');
-const outDir = resolve(root, 'public/assets/audio/voice/hub');
-const manifestPath = resolve(outDir, 'manifest.json');
+let catalogPath = resolve(root, 'src/game/content/voice/hubVoiceLines.json');
+let outDir = resolve(root, 'public/assets/audio/voice/hub');
+let manifestPath = resolve(outDir, 'manifest.json');
 const LANGS = ['en', 'ar'];
 const SAMPLE_RATE = 24000;
 const CHECK_MODEL = 'gemini-3.5-flash-lite';
@@ -41,10 +41,11 @@ const MAX_ATTEMPTS = 3;
 const BATCH_SIZE = 5;
 
 function parseArgs(argv) {
-  const args = { only: null, langs: LANGS, force: false, dryRun: false, verify: false, retrim: false };
+  const args = { speaker: 'hub', only: null, langs: LANGS, force: false, dryRun: false, verify: false, retrim: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--only') args.only = new Set(argv[++i].split(',').map((s) => s.trim()));
+    if (a === '--speaker') args.speaker = argv[++i].trim().toLowerCase();
+    else if (a === '--only') args.only = new Set(argv[++i].split(',').map((s) => s.trim()));
     else if (a === '--lang') args.langs = argv[++i].split(',').map((s) => s.trim());
     else if (a === '--force') args.force = true;
     else if (a === '--dry-run') args.dryRun = true;
@@ -52,6 +53,7 @@ function parseArgs(argv) {
     else if (a === '--retrim') args.retrim = true;
     else throw new Error(`Unknown argument: ${a}`);
   }
+  if (!/^[a-z0-9_-]+$/.test(args.speaker)) throw new Error(`Invalid speaker: ${args.speaker}`);
   for (const lang of args.langs) if (!LANGS.includes(lang)) throw new Error(`Unknown language: ${lang}`);
   return args;
 }
@@ -482,6 +484,9 @@ async function verifyExisting(args, catalog, manifest, checkPool) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  catalogPath = resolve(root, `src/game/content/voice/${args.speaker}VoiceLines.json`);
+  outDir = resolve(root, `public/assets/audio/voice/${args.speaker}`);
+  manifestPath = resolve(outDir, 'manifest.json');
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
   const { voice } = catalog;
   const manifest = readManifest();
