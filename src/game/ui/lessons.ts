@@ -33,6 +33,10 @@ export function recordRun(world: GameWorld, program: Program): void {
   runLog.set(key, log);
 }
 
+export function lessonAttempts(task: string, programId: string) {
+  return runLog.get(task + ':' + programId)?.runs ?? 0;
+}
+
 export function resetLessonRuns(): void {
   runLog.clear();
 }

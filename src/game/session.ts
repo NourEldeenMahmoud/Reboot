@@ -18,8 +18,8 @@ export type ChapterId = '1' | '2' | '3' | '4' | '5' | '6' | 'logs' | '7' | '8' |
 export const CHAPTER_PRESETS: Array<{ id: ChapterId; label: string; desc: string }> = [
   { id: '1', label: 'Ch 1 · Alone in the Dark', desc: 'Solo gather + Central Hub Binary puzzle' },
   { id: '2', label: 'Ch 2 · Power the Camp', desc: 'Generator Logic Gates puzzle + first settlers' },
-  { id: '3', label: 'Ch 3 · Fix the Hauler', desc: 'Stop/repair Hauler + Sequence with Cards' },
-  { id: '4', label: 'Ch 4 · Cards to Code', desc: 'Loops → Variables → Conditions on Cart-1' },
+  { id: '3', label: 'Ch 3 · Fix the Hauler', desc: 'Stop/repair Hauler + Sequence with Cart-1' },
+  { id: '4', label: 'Ch 4 · Routes & Decisions', desc: 'Loops → Variables → Conditions on Cart-1' },
   {
     id: '5',
     label: 'Ch 5 · Solve Camp Problems',

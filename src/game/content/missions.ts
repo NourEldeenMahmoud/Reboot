@@ -330,18 +330,18 @@ export const MISSIONS: MissionDef[] = [
     id: '3',
     number: '3',
     act: 'Chapter 3',
-    title: 'Fix the Hauler (Sequence & Cards)',
+    title: 'Fix the Hauler (Sequence)',
     giver: 'teo',
     pitch: '',
     brief: {
       problem: 'A runaway Hauler is stuck in an endless loop on the road and will not bring Materials.',
-      goal: 'Stop and repair Cart-1, then fix its scrambled Command Cards so it delivers to the Hub.',
+      goal: 'Stop and repair Cart-1, then fix its scrambled instructions so it delivers to the Hub.',
       learn: 'Sequence (putting commands in the exact order a machine needs).',
     },
     intro: [
       {
         speaker: 'teo',
-        text: 'Stop the runaway hauler, repair it, and we’ll teach it its first job using command cards.',
+        text: 'Stop the runaway hauler, repair it, and we’ll teach it its first job by putting steps in order.',
       },
     ],
     objectives: [
@@ -372,7 +372,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('commands');
           const p = w.addProgram('Cart-1 program', CART1_SHUFFLED, []);
           w.assignProgram(cart1(w).id, p.id);
-          w.toast('Cart-1 is fixed, but its cards got scrambled. Open its code and press Run.', 'info');
+          w.toast('Cart-1 is fixed, but its steps got scrambled. Open its code and press Run.', 'info');
         },
       },
       {
@@ -380,12 +380,12 @@ export const MISSIONS: MissionDef[] = [
         target: cartRef,
         text: 'Get Cart-1 to bring Materials to the Hub',
         howTo:
-          'Click Cart-1, press Program, reorder its cards (Scrap → Pick up → Hub → Drop), and press Run.',
+          'Click Cart-1, press Program, reorder its steps (Scrap → Pick up → Hub → Drop), and press Run.',
         highlight: 'code',
-        action: { kind: 'open-code', label: 'Open Cards' },
+        action: { kind: 'open-code', label: 'Open program' },
         done: (w) => w.flags.has('machine_delivered_hub'),
         hints: [
-          'Press Run and watch which card Cart-1 gets stuck on.',
+          'Press Run and watch which step Cart-1 gets stuck on.',
           'Cart-1 has to be at the scrap pile and pick up before it can drop anything at the hub.',
         ],
         onDone: (w) => {
@@ -404,14 +404,14 @@ export const MISSIONS: MissionDef[] = [
     id: '4',
     number: '4',
     act: 'Chapter 4',
-    title: 'Cards to Real Code',
+    title: 'Routes, Counters & Decisions',
     giver: 'hub',
     pitch: '',
     brief: {
       problem:
         'Cart-1 only carries 4 Materials per trip, loses count of trips, and crashes when the Hub is full.',
       goal: 'Deliver 16 Materials, count trips out loud, and guard against a full Hub.',
-      learn: 'Loops, Variables & Conditionals (repeat, set, and if / else in real code).',
+      learn: 'Loops, Variables & Conditionals (repeat, set, and if / else in your program).',
     },
     intro: [
       {
@@ -425,12 +425,12 @@ export const MISSIONS: MissionDef[] = [
         target: cartRef,
         text: 'Get 16 Materials delivered by Cart-1',
         highlight: 'code',
-        action: { kind: 'open-code', label: 'Open Cards' },
+        action: { kind: 'open-code', label: 'Open program' },
         done: (w, c) => w.flags.has('used_loops') && c.materialsByMachines >= 16,
         progress: (_w, c) => [Math.min(16, c.materialsByMachines), 16],
         hints: [
           'Press Run once and count how many Materials one trip brings.',
-          'Turn on Repeat above the cards, set it to 4 times, then press Run.',
+          'Repeat the whole route four times, then press Run.',
         ],
         onDone: (w) => {
           w.flags.add('text_editing');

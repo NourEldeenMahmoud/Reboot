@@ -1,3 +1,17 @@
+import { PilotEditor } from './PilotEditor';
+import {
+  canStructure,
+  lessonGoal,
+  suggestMode,
+  instructions,
+  modes,
+  pilotTask,
+  preferred,
+  tips,
+  visibleEditor,
+  type Mode,
+} from './pilot';
+import { cardsToSource } from './cards';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { formatValue, hasErrors, type Diagnostic } from '../../script';
@@ -17,7 +31,7 @@ import { closeTerminal, openLibrary } from './actions';
 import { notifyProactiveRun } from '../assistant/proactiveHooks';
 import { AssistantChatBody } from './AssistantPanel';
 import { pageOpen } from '../content/library';
-import { cardCoach, recordRun, textCoach, type CardCoach } from './lessons';
+import { lessonAttempts, cardCoach, recordRun, textCoach, type CardCoach } from './lessons';
 
 interface CodingLesson {
   badge: string;
@@ -257,22 +271,52 @@ export function Terminal({ world }: { world: GameWorld }) {
   const machine = machineId ? world.machine(machineId) : undefined;
   const program = machine?.programId ? world.program(machine.programId) : undefined;
   const textUnlocked = world.flags.has('text_editing');
-  // Cards are read from the source when the program opens or the mode changes.
-  const cards = useMemo(
-    () => (program && !program.readOnly ? sourceToCards(program.source) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [program?.id, textPref],
-  );
-
   const director = useGame((s) => s.director);
   const assistantOpen = useGame((s) => s.assistantOpen);
+  const profile = useGame((s) => s.profile);
+  const objectiveId = director?.view(world).objectives.find((o) => o.current)?.id;
+  const task =
+    machine?.name === 'Cart-1' && program && !program.readOnly
+      ? pilotTask(director?.mission?.id, objectiveId)
+      : null;
+  const key = [task, program?.id, profile.age_band, profile.experience].join('/');
+  const [choice, choose] = useState<{ key: string; mode: Mode; world: GameWorld } | null>(null);
+  const editableSource = program && !program.readOnly ? program.source : null;
+  const cards = editableSource === null ? null : sourceToCards(editableSource);
+  const simple = task === 'order' || task === 'loop';
+  const allowCards = !!cards && simple && cardsToSource(cards) === program?.source;
+  const structured = !!program && canStructure(program.source);
+  const available = (m: Mode) => m === 'Code' || (m === 'Cards' ? allowCards : structured);
+  const wanted = task
+    ? choice?.key === key && choice.world === world
+      ? choice.mode
+      : preferred(profile, task)
+    : null;
+  const mode = wanted && available(wanted) ? wanted : wanted ? 'Code' : null;
+  useEffect(() => {
+    if (!task || !mode || !machine) return;
+    visibleEditor.set(world, { machine: machine.id, task, mode });
+    return () => {
+      visibleEditor.delete(world);
+    };
+  }, [world, machine, mode, task]);
   if (!machine) return null;
   const missionIdx = director?.s.missionIndex ?? 0;
   const freePlay = director?.s.phase === 'free';
   const showCardsTab = !freePlay && missionIdx < 4 && Boolean(cards);
   const showHubTab = assistantEnabled();
-  const objectiveId = director?.view(world).objectives.find((o) => !o.done)?.id;
-  const textMode = !program || program.readOnly || !showCardsTab || (textUnlocked && textPref);
+  const textMode = mode
+    ? mode === 'Code'
+    : !program || program.readOnly || !showCardsTab || (textUnlocked && textPref);
+  const select = (m: Mode) => {
+    choose({ world, key, mode: m });
+    useGame.setState({ assistantOpen: false, toolboxOpen: false });
+    play('click');
+  };
+  const attempts = task && program ? lessonAttempts(task, program.id) : 0;
+  const needsHelp = attempts >= 3 || !!machine.runtime?.error;
+  const ready = world.flags.has('done_order') && attempts === 0 && director?.s.hintLevel === 0;
+  const suggestion = mode && suggestMode(mode, needsHelp, ready);
   const showModeTabs = Boolean(
     program && !program.readOnly && ((showCardsTab && textUnlocked) || showHubTab),
   );
@@ -300,7 +344,19 @@ export function Terminal({ world }: { world: GameWorld }) {
       )}
       <aside className="terminal" aria-label={`${machine.name} code`}>
         <TerminalHeader world={world} machine={machine} program={program} />
-        {program && !program.readOnly && (
+        {task && mode && !assistantOpen && (
+          <div className="pilot-coach">
+            <strong>{lessonGoal(task, mode)}</strong>{' '}
+            {needsHelp || director?.s.hintLevel ? tips[task] : instructions[mode]}
+            {suggestion && available(suggestion) && (
+              <button onClick={() => select(suggestion)}>
+                {needsHelp ? 'Get more help' : 'Try more freedom'} &middot; {suggestion}
+              </button>
+            )}
+            {wanted !== mode && <small> This script needs Code. Your work is preserved.</small>}
+          </div>
+        )}
+        {!task && program && !program.readOnly && (
           <LessonCoach
             world={world}
             program={program}
@@ -316,35 +372,54 @@ export function Terminal({ world }: { world: GameWorld }) {
             }}
           />
         )}
-        {showModeTabs && (
-          <div className="mode-tabs" role="tablist" aria-label="IDE view">
-            {showCardsTab && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!assistantOpen && !textMode}
-                className={!assistantOpen && !textMode ? 'on' : ''}
-                onClick={() => {
-                  useGame.setState({ assistantOpen: false });
-                  switchMode(false);
-                }}
-              >
-                <Icon name="programs" size={18} /> Cards
-              </button>
-            )}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!assistantOpen && (textMode || !showCardsTab)}
-              className={`${!assistantOpen && (textMode || !showCardsTab) ? 'on' : ''} ${!textPref && textUnlocked && showCardsTab ? 'is-new' : ''}`}
-              onClick={() => {
-                useGame.setState({ assistantOpen: false });
-                if (showCardsTab) switchMode(true);
-                else play('click');
-              }}
-            >
-              <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
-            </button>
+        {(mode || showModeTabs) && (
+          <div className={mode ? 'mode-tabs pilot-tabs' : 'mode-tabs'} role="tablist" aria-label="IDE view">
+            {mode ? (
+              modes.map((m) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!assistantOpen && mode === m}
+                  key={m}
+                  disabled={!available(m)}
+                  title={!available(m) ? 'This lesson or script needs a different editor' : instructions[m]}
+                  className={!assistantOpen && mode === m ? 'on' : ''}
+                  onClick={() => select(m)}
+                >
+                  {m}
+                </button>
+              ))
+            ) : (
+              <>
+                {showCardsTab && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!assistantOpen && !textMode}
+                    className={!assistantOpen && !textMode ? 'on' : ''}
+                    onClick={() => {
+                      useGame.setState({ assistantOpen: false });
+                      switchMode(false);
+                    }}
+                  >
+                    <Icon name="programs" size={18} /> Cards
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!assistantOpen && (textMode || !showCardsTab)}
+                  className={`${!assistantOpen && (textMode || !showCardsTab) ? 'on' : ''} ${!textPref && textUnlocked && showCardsTab ? 'is-new' : ''}`}
+                  onClick={() => {
+                    useGame.setState({ assistantOpen: false });
+                    if (showCardsTab) switchMode(true);
+                    else play('click');
+                  }}
+                >
+                  <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
+                </button>
+              </>
+            )}{' '}
             {showHubTab && (
               <button
                 type="button"
@@ -365,7 +440,16 @@ export function Terminal({ world }: { world: GameWorld }) {
           <AssistantChatBody world={world} embedded />
         ) : program ? (
           <>
-            {textMode || !cards ? (
+            {task && (mode === 'Blocks' || mode === 'Guided') ? (
+              <PilotEditor
+                key={key}
+                world={world}
+                machine={machine}
+                program={program}
+                task={task}
+                guided={mode === 'Guided'}
+              />
+            ) : textMode || !cards ? (
               <CodePane
                 key={program.id}
                 world={world}
@@ -376,7 +460,7 @@ export function Terminal({ world }: { world: GameWorld }) {
               />
             ) : (
               <CardEditor
-                key={program.id}
+                key={key}
                 world={world}
                 machine={machine}
                 program={program}
@@ -970,6 +1054,7 @@ function Controls({
     const res = world.runProgram(program.id);
     notifyProactiveRun(world, machine.name, program.source, res.diagnostics);
     if (!res.ok) {
+      if (visibleEditor.has(world)) recordRun(world, program);
       useGame
         .getState()
         .toast(

@@ -1,3 +1,4 @@
+import { visibleEditor, instructions, lessonGoal } from '../ui/pilot';
 /**
  * Pure summarizers that convert live REBOOT game state into the compact JSON shapes
  * required by the AI assistant protocol (ai-server/app/protocol.py) and
@@ -86,8 +87,7 @@ export function resolvePlayerCode(
   if (opts?.machine_id) {
     const target = opts.machine_id.trim();
     const m =
-      world.machine(target) ??
-      world.machines.find((x) => x.name.toLowerCase() === target.toLowerCase());
+      world.machine(target) ?? world.machines.find((x) => x.name.toLowerCase() === target.toLowerCase());
     if (!m) return { ok: false, error: 'machine_not_found' };
     const prog = m.programId ? world.programs.find((p) => p.id === m.programId) : undefined;
     return { ok: true, data: { owner: `machine:${m.id}`, source: prog?.source ?? '', isOrders: false } };
@@ -96,8 +96,7 @@ export function resolvePlayerCode(
   if (opts?.building_id) {
     const target = opts.building_id.trim();
     const b =
-      world.building(target) ??
-      world.buildings.find((x) => x.name.toLowerCase() === target.toLowerCase());
+      world.building(target) ?? world.buildings.find((x) => x.name.toLowerCase() === target.toLowerCase());
     if (!b) return { ok: false, error: 'building_not_found' };
     return { ok: true, data: { owner: `building:${b.id}`, source: b.codeSource ?? '', isOrders: false } };
   }
@@ -157,15 +156,12 @@ export function summarizeCurrentObjective(state: AssistantGameState): CurrentObj
 
   if (view.mission && m) {
     const currentObj =
-      view.objectives.find((o) => o.current) ??
-      view.objectives.find((o) => !o.done) ??
-      view.objectives[0];
+      view.objectives.find((o) => o.current) ?? view.objectives.find((o) => !o.done) ?? view.objectives[0];
 
     const objectiveId = currentObj?.id ?? 'none';
     const rawText = currentObj?.text ?? m.brief.goal;
     const howTo = currentObj?.howTo?.trim();
-    const objectiveText =
-      howTo && howTo !== rawText ? `${rawText} — ${howTo}` : rawText;
+    const objectiveText = howTo && howTo !== rawText ? `${rawText} — ${howTo}` : rawText;
 
     const lessonDef = objectiveId in TEXT_LESSONS ? TEXT_LESSONS[objectiveId] : undefined;
     const lesson = lessonDef
@@ -318,10 +314,7 @@ export function formatLibraryPageBody(world: GameWorld, page: LibraryEntry): str
 export function buildTurnContext(state: AssistantGameState): TurnContext {
   const { world, director } = state;
   const view = director ? director.view(world) : null;
-  const currentObj =
-    view?.objectives.find((o) => o.current) ??
-    view?.objectives.find((o) => !o.done) ??
-    null;
+  const currentObj = view?.objectives.find((o) => o.current) ?? view?.objectives.find((o) => !o.done) ?? null;
 
   let objective: string | null = null;
   if (currentObj) {
@@ -333,13 +326,15 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
     objective = 'Free play: expand and automate the camp.';
   }
 
-  const inCodeLesson = currentObj ? currentObj.id in TEXT_LESSONS : false;
-  const hasOpenEditor = Boolean(
-    state.terminalMachineId || state.terminalBuildingId || state.ordersOpen,
-  );
-  const diagRes = hasOpenEditor
-    ? summarizeDiagnostics(state)
-    : { ok: true as const, diagnostics: [] };
+  const editor = visibleEditor.get(world);
+  const pilot =
+    editor && editor.machine === state.terminalMachineId && editor.task === currentObj?.id ? editor : null;
+  if (pilot)
+    objective =
+      lessonGoal(pilot.task, pilot.mode) + ' Editor: ' + pilot.mode + '. ' + instructions[pilot.mode];
+  const inCodeLesson = pilot ? true : currentObj ? currentObj.id in TEXT_LESSONS : false;
+  const hasOpenEditor = Boolean(state.terminalMachineId || state.terminalBuildingId || state.ordersOpen);
+  const diagRes = hasOpenEditor ? summarizeDiagnostics(state) : { ok: true as const, diagnostics: [] };
 
   let openEditor: string | null = null;
   if (state.terminalMachineId) {
