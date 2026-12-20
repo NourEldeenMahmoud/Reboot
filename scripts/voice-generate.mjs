@@ -21,7 +21,7 @@
  * Every new clip is transcribed with a text model and rejected when it holds extra
  * speech or runs far too long.
  *
- * Output: public/audio/voice/hub/<lang>/<id>.mp3 and public/audio/voice/hub/manifest.json.
+ * Output: public/assets/audio/voice/hub/<lang>/<id>.mp3 and public/assets/audio/voice/hub/manifest.json.
  * Needs ffmpeg and ffprobe on PATH.
  */
 import { spawnSync } from 'node:child_process';
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const catalogPath = resolve(root, 'src/game/content/voice/hubVoiceLines.json');
-const outDir = resolve(root, 'public/audio/voice/hub');
+const outDir = resolve(root, 'public/assets/audio/voice/hub');
 const manifestPath = resolve(outDir, 'manifest.json');
 const LANGS = ['en', 'ar'];
 const SAMPLE_RATE = 24000;
