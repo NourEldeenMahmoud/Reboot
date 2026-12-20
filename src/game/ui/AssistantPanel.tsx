@@ -672,24 +672,6 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
       <HubVoiceButton connected={connected} inTerminal={inTerminal} />
       {!inTerminal && (
         <>
-          <button
-            type="button"
-            className={`asst-fab kit ${connected ? (open ? 'kit-amber' : 'kit-teal') : 'kit-steel is-offline'}`}
-            data-testid="assistant-toggle"
-            disabled={!connected}
-            aria-expanded={open}
-            aria-label={connected ? 'Ask HUB (?)' : 'HUB Assistant offline'}
-            title={connected ? 'Ask HUB (?)' : 'Assistant offline — start local ai-server to chat'}
-            onClick={() => {
-              useGame.setState((s) => ({ assistantOpen: !s.assistantOpen }));
-              play('click');
-            }}
-          >
-            <Badge speaker="hub" small />
-            <span className="asst-fab-label">{connected ? 'Ask HUB' : 'HUB Offline'}</span>
-            {connected && <kbd>?</kbd>}
-          </button>
-
           {open && connected && (
             <section className="asst-panel card" data-testid="assistant-panel" aria-label="HUB Assistant">
               <header className="asst-head">
