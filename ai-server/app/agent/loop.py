@@ -23,7 +23,7 @@ except ImportError:  # Cloudflare Python Workers cannot install langgraph's nati
 
 from app.bundled import prompt_text
 from app.agent.code_guard import CodeBlockFilter, CodeTooLong, player_code_lines
-from app.agent.guard import ReplyGuard
+from app.agent.guard import ReplyGuard, needs_review
 from app.agent.hint_ladder import HelpStep, classify, next_rung, objective_key, render_rung
 from app.agent.memory import render_memory
 from app.agent.profile import render_profile
@@ -174,10 +174,11 @@ class Agent:
             active_tool_names = self.known_tools
             active_tools = self.tools
 
-        # Buffer sensitive turns (code lessons or debugger mode) until ReplyGuard approves so a leaked solution
-        # Buffer whenever ReplyGuard is active so a rejected draft never flashes on screen
-        # before being replaced with an approved rewrite or fallback reply.
-        buffer_for_guard = self.guard is not None
+        # Review only the turns where the guard's rules apply; the rest stream straight through.
+        guard = self.guard if self.guard is not None and needs_review(message.context, session.profile, help_rung) else None
+        # Buffer reviewed turns so a rejected draft never flashes on screen before being replaced
+        # with an approved rewrite or fallback reply.
+        buffer_for_guard = guard is not None
 
         # Everything in the system prompt is stable for the whole session (static prompt, persona,
         # profile, memory), so it and the compacted history form a cacheable prefix. The routed
@@ -294,7 +295,7 @@ class Agent:
                     "outcome": "tools",
                 }
 
-            if self.guard is not None and text.strip():
+            if guard is not None and text.strip():
                 return {
                     "rounds": rounds,
                     "llm_calls": llm_calls,
@@ -355,8 +356,8 @@ class Agent:
             }
 
         async def guard_node(state: TurnState) -> dict[str, Any]:
-            assert self.guard is not None
-            verdict = await self.guard.review(
+            assert guard is not None
+            verdict = await guard.review(
                 draft=state["draft_text"],
                 player_message=message.text,
                 context=message.context,

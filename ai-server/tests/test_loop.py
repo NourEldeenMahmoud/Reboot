@@ -396,8 +396,8 @@ async def test_ui_tools_wait_for_guard_approval_and_skip_rejected_drafts():
     )
     guard = ReplyGuard(ScriptedProvider([[TextChunk('{"ok": false, "reason": "leak"}')], [TextChunk('{"ok": true}')]]))
     game = Game()
-    await Agent(provider, guard=guard).run_turn(Session("s"), msg(), game.send, game.call_tool)
-    assert game.tool_calls == [("highlight_code_line", {"line": 3})]
+    await Agent(provider, guard=guard).run_turn(Session("s"), msg(lesson=True), game.send, game.call_tool)
+    assert game.tool_calls == [("get_player_code", {}), ("highlight_code_line", {"line": 3})]
     assert game.text() == "Check line 3."
 
 
@@ -452,8 +452,8 @@ async def test_markers_in_a_rejected_draft_do_not_run():
     provider = ScriptedProvider([[TextChunk("Full answer [[highlight:9]]")], [TextChunk("Look at line 3 [[highlight:3]]")]])
     guard = ReplyGuard(ScriptedProvider([[TextChunk('{"ok": false, "reason": "leak"}')], [TextChunk('{"ok": true}')]]))
     game = Game()
-    await Agent(provider, guard=guard, ui_markers=True).run_turn(Session("s"), msg(), game.send, game.call_tool)
-    assert game.tool_calls == [("highlight_code_line", {"line": 3})]
+    await Agent(provider, guard=guard, ui_markers=True).run_turn(Session("s"), msg(lesson=True), game.send, game.call_tool)
+    assert game.tool_calls == [("get_player_code", {}), ("highlight_code_line", {"line": 3})]
     assert game.text() == "Look at line 3"
 
 

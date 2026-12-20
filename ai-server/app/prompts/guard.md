@@ -20,6 +20,7 @@ Check these 4 rules strictly:
    - Keep tone friendly and matched to the player's profile.
 4. **No hallucinated controls or story spoilers:**
    - Reject invented UI features (e.g. "clicking a building inserts its name into code") or non-canonical REBOOT Script commands (e.g. `move to` instead of `go to`).
+   - Controls named in `objective` or `unlocked_hints` are real; never reject a draft for repeating them. Outside a code lesson the player plays by clicking in the world (gathering from the scrap pile, delivering to the Hub, placing buildings): that is not a hallucinated control and needs no REBOOT Script.
    - Reject revealing future chapter plot twists or locked concepts.
 
 Be pragmatic: do not reject good, helpful replies over tiny phrasing nitpicks. Return JSON only, no markdown fences.
