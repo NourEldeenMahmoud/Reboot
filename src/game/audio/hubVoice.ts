@@ -7,11 +7,15 @@
  * is a small playback-rate change with pitch preserved, so HUB keeps one voice.
  */
 import type { AgeBand } from '../assistant/profile';
-import catalog from '../content/voice/hubVoiceLines.json';
+import heroCatalog from '../content/voice/heroVoiceLines.json';
+import hubCatalog from '../content/voice/hubVoiceLines.json';
+import maraCatalog from '../content/voice/maraVoiceLines.json';
+import teoCatalog from '../content/voice/teoVoiceLines.json';
 
 export type VoiceLang = 'en' | 'ar';
+export type VoiceSpeaker = 'hub' | 'mara' | 'teo' | 'hero';
 
-const CLIP_ROOT = '/assets/audio/voice/hub';
+const VOICE_ROOT = '/assets/audio/voice';
 
 /** Slightly slower for young players, slightly brisker for adults. */
 export const AGE_PLAYBACK_RATE: Record<AgeBand, number> = {
@@ -21,21 +25,35 @@ export const AGE_PLAYBACK_RATE: Record<AgeBand, number> = {
   '18_plus': 1.05,
 };
 
-const idByEnglish = new Map(catalog.lines.map((line) => [line.en, line.id]));
-const knownIds = new Set(catalog.lines.map((line) => line.id));
+const CATALOGS: ReadonlyArray<{ speaker: VoiceSpeaker; lines: ReadonlyArray<{ id: string; en: string }> }> = [
+  { speaker: 'hub', lines: hubCatalog.lines },
+  { speaker: 'mara', lines: maraCatalog.lines },
+  { speaker: 'teo', lines: teoCatalog.lines },
+  { speaker: 'hero', lines: heroCatalog.lines },
+];
 
-/** The clip id for a HUB line as the game shows it in English, if one exists. */
+const idByEnglish = new Map<string, string>();
+const speakerById = new Map<string, VoiceSpeaker>();
+for (const { speaker, lines } of CATALOGS) {
+  for (const line of lines) {
+    idByEnglish.set(line.en, line.id);
+    speakerById.set(line.id, speaker);
+  }
+}
+
+/** The clip id for a spoken line as the game shows it in English, if one exists. */
 export function voiceIdForText(text: string): string | null {
   return idByEnglish.get(text) ?? null;
 }
 
 export function voiceIdForNudge(reason: string): string | null {
   const id = `nudge.${reason}`;
-  return knownIds.has(id) ? id : null;
+  return speakerById.has(id) ? id : null;
 }
 
 export function clipUrl(id: string, lang: VoiceLang): string {
-  return `${CLIP_ROOT}/${lang}/${id}.mp3`;
+  const speaker = speakerById.get(id) ?? 'hub';
+  return `${VOICE_ROOT}/${speaker}/${lang}/${id}.mp3`;
 }
 
 export interface VoiceOptions {

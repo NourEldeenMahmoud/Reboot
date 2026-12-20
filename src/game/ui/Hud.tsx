@@ -492,7 +492,7 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
   );
   const cardVisible = Boolean(notice && !cinematic && !minigame && !hasPendingLearned);
   useHubSpeech(
-    (notice?.outro ?? []).filter((l) => l.speaker === 'hub').map((l) => voiceIdForText(l.text)),
+    (notice?.outro ?? []).map((l) => voiceIdForText(l.text)),
     cardVisible && notice ? `${notice.missionId}@${notice.completedAt}` : null,
   );
   if (!notice || cinematic || minigame || hasPendingLearned) return null;
@@ -1288,8 +1288,8 @@ export function SpeechCard({ world }: { world: GameWorld }) {
   const profile = useGame((s) => s.profile);
   const line = world.dialogue[0];
   const visible = Boolean(line && !briefOpen && !onboardingOpen && director?.s.phase !== 'offer');
-  const hubLine = visible && line?.speaker === 'hub' ? line.text : null;
-  useHubSpeech([hubLine && voiceIdForText(hubLine)], hubLine);
+  const spokenLine = visible && line ? line.text : null;
+  useHubSpeech([spokenLine && voiceIdForText(spokenLine)], spokenLine);
   if (!line || briefOpen || onboardingOpen || director?.s.phase === 'offer') return null;
   const c = CAST[line.speaker];
   const speakerLabel = castName(line.speaker, profile);
