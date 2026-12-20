@@ -301,10 +301,10 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                           e.stopPropagation();
                           toggleFlip(t);
                         }}
-                        title="Inspect building details"
+                        title="Details"
                         aria-label={`Details for ${d.label}`}
                       >
-                        !
+                        i
                       </button>
                       {locked ? (
                         <span className="bstore-lock-badge">Locked</span>
@@ -425,7 +425,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
             })}
           </div>
           <p className="tip">
-            Click any unlocked building to place it · Click <b>!</b> on any card to flip it for full specs.
+            Click any unlocked building to place it · Click <b>i</b> on any card to flip it for full specs.
           </p>
         </>
       )}
@@ -1268,6 +1268,14 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
           />
           <span>Easier-to-read text (wider spacing)</span>
         </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(settings.briefConceptCards)}
+            onChange={(e) => update({ briefConceptCards: e.target.checked })}
+          />
+          <span>Brief concept cards (faster for coders)</span>
+        </label>
         <div className="profile-section" data-testid="settings-profile">
           <h4>Player Profile (HUB Assistant)</h4>
           <label className="field">
@@ -1346,10 +1354,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             className="kit kit-cream"
             onClick={() => useGame.setState({ panel: 'parent-report' })}
           >
-            {(() => {
-              const labels = reportLabelsForAudience(reportAudienceForAge(profile.age_band));
-              return `${labels.buttonAr} · ${labels.buttonEn}`;
-            })()}
+            {reportLabelsForAudience(reportAudienceForAge(profile.age_band)).buttonEn}
           </button>
           <label className="toggle">
             <input
@@ -1370,7 +1375,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
               setJournalCleared(true);
             }}
           >
-            Clear learning journal · مسح سجل التعلّم
+            Clear learning journal
           </button>
           {journalCleared && <p className="profile-memory-cleared">Learning journal cleared on this device.</p>}
         </div>
@@ -1469,7 +1474,7 @@ export function PauseMenu() {
           data-testid="open-parent-report"
           onClick={() => useGame.setState({ panel: 'parent-report' })}
         >
-          {reportLabels.buttonAr} · {reportLabels.buttonEn}
+          {reportLabels.buttonEn}
         </button>
         <button
           className="kit kit-rust kit-wide"

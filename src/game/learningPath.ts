@@ -44,16 +44,16 @@ export type Concept =
 /** Concepts that CardEditor can express directly. */
 export const CARDS_CONCEPTS: ReadonlySet<Concept> = new Set<Concept>(['sequence', 'loop']);
 
-/** Explicit per-chapter switch for adaptive editors. Ch1, Ch2, and 'logs' are not adaptive. */
+/** Explicit per-chapter switch for adaptive editors. Ch1 is intro (no adaptive Cart-1 editor). */
 export const ADAPTIVE_CHAPTERS: Readonly<Record<string, boolean>> = {
+  '2': true,
   '3': true,
   '4': true,
   '5': true,
   '6': true,
   '7': true,
   '8': true,
-  radio: true,
-  explore: true,
+  '9': true,
 };
 
 export interface ObjectiveSpec {
@@ -68,38 +68,38 @@ export interface ObjectiveSpec {
 
 /** Single authoritative concept registry for every programming objective across the campaign. */
 export const OBJECTIVE_SPECS: readonly ObjectiveSpec[] = [
-  // Chapter 3 — Sequence
-  { chapter: '3', id: 'order', concept: 'sequence', cart1: true },
-  // Chapter 4 — Loops, Variables, Conditionals
-  { chapter: '4', id: 'loop', concept: 'loop', cart1: true, reuses: 'sequence' },
-  { chapter: '4', id: 'variables', concept: 'variable', cart1: true, reuses: 'loop' },
-  { chapter: '4', id: 'conditions', concept: 'condition', cart1: true, reuses: 'loop' },
-  // Chapter 5 — Camp building supply routes (Sequence + Loop reuse) & Floodlight (BuildingTerminal)
-  { chapter: '5', id: 'water', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'farm', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'warehouse', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'shelter', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'solar', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'workshop', concept: 'sequence', cart1: true, reuses: 'loop' },
-  { chapter: '5', id: 'night-lamp', concept: 'condition', cart1: false },
-  // Chapter 6 — Functions (tagged for future phases; adaptive disabled)
-  { chapter: '6', id: 'func-define', concept: 'function', cart1: true, reuses: 'sequence' },
-  { chapter: '6', id: 'func-params', concept: 'function', cart1: true, reuses: 'function' },
-  { chapter: '6', id: 'func-return', concept: 'function', cart1: true, reuses: 'condition' },
-  // Chapter 7 — Lists (tagged for future phases; adaptive disabled)
-  { chapter: '7', id: 'use-lists', concept: 'list', cart1: true, reuses: 'function' },
-  { chapter: '7', id: 'grow-list', concept: 'list', cart1: true, reuses: 'list' },
-  { chapter: '7', id: 'list-sites', concept: 'list', cart1: true, reuses: 'list' },
-  // Chapter 8 — Error handling (tagged for future phases; adaptive disabled)
-  { chapter: '8', id: 'catch-error', concept: 'error', cart1: true, reuses: 'list' },
-  // Chapter 10 — Encoding (non-Cart-1)
-  { chapter: 'radio', id: 'decode-radio', concept: 'encoding', cart1: false },
-  // Chapter 11 — Delegation (non-Cart-1)
-  { chapter: 'explore', id: 'order-explore', concept: 'delegation', cart1: false },
-  { chapter: 'explore', id: 'order-bring', concept: 'delegation', cart1: false },
-  { chapter: 'explore', id: 'order-when', concept: 'delegation', cart1: false },
-  { chapter: 'explore', id: 'find-mechanic', concept: 'delegation', cart1: false },
-  { chapter: 'explore', id: 'far-valley', concept: 'delegation', cart1: false },
+  // Chapter 2 — Sequence
+  { chapter: '2', id: 'order', concept: 'sequence', cart1: true },
+  // Chapter 3 — Loops, Variables, Conditionals
+  { chapter: '3', id: 'loop', concept: 'loop', cart1: true, reuses: 'sequence' },
+  { chapter: '3', id: 'variables', concept: 'variable', cart1: true, reuses: 'loop' },
+  { chapter: '3', id: 'conditions', concept: 'condition', cart1: true, reuses: 'loop' },
+  // Chapter 4 — Camp building supply routes (Sequence + Loop reuse) & Farm night lighting
+  { chapter: '4', id: 'water', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'farm', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'warehouse', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'shelter', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'solar', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'workshop', concept: 'sequence', cart1: true, reuses: 'loop' },
+  { chapter: '4', id: 'night-lamp', concept: 'condition', cart1: false },
+  // Chapter 5 — Functions & Logs
+  { chapter: '5', id: 'func-define', concept: 'function', cart1: true, reuses: 'sequence' },
+  { chapter: '5', id: 'func-params', concept: 'function', cart1: true, reuses: 'function' },
+  { chapter: '5', id: 'func-return', concept: 'function', cart1: true, reuses: 'condition' },
+  // Chapter 6 — Lists
+  { chapter: '6', id: 'use-lists', concept: 'list', cart1: true, reuses: 'function' },
+  { chapter: '6', id: 'grow-list', concept: 'list', cart1: true, reuses: 'list' },
+  { chapter: '6', id: 'list-sites', concept: 'list', cart1: true, reuses: 'list' },
+  // Chapter 7 — Error handling
+  { chapter: '7', id: 'catch-error', concept: 'error', cart1: true, reuses: 'list' },
+  // Chapter 8 — Radio / Encoding & Messages (non-Cart-1)
+  { chapter: '8', id: 'decode-radio', concept: 'encoding', cart1: false },
+  // Chapter 9 — Delegation (non-Cart-1)
+  { chapter: '9', id: 'order-explore', concept: 'delegation', cart1: false },
+  { chapter: '9', id: 'order-bring', concept: 'delegation', cart1: false },
+  { chapter: '9', id: 'order-when', concept: 'delegation', cart1: false },
+  { chapter: '9', id: 'find-mechanic', concept: 'delegation', cart1: false },
+  { chapter: '9', id: 'far-valley', concept: 'delegation', cart1: false },
 ] as const;
 
 const SPEC_BY_ID: ReadonlyMap<string, ObjectiveSpec> = new Map(OBJECTIVE_SPECS.map((s) => [s.id, s]));
@@ -158,6 +158,8 @@ export interface Evidence {
   helpClass?: HelpClass;
   reused: boolean;
   completed: boolean;
+  /** Whether the learner tapped the correct concept line on the first try in ConceptCard. */
+  conceptFirstTry?: boolean;
 }
 
 export interface RouteDecision {
@@ -415,7 +417,8 @@ export function editorPath(profile: LearnerProfile, task: Task, path: LearningPa
 
   if (rule.freeSwitch) {
     return {
-      available: [...modes],
+      // Experts see only the code editor; the HUB can still explain anything they ask about.
+      available: ['Code'],
       start: 'Code',
       preview: true,
       level: 4,
@@ -447,8 +450,9 @@ export function editorPath(profile: LearnerProfile, task: Task, path: LearningPa
 
   const rung = LADDER[effectiveLevel];
   const highest = Math.max(level, effectiveLevel) as Level;
-  const lowest: Level = cardsAllowed && (rule.startLevel === 0 || level === 0 || effectiveLevel === 0) ? 0 : 1;
-  const available = modesForRange(lowest, highest);
+  // Show only the editor that fits this learner right now (the current rung, plus the next rung
+  // once it is unlocked by an accepted upgrade). Lower rungs come back only through a step-down offer.
+  const available = modesForRange(effectiveLevel, highest);
 
   // Rule 2 & Rule 4: evaluate upgrade (level + 1) or step-down (level - 1) offer.
   // Only objectives completed since the last level change count, so a new rung must be

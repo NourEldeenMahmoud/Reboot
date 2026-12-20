@@ -1,25 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { MISSIONS } from '../../src/game/content/missions';
+import { getMandatoryOrderForChapter } from '../../src/game/content/workOrders';
 import { OBJECTIVE_SPECS, objectiveSpec, ordersTask, pilotTask } from '../../src/game/learningPath';
 
 // Explicitly account for world interactions, even when the HUD has no highlight.
 const worldOnly: Record<string, string> = {
   '1/gather-hub': 'Collect resources',
   '1/boot-hub': 'Boot sequence mini-game',
-  '2/gather-gen': 'Collect resources',
-  '2/start-gen': 'Generator mini-game',
-  '3/stop': 'Stop the runaway hauler',
-  '3/repair': 'Repair the hauler',
-  '6/fix-cart2': 'Use the repair kit',
-  'logs/open-report': 'Inspect the report',
-  'radio/build-comms': 'Build the tower',
-  'radio/nadia-dawn': 'Wait for arrival',
-  'explore/build-truck': 'Build the scout vehicle',
+  '1/gather-gen': 'Collect resources',
+  '1/start-gen': 'Generator mini-game',
+  '2/stop': 'Stop the runaway hauler',
+  '2/repair': 'Repair the hauler',
+  '5/fix-cart2': 'Use the repair kit',
+  '5/open-report': 'Inspect the report',
+  '8/build-comms': 'Build the tower',
+  '8/nadia-dawn': 'Wait for arrival',
+  '9/build-truck': 'Build the scout vehicle',
 };
 
 // Existing gaps only. Remove these as the corresponding editors ship.
-const pendingEditors = new Set(['6/program-workshop', 'logs/log-machine', 'logs/log-building']);
-const presentationOnly = new Set(['5/night-lamp', 'radio/decode-radio']);
+const pendingEditors = new Set(['5/program-workshop', '5/log-machine', '5/log-building']);
+const presentationOnly = new Set(['4/night-lamp', '8/decode-radio']);
+const mandatoryRequests = new Set(
+  MISSIONS.map((m) => {
+    const tpl = getMandatoryOrderForChapter(m.id);
+    return tpl ? `${m.id}/request-${tpl.id}` : '';
+  }).filter(Boolean),
+);
 
 describe('campaign learning contract (see docs/chapter-authoring.md)', () => {
   it('keeps mission, objective and learning registry IDs unambiguous', () => {
@@ -35,8 +42,26 @@ describe('campaign learning contract (see docs/chapter-authoring.md)', () => {
       ...Object.keys(worldOnly),
       ...pendingEditors,
       ...presentationOnly,
+      ...mandatoryRequests,
     ]) {
       expect(keys, 'Stale chapter registration: ' + key).toContain(key);
+    }
+  });
+
+  it('has no mandatory request in Chapter 1 and ends chapters 2..9 with their mandatory settler request objective', () => {
+    for (const mission of MISSIONS) {
+      const tpl = getMandatoryOrderForChapter(mission.id);
+      if (mission.id === '1') {
+        expect(tpl, 'Chapter 1 has no mandatory programming request (Cart-1 in Ch2 is first)').toBeUndefined();
+        const last = mission.objectives[mission.objectives.length - 1];
+        expect(last.id).toBe('start-gen');
+        continue;
+      }
+      expect(tpl, `Chapter ${mission.id} mandatory work order`).toBeDefined();
+      const last = mission.objectives[mission.objectives.length - 1];
+      expect(last.id, `Chapter ${mission.id} final objective`).toBe(`request-${tpl!.id}`);
+      expect(last.text.toLowerCase()).toContain(tpl!.speaker);
+      expect(typeof last.target).toBe('function');
     }
   });
 
@@ -46,6 +71,10 @@ describe('campaign learning contract (see docs/chapter-authoring.md)', () => {
       for (const obj of mission.objectives) {
         const key = mission.id + '/' + obj.id;
         const spec = objectiveSpec(obj.id);
+        if (mandatoryRequests.has(key)) {
+          expect(spec, key + ' is graded by workOrders, not learningPath').toBeUndefined();
+          continue;
+        }
         if (worldOnly[key] || pendingEditors.has(key)) {
           expect(spec, key + ' now has a spec, remove the old classification').toBeUndefined();
           if (worldOnly[key]) expect(obj.highlight, key).not.toBe('code');

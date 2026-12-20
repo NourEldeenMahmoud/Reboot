@@ -21,6 +21,14 @@ export interface AssistantGameState {
   codeTextMode?: boolean;
 }
 
+/** Matches ai-server/app/protocol.py `ActiveWorkOrderContext` (extra="forbid"). */
+export interface ActiveWorkOrderContext {
+  id: string;
+  goal: string;
+  failed_fixtures: string[];
+  current_code: string;
+}
+
 /** Matches ai-server/app/protocol.py `TurnContext` (extra="forbid"). */
 export interface TurnContext {
   objective: string | null;
@@ -29,6 +37,7 @@ export interface TurnContext {
   diagnostics: CompactDiagnostic[];
   in_code_lesson: boolean;
   open_editor?: string | null;
+  active_work_order?: ActiveWorkOrderContext | null;
 }
 
 export interface CompactDiagnostic {
@@ -366,12 +375,32 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
     openEditor = ordersPilot ? `orders (${ordersPilot.mode} editor)` : 'orders';
   }
 
+  let activeWorkOrder: ActiveWorkOrderContext | null = null;
+  const activeWo = world.workOrders.active;
+  if (activeWo && activeWo.status !== 'completed') {
+    const tpl = world.workOrders.getTemplate();
+    if (tpl) {
+      const targetBld =
+        (state.terminalBuildingId ? world.building(state.terminalBuildingId) : undefined) ??
+        world.buildings.find((x) => x.type === tpl.buildingType && x.state === 'operational');
+      const currentCode = (targetBld?.codeDraft ?? targetBld?.codeSource ?? '').slice(0, 2000);
+      const goal = tpl.contractPills.map((p) => p.en).join(' · ') || tpl.realWorld.en;
+      activeWorkOrder = {
+        id: tpl.id,
+        goal: goal.slice(0, 400),
+        failed_fixtures: [...activeWo.failedFixtureIds],
+        current_code: currentCode,
+      };
+    }
+  }
+
   return {
     objective,
     hints: view ? [...view.hints] : [],
     has_more_hints: view ? view.hasMoreHints : false,
     diagnostics: diagRes.ok ? diagRes.diagnostics : [],
-    in_code_lesson: inCodeLesson,
+    in_code_lesson: inCodeLesson || Boolean(activeWorkOrder && state.terminalBuildingId),
     open_editor: openEditor,
+    ...(activeWorkOrder ? { active_work_order: activeWorkOrder } : {}),
   };
 }

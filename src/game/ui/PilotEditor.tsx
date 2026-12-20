@@ -242,7 +242,7 @@ export function PilotEditor({
             useGame.getState().bump();
           }}
         >
-          â†¶ Undo
+          ↶ Undo
         </button>
       </div>
       {rows.map((raw, i) => {
@@ -308,7 +308,7 @@ export function PilotEditor({
                     disabled={swapSteps(source, i, i + d) === source}
                     onClick={() => move(i + d)}
                   >
-                    {d < 0 ? 'â†‘' : 'â†“'}
+                    {d < 0 ? '↑' : '↓'}
                   </button>
                 ))}
                 <button aria-label={'Remove step ' + (i + 1)} onClick={remove}>

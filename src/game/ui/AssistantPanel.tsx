@@ -220,7 +220,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     <div className={embedded ? 'asst-embedded' : 'asst-body-wrap'}>
       {embedded && import.meta.env.DEV && (
         <div className="asst-embedded-bar">
-          <small className="muted">Ask in English or العربية</small>
+          <small className="muted">Ask in English</small>
           <button
             type="button"
             className="kit kit-steel asst-head-btn"
@@ -301,7 +301,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           className="asst-input"
           data-testid="assistant-input"
           dir="auto"
-          placeholder="Ask HUB… / اسأل HUB…"
+          placeholder="Ask HUB…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={snap.streaming}
@@ -496,7 +496,7 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
             <Badge speaker="hub" small />
             <div className="asst-head-title">
               <strong>HUB Assistant</strong>
-              <small className="muted">Ask in English or العربية</small>
+              <small className="muted">Ask in English</small>
             </div>
             {import.meta.env.DEV && (
               <button
