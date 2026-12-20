@@ -3,6 +3,7 @@
  * server token). Audio streams in as 24 kHz PCM and plays as it arrives.
  */
 import { base64ToPcm, openLive, type LiveConnection } from './liveSession';
+import { setSpeechActive } from '../../audio/sfx';
 
 const OUTPUT_RATE = 24000;
 
@@ -45,6 +46,7 @@ export class LiveSpeaker {
     if (this.drainTimer) {
       window.clearTimeout(this.drainTimer);
       this.drainTimer = 0;
+    setSpeechActive(this, this.sources.size > 0 && this.volume > 0);
     }
     this.conn?.close();
     this.conn = null;
@@ -76,6 +78,7 @@ export class LiveSpeaker {
           }
           if (msg.serverContent?.turnComplete) {
             finished = true;
+    setSpeechActive(this, false);
             this.conn?.close();
             this.conn = null;
             this.endWhenDrained(token);
@@ -129,7 +132,10 @@ export class LiveSpeaker {
     source.start(this.playAt);
     this.playAt += buffer.duration;
     this.sources.add(source);
-    source.onended = () => this.sources.delete(source);
+    setSpeechActive(this, this.volume > 0);
+    source.onended = () => {
+      if (this.sources.delete(source) && !this.sources.size) setSpeechActive(this, false);
+    };
   }
 
   private endWhenDrained(token: number): void {

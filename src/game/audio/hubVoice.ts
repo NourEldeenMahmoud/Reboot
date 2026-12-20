@@ -11,6 +11,7 @@ import heroCatalog from '../content/voice/heroVoiceLines.json';
 import hubCatalog from '../content/voice/hubVoiceLines.json';
 import maraCatalog from '../content/voice/maraVoiceLines.json';
 import teoCatalog from '../content/voice/teoVoiceLines.json';
+import { setSpeechActive } from './sfx';
 
 export type VoiceLang = 'en' | 'ar';
 export type VoiceSpeaker = 'hub' | 'mara' | 'teo' | 'hero';
@@ -70,6 +71,9 @@ export interface VoiceAudio {
   volume: number;
   playbackRate: number;
   preservesPitch?: boolean;
+  onplaying?: (() => void) | null;
+  onwaiting?: (() => void) | null;
+  onpause?: (() => void) | null;
   onended: (() => void) | null;
   onerror: (() => void) | null;
   play(): Promise<void>;
@@ -77,6 +81,13 @@ export interface VoiceAudio {
 }
 
 export class HubVoice {
+  private playing = false;
+
+  private setPlaying(playing: boolean): void {
+    this.playing = playing;
+    setSpeechActive(this, playing && (this.audio?.volume ?? 0) > 0);
+  }
+
   private audio: VoiceAudio | null = null;
   private queue: string[] = [];
   private opts: VoiceOptions | null = null;
@@ -101,8 +112,10 @@ export class HubVoice {
   stop(token?: number): void {
     if (token !== undefined && token !== this.token) return;
     this.token++;
+    this.setPlaying(false);
     this.queue = [];
     if (this.audio) {
+      this.audio.onplaying = this.audio.onwaiting = this.audio.onpause = null;
       this.audio.onended = null;
       this.audio.onerror = null;
       this.audio.pause();
@@ -113,6 +126,7 @@ export class HubVoice {
   setVolume(volume: number): void {
     if (this.opts) this.opts = { ...this.opts, volume };
     if (this.audio) this.audio.volume = clamp01(volume);
+    this.setPlaying(this.playing);
   }
 
   private next(token: number): void {
@@ -122,7 +136,15 @@ export class HubVoice {
     if (!this.audio) this.audio = this.createAudio();
     const audio = this.audio;
     if (!audio) return;
-    const advance = () => this.next(token);
+    const valid = () => token === this.token && audio.onended === advance;
+    const advance = () => {
+      if (!valid()) return;
+      audio.onplaying = audio.onwaiting = audio.onpause = audio.onended = audio.onerror = null;
+      this.setPlaying(false);
+      this.next(token);
+    };
+    audio.onplaying = () => { if (valid()) this.setPlaying(true); };
+    audio.onpause = audio.onwaiting = () => { if (valid()) this.setPlaying(false); };
     audio.onended = advance;
     // A missing or broken clip skips to the next line; the text is still on screen.
     audio.onerror = advance;

@@ -57,6 +57,10 @@ class ChatVoice {
   install(): void {
     if (this.installed) return;
     this.installed = true;
+    useGame.subscribe(({ settings }, previous) => {
+      if (!settings.hubVoice && previous.settings.hubVoice) this.stop();
+      if (settings.volume !== previous.settings.volume) this.speaker.setVolume(settings.volume);
+    });
     const bridge = getAssistantBridge();
     bridge.subscribe(() => this.onSnapshot(bridge.getSnapshot().messages));
     this.onSnapshot(bridge.getSnapshot().messages);
