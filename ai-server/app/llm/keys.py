@@ -1,6 +1,6 @@
 """Provider key rotation. Keys take turns, and a failed call tries the next one.
 
-Groq reads GROQ_API_KEY and GROQ_API_KEY_2. Gemini reads GEMINI_API_KEY,
+Groq reads GROQ_API_KEY through GROQ_API_KEY_6. Gemini reads GEMINI_API_KEY,
 GEMINI_API_KEY_2, GEMINI_API_KEY_3 and GEMINI_API_KEY_4. Each key has its own free-tier quota.
 """
 
@@ -9,7 +9,14 @@ import random
 import threading
 
 KEY_NAMES: dict[str, tuple[str, ...]] = {
-    "GROQ": ("GROQ_API_KEY", "GROQ_API_KEY_2"),
+    "GROQ": (
+        "GROQ_API_KEY",
+        "GROQ_API_KEY_2",
+        "GROQ_API_KEY_3",
+        "GROQ_API_KEY_4",
+        "GROQ_API_KEY_5",
+        "GROQ_API_KEY_6",
+    ),
     "GEMINI": ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"),
 }
 
