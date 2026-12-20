@@ -6,6 +6,7 @@ import { guardDrop, repeatRoute, swapSteps, type Task } from './pilot';
 import './pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
+const siteActions = ['go to scraps', 'go to building site', ...actions];
 const counters = [
   'set trips to 0',
   'set trips to 1',
@@ -46,7 +47,9 @@ export function PilotEditor({
       ? ['go to east scrap pile', ...actions, ...counters]
       : task === 'conditions'
         ? [...actions, 'stop', 'wait 2 seconds']
-        : actions;
+        : task === 'order' || task === 'loop'
+          ? actions
+          : siteActions;
   return (
     <div className="pilot-work guided">
       <div className="pilot-tools">

@@ -10,6 +10,7 @@ it('round-trips the Cart-1 programs and nested control flow without dropping com
     LESSON_PROGRAMS.variables,
     LESSON_PROGRAMS.conditions,
     'set trips to 0\nrepeat 4 times:\n    go to scraps\n    pick up materials\n    go to hub\n    if hub is full:\n        stop\n    else:\n        drop all\n        set trips to trips + 1\n        say trips',
+    'repeat 4 times:\n    go to scraps\n    pick up materials\n    go to building site\n    drop all',
   ];
   for (const source of programs) {
     const stack = readStack(source);
@@ -33,4 +34,6 @@ it('offers pieces for the current lesson only', () => {
   expect(toolbox('order').contents.map((b) => b.type)).not.toContain('cart_repeat');
   expect(toolbox('variables').contents.map((b) => b.type)).toContain('cart_count');
   expect(toolbox('conditions').contents.map((b) => b.type)).toContain('cart_check');
+  expect(toolbox('water').contents.map((b) => b.type)).toContain('cart_repeat');
+  expect(toolbox('water').contents.map((b) => b.type)).not.toContain('cart_check');
 });

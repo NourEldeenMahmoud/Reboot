@@ -1,4 +1,13 @@
-import { newPath, evidenceFor, pilotTask, type LearningPath } from '../learningPath';
+import {
+  newPath,
+  evidenceFor,
+  pilotTask,
+  migratePath,
+  recordCompletion,
+  recordHelp,
+  type HelpClass,
+  type LearningPath,
+} from '../learningPath';
 import { parseProgram } from '../../script';
 import { noteHintUsed } from '../report/learningJournal';
 import { BUILDING_DEFS } from '../sim/defs';
@@ -1297,9 +1306,9 @@ export class CampaignDirector implements Director {
     if (task) return evidenceFor(this.s.learningPath, task);
   }
 
-  notePilotHelp() {
+  notePilotHelp(cls: HelpClass = 'solution') {
     const row = this.currentEvidence();
-    if (row) row.helped = true;
+    if (row) recordHelp(row, cls);
   }
 
   onCartRun(ok: boolean, loops: boolean) {
@@ -1314,7 +1323,7 @@ export class CampaignDirector implements Director {
   requestHint(): void {
     const obj = this.currentObjectives()[0];
     if (obj && this.s.hintLevel < obj.hints.length) {
-      this.notePilotHelp();
+      this.notePilotHelp('solution');
       this.s.hintLevel += 1;
       const missionId = this.mission?.id;
       if (missionId) noteHintUsed(missionId);
@@ -1398,12 +1407,13 @@ export class CampaignDirector implements Director {
       while (this.s.objectiveIndex < m.objectives.length) {
         const o = m.objectives[this.s.objectiveIndex];
         if (!o.done(w, this.s.counters)) break;
-        const row = this.currentEvidence();
-        if (row) {
-          row.completed = true;
+        const task = pilotTask(m.id, o.id);
+        const row = task && !this.s.pendingLesson ? this.s.learningPath.evidence[task] : undefined;
+        if (task && row && row.runs > 0) {
           // Sequence is demonstrated by an actual delivery. Later tasks
           // must reuse the loop in the program that reached the goal.
           if (o.id === 'order') row.reused = true;
+          recordCompletion(this.s.learningPath, task);
         }
         this.s.done.push(o.id);
         this.s.objectiveIndex += 1;
@@ -1537,7 +1547,12 @@ export class CampaignDirector implements Director {
   }
 
   restore(data: unknown): void {
-    this.s = { ...this.s, ...(data as DirectorState) };
+    const raw = data as Partial<DirectorState>;
+    this.s = {
+      ...this.s,
+      ...raw,
+      learningPath: migratePath(raw?.learningPath),
+    };
     this.started = true;
   }
 }

@@ -1,6 +1,6 @@
-import { editorPath, pilotTask, respond } from '../learningPath';
+import { editorPath, pilotTask, respond, supportsCards, type Offer } from '../learningPath';
 import { PilotEditor } from './PilotEditor';
-import { canStructure, lessonGoal, instructions, tips, visibleEditor, type Mode } from './pilot';
+import { canStructure, lessonGoal, lessonTip, instructions, visibleEditor, type Mode } from './pilot';
 import { cardsToSource } from './cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
@@ -253,6 +253,24 @@ function learnedCompletions(world: GameWorld) {
   return { commands, keywords, places: [...new Set(places)], conditions, resources };
 }
 
+function offerPrompt(offer: Offer): string {
+  if (offer.direction === 'down') {
+    if (offer.label === 'Cards')
+      return 'Want to try Cards for this step? Your program stays safe and you can switch back anytime.';
+    if (offer.label === 'Blocks')
+      return 'Want to snap this together with Blocks for a bit? Your work stays safe and you can switch back anytime.';
+    if (offer.label === 'Preview')
+      return 'Want to use Blocks with live code preview for a bit? Your work stays safe and you can switch back anytime.';
+    return 'Want to try Guided choices for this step? Your work stays safe and you can switch back anytime.';
+  }
+  if (offer.label === 'Blocks')
+    return 'You are cruising through these routes! Want to try building with blocks?';
+  if (offer.label === 'Preview') return 'Nice work! Want to see the live code behind your blocks?';
+  if (offer.label === 'Guided')
+    return 'You are solving these smoothly! Want to try filling in parts of the code?';
+  return 'Ready to edit the whole program yourself?';
+}
+
 export function Terminal({ world }: { world: GameWorld }) {
   const machineId = useGame((s) => s.terminalMachineId);
   const version = useGame((s) => s.version);
@@ -275,7 +293,7 @@ export function Terminal({ world }: { world: GameWorld }) {
   const [choice, choose] = useState<{ key: string; mode: Mode; world: GameWorld } | null>(null);
   const editableSource = program && !program.readOnly ? program.source : null;
   const cards = editableSource === null ? null : sourceToCards(editableSource);
-  const simple = task === 'order' || task === 'loop';
+  const simple = !!task && supportsCards(task);
   const allowCards = !!cards && simple && cardsToSource(cards) === program?.source.trimEnd();
   const structured = !!program && canStructure(program.source);
   const path = director?.s.learningPath;
@@ -312,12 +330,24 @@ export function Terminal({ world }: { world: GameWorld }) {
   const attempts = task ? (path?.evidence[task]?.runs ?? 0) : 0;
   const needsHelp = attempts >= 3 || !!machine.runtime?.error;
   const suggestion = needsHelp ? (mode === 'Guided' ? 'Blocks' : mode === 'Code' ? 'Guided' : null) : null;
+  const rawOffer = route?.offer;
   const offer =
-    (structured || route?.offer === 'Code') && !director?.s.pendingLesson ? route?.offer : undefined;
+    rawOffer &&
+    !director?.s.pendingLesson &&
+    (rawOffer.mode === 'Code' || (rawOffer.mode === 'Cards' ? allowCards : structured))
+      ? rawOffer
+      : undefined;
+  const canReopen = Boolean(!offer && route?.canReopen && !director?.s.pendingLesson);
   const answer = (action: 'accept' | 'later' | 'reopen') => {
-    if (!task || !path || !offer) return;
-    respond(path, profile, task, action);
-    if (action === 'accept') choose({ world, key, mode: offer === 'Preview' ? 'Blocks' : offer });
+    if (!task || !path) return;
+    if (action === 'reopen') {
+      if (!canReopen) return;
+      respond(path, profile, task, 'reopen');
+    } else {
+      if (!offer) return;
+      respond(path, profile, task, action);
+      if (action === 'accept') choose({ world, key, mode: offer.mode });
+    }
     useGame.getState().bump();
     play('click');
   };
@@ -351,29 +381,22 @@ export function Terminal({ world }: { world: GameWorld }) {
         {task && mode && !assistantOpen && (
           <div className="pilot-coach">
             <strong>{lessonGoal(task, mode)}</strong>{' '}
-            {needsHelp || director?.s.hintLevel ? tips[task] : instructions[mode]}
+            {needsHelp || director?.s.hintLevel ? lessonTip(task) : instructions[mode]}
             {suggestion && choices.includes(suggestion) && (
               <button onClick={() => select(suggestion)}>Get more help &middot; {suggestion}</button>
             )}
-            {offer &&
-              (route?.later ? (
-                <button onClick={() => answer('reopen')}>Review HUB suggestion</button>
-              ) : (
-                <div className="pilot-invite" role="group" aria-label="HUB suggestion">
-                  <strong>HUB{profile.name ? '  /  ' + profile.name : ''}</strong>
-                  {offer === 'Blocks'
-                    ? 'You put the route in order! Want to build the next trip with blocks?'
-                    : offer === 'Preview'
-                      ? 'You completed the route! Want to see the code behind your blocks?'
-                      : offer === 'Guided'
-                        ? 'You solved the last task. Try filling in parts of the code?'
-                        : 'Ready to edit the whole program yourself?'}
-                  <div>
-                    <button onClick={() => answer('accept')}>Try it</button>
-                    <button onClick={() => answer('later')}>Maybe later</button>
-                  </div>
+            {offer ? (
+              <div className="pilot-invite" role="group" aria-label="HUB suggestion">
+                <strong>HUB{profile.name ? '  /  ' + profile.name : ''}</strong>
+                {offerPrompt(offer)}
+                <div>
+                  <button onClick={() => answer('accept')}>Try it</button>
+                  <button onClick={() => answer('later')}>Maybe later</button>
                 </div>
-              ))}
+              </div>
+            ) : canReopen ? (
+              <button onClick={() => answer('reopen')}>Review HUB suggestion</button>
+            ) : null}
             {mode === 'Code' && wanted !== mode && (
               <small> This script needs Code. Your work is preserved.</small>
             )}

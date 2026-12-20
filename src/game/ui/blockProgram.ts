@@ -23,16 +23,16 @@ const literals: Partial<Record<Kind, string>> = {
   count: 'set trips to trips + 1',
   check: 'if hub is full:',
 };
-export const places = ['scrap pile', 'hub', 'east scrap pile', 'scraps'];
+export const places = ['scrap pile', 'hub', 'building site', 'scraps', 'east scrap pile'];
 export function toolbox(task: Task) {
   const focus: Kind[] =
     task === 'order'
       ? []
-      : task === 'loop'
-        ? ['repeat']
-        : task === 'variables'
-          ? ['set', 'count', 'say', 'repeat']
-          : ['check', 'stop', 'wait', 'repeat'];
+      : task === 'variables'
+        ? ['set', 'count', 'say', 'repeat']
+        : task === 'conditions'
+          ? ['check', 'stop', 'wait', 'repeat']
+          : ['repeat'];
   return {
     kind: 'flyoutToolbox',
     contents: [...focus, 'drive', 'collect', 'drop'].map((k) => ({ kind: 'block', type: 'cart_' + k })),

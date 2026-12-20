@@ -69,7 +69,7 @@ const introKey = 'cart_block_intro';
 function wrap(ws: B.WorkspaceSvg | null, task: Task) {
   if (!ws) return;
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
-  const loop = task === 'loop';
+  const loop = task !== 'conditions';
   const first = loop ? run?.getNextBlock() : run?.getDescendants(false).find((b) => b.type === 'cart_drop');
   const parent = first?.previousConnection?.targetConnection;
   if (!parent || !first) return;
@@ -149,9 +149,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
       const out = writeStack(stack);
       lineIds.current = out.ids;
       setCanWrap(
-        task === 'loop'
-          ? !!out.source && !out.source.includes('repeat ')
-          : task === 'conditions' && out.source.includes('drop all') && !out.source.includes('if hub'),
+        task === 'conditions'
+          ? out.source.includes('drop all') && !out.source.includes('if hub')
+          : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
       );
 
       setStatus(
@@ -203,7 +203,7 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
         <button onClick={() => setShow(true)}>How to build</button>
         {canWrap && (
           <button onClick={() => wrap(handle.current, task)}>
-            {task === 'loop' ? 'Wrap route in Repeat' : 'Wrap drop in If / Else'}
+            {task === 'conditions' ? 'Wrap drop in If / Else' : 'Wrap route in Repeat'}
           </button>
         )}
         <button onClick={() => handle.current?.undo(false)}>Undo</button>

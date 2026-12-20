@@ -11,9 +11,20 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
     const { jumpToChapter } = await load('/src/game/session.ts');
     const { useGame } = await load('/src/game/store.ts');
     const { openCode } = await load('/src/game/ui/actions.ts');
+    const { recordCompletion } = await load('/src/game/learningPath.ts');
     jumpToChapter('4');
-    useGame.setState({ profile: { name: null, age_band: 'under_10', experience: 'first_time' } });
-    const { world } = useGame.getState();
+    useGame.setState({ profile: { name: null, age_band: 'under_10', experience: 'blocks' } });
+    const { world, director } = useGame.getState();
+    // Seed Ch3 'order' as completed cleanly so completing Ch4 'loop' makes 2 consecutive >= 85 objectives.
+    director.s.learningPath.evidence.order = {
+      runs: 1,
+      errors: 0,
+      helped: false,
+      helpClass: 'none',
+      reused: true,
+      completed: false,
+    };
+    recordCompletion(director.s.learningPath, 'order');
     world.dialogue = [];
     openCode(world, world.machines.find((m: { name: string }) => m.name === 'Cart-1').id);
   });
@@ -93,9 +104,18 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
     useGame.getState().bump();
   });
   await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 10000 });
+  // Rule 3: 'conditions' is a new concept, so it starts one rung easier (Blocks without live code preview).
+  await expect(page.locator('.code-peek')).toHaveCount(0);
   await page.getByText('Wrap drop in If / Else', { exact: true }).click({ timeout: 10000 });
-  await expect(page.locator('.cart-lab pre')).toContainText('if hub is full:');
-  await expect(page.locator('.cart-lab pre')).toContainText('else:');
+  const condSource = await page.evaluate(async () => {
+    const path = '/src/game/store.ts';
+    const { useGame } = await import(/* @vite-ignore */ path);
+    const { world } = useGame.getState();
+    const cart = world.machines.find((m: { name: string }) => m.name === 'Cart-1');
+    return world.program(cart.programId).source;
+  });
+  expect(condSource).toContain('if hub is full:');
+  expect(condSource).toContain('else:');
   await expect(tab('Guided')).toHaveCount(0);
   await expect(tab('Code')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -147,4 +167,35 @@ test('Chapter 3 chooses Cards, Blocks or Code on the repaired hauler', async ({ 
     }, experience);
     await expect(active).toHaveText(expected);
   }
+});
+
+test('Chapter 5 shows Cards with building site option for an under-10 first-time player on water', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/game.html');
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { jumpToChapter } = await load('/src/game/session.ts');
+    const { useGame } = await load('/src/game/store.ts');
+    const { openCode } = await load('/src/game/ui/actions.ts');
+    jumpToChapter('5');
+    useGame.setState({
+      profile: { name: null, age_band: 'under_10', experience: 'first_time' },
+      briefOpen: false,
+    });
+    const { world } = useGame.getState();
+    world.dialogue = [];
+    openCode(world, world.machines.find((m: { name: string }) => m.name === 'Cart-1').id);
+  });
+  const active = page.locator('.pilot-tabs [aria-selected=true]');
+  await expect(active).toHaveText('Cards', { timeout: 15000 });
+  await expect(
+    page.locator('.pilot-tabs [role=tab]').filter({ hasText: /^(Blocks|Guided|Code)$/ }),
+  ).toHaveCount(0);
+  await expect(page.locator('.cards select[aria-label="Place"]').first()).toContainText('building site');
+  expect(errors).toEqual([]);
 });

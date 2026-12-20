@@ -4,6 +4,7 @@
  * execution, streaming deltas, assistant_reset, cancel, forget_me / memory_cleared, and offline mode.
  */
 import { useGame } from '../store';
+import type { HelpClass } from '../learningPath';
 import { inferAssistantTopic, noteAssistantQuestion } from '../report/learningJournal';
 import { getOrCreatePlayerId, toProtocolProfile, type LearnerProfile } from './profile';
 import { buildTurnContext, type AssistantGameState } from './summarize';
@@ -285,7 +286,14 @@ export class AssistantBridge {
     };
     if (intent) payload.intent = intent;
     if (context) payload.context = context;
-    if (intent !== 'explain_concept') state?.director?.notePilotHelp?.();
+    // Rule 5: clarifying / concept questions never penalize independence; explain_more is naming-level (c).
+    const helpClass: HelpClass =
+      intent === 'explain_concept'
+        ? 'concept'
+        : intent === 'explain_more'
+          ? 'name'
+          : 'clarify';
+    state?.director?.notePilotHelp?.(helpClass);
     noteAssistantQuestion(
       inferAssistantTopic({
         intent,
@@ -344,6 +352,11 @@ export class AssistantBridge {
         break;
       }
       case 'assistant_done': {
+        // The server reports how much help the reply gave (1 clarify, 2 concept, 3 name, 4 placement).
+        // Only 3-4 lower independence; the bridge records nothing stronger than the server says.
+        const rung = msg.help_rung;
+        if (rung === 3 || rung === 4)
+          this.getState()?.director?.notePilotHelp?.(rung === 3 ? 'name' : 'solution');
         this.finishStreaming(false);
         this.notify();
         break;

@@ -140,8 +140,8 @@ describe('Opening chapters', () => {
     d.accept(w);
     expect(missionId(d)).toBe('4');
     const child = { age_band: 'under_10', experience: 'first_time', name: null } as const;
-    expect(editorPath(child, 'loop', d.s.learningPath)).toMatchObject({ start: 'Cards', offer: 'Blocks' });
-    respond(d.s.learningPath, child, 'loop', 'accept');
+    // After 1 completed objective ('order'), not yet 2-in-a-row -> stays in Cards with no offer.
+    expect(editorPath(child, 'loop', d.s.learningPath)).toMatchObject({ start: 'Cards', offer: undefined });
     expect(w.library.has('loops')).toBe(true);
 
     // Chapter 4: Loops (cards) -> Real Code + Variables -> Conditions.
@@ -150,10 +150,11 @@ describe('Opening chapters', () => {
     expect(w.runProgram(prog.id).ok).toBe(true);
     expect(run(w, 400, () => d.s.objectiveIndex >= 1)).toBe(true);
     expect(w.flags.has('text_editing')).toBe(true);
+    // 2 consecutive >= 85 ('order', 'loop') below soft ceiling -> offers Blocks (level 1).
     expect(editorPath(child, 'variables', d.s.learningPath)).toMatchObject({
       start: 'Blocks',
       preview: false,
-      offer: 'Preview',
+      offer: { level: 1, label: 'Blocks', direction: 'up' },
     });
     respond(d.s.learningPath, child, 'variables', 'accept');
     expect(w.library.has('variables')).toBe(true);
@@ -172,9 +173,11 @@ describe('Opening chapters', () => {
     expect(w.runProgram(cart()).ok).toBe(true);
     expect(run(w, 200, () => d.s.objectiveIndex >= 2)).toBe(true);
     expect(w.flags.has('machine_said_number')).toBe(true);
+    // Blocks was accepted one objective ago. Only scores earned on Blocks count toward the next
+    // rung, and at the soft ceiling that takes three, so no Preview offer yet.
     expect(editorPath(child, 'conditions', d.s.learningPath)).toMatchObject({
       available: ['Blocks'],
-      preview: true,
+      preview: false,
       offer: undefined,
     });
     expect(w.library.has('conditionals')).toBe(true);
