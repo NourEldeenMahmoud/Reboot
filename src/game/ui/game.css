@@ -8162,6 +8162,9 @@ textarea::-webkit-scrollbar-thumb:hover,
   right: calc(min(32rem, 42vw) + 1.6rem);
   bottom: 1.15rem;
 }
+body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
+  right: calc(min(44rem, 65vw) + 1.6rem);
+}
 .asst-nudge-top {
   display: flex;
   align-items: flex-start;
