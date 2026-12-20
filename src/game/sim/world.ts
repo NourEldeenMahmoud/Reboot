@@ -112,6 +112,7 @@ export interface TerrainOracle {
 /** Story and mission logic plugged into the world (src/game/content). */
 export interface Director {
   readonly s?: { missionIndex: number; phase: string };
+  onCartRun?(ok: boolean, loops: boolean): void;
   tick(world: GameWorld, dt: number): void;
   onEvent(world: GameWorld, e: GameEvent): void;
   serialize(): unknown;
@@ -1756,6 +1757,9 @@ export class GameWorld {
     if (!p) return { ok: false, diagnostics: [] };
     const res = analyzeProgram(p.source, { places: this.scriptPlaces(), orders: false });
     const recordLearning = opts?.recordLearning !== false;
+    if (recordLearning && p.machineIds.some((id) => this.machine(id)?.name === 'Cart-1')) {
+      this.director?.onCartRun?.(!hasErrors(res.diagnostics), res.program.concepts.has('loops'));
+    }
     if (hasErrors(res.diagnostics)) {
       if (recordLearning) {
         noteCodeAttempt({

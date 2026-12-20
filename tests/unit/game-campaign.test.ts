@@ -6,6 +6,7 @@ import {
   PROLOGUE_HAULER_CODE,
 } from '../../src/game/content/scenario';
 import { CampaignDirector, LESSON_PROGRAMS } from '../../src/game/content/missions';
+import { editorPath, respond } from '../../src/game/learningPath';
 import { buildTerrainOracle } from '../../src/game/terrain';
 import { GameWorld, TICK_SECONDS } from '../../src/game/sim/world';
 import { cardsToSource, lineToCardIndex, sourceToCards } from '../../src/game/ui/cards';
@@ -138,6 +139,9 @@ describe('Opening chapters', () => {
     expect(run(w, 120, () => d.s.phase === 'offer')).toBe(true);
     d.accept(w);
     expect(missionId(d)).toBe('4');
+    const child = { age_band: 'under_10', experience: 'first_time', name: null } as const;
+    expect(editorPath(child, 'loop', d.s.learningPath)).toMatchObject({ start: 'Cards', offer: 'Blocks' });
+    respond(d.s.learningPath, child, 'loop', 'accept');
     expect(w.library.has('loops')).toBe(true);
 
     // Chapter 4: Loops (cards) -> Real Code + Variables -> Conditions.
@@ -146,6 +150,12 @@ describe('Opening chapters', () => {
     expect(w.runProgram(prog.id).ok).toBe(true);
     expect(run(w, 400, () => d.s.objectiveIndex >= 1)).toBe(true);
     expect(w.flags.has('text_editing')).toBe(true);
+    expect(editorPath(child, 'variables', d.s.learningPath)).toMatchObject({
+      start: 'Blocks',
+      preview: false,
+      offer: 'Preview',
+    });
+    respond(d.s.learningPath, child, 'variables', 'accept');
     expect(w.library.has('variables')).toBe(true);
 
     // Each code lesson hands Cart-1 a problem program first: running it shows the problem.
@@ -162,6 +172,11 @@ describe('Opening chapters', () => {
     expect(w.runProgram(cart()).ok).toBe(true);
     expect(run(w, 200, () => d.s.objectiveIndex >= 2)).toBe(true);
     expect(w.flags.has('machine_said_number')).toBe(true);
+    expect(editorPath(child, 'conditions', d.s.learningPath)).toMatchObject({
+      available: ['Blocks'],
+      preview: true,
+      offer: undefined,
+    });
     expect(w.library.has('conditionals')).toBe(true);
     // The Hub is nearly full, so the plain route crashes on its first drop.
     expect(run(w, 90, () => w.program(hauler.programId!)!.source === LESSON_PROGRAMS.conditions)).toBe(true);

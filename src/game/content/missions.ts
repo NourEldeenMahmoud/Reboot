@@ -1,3 +1,4 @@
+import { newPath, evidenceFor, pilotTask, type LearningPath } from '../learningPath';
 import { parseProgram } from '../../script';
 import { noteHintUsed } from '../report/learningJournal';
 import { BUILDING_DEFS } from '../sim/defs';
@@ -1198,6 +1199,7 @@ export interface DirectorView {
 }
 
 interface DirectorState {
+  learningPath: LearningPath;
   missionIndex: number;
   phase: 'active' | 'offer' | 'waiting' | 'free';
   objectiveIndex: number;
@@ -1219,6 +1221,7 @@ interface DirectorState {
 /** Runs the opening chapters (1–4), settler requests and settlement growth. */
 export class CampaignDirector implements Director {
   s: DirectorState = {
+    learningPath: newPath(),
     missionIndex: 0,
     phase: 'active',
     objectiveIndex: 0,
@@ -1288,10 +1291,30 @@ export class CampaignDirector implements Director {
     this.startMission(w, this.s.missionIndex);
   }
 
+  private currentEvidence() {
+    if (this.s.phase !== 'active' || this.s.pendingLesson) return;
+    const task = pilotTask(this.mission?.id, this.mission?.objectives[this.s.objectiveIndex]?.id);
+    if (task) return evidenceFor(this.s.learningPath, task);
+  }
+
+  notePilotHelp() {
+    const row = this.currentEvidence();
+    if (row) row.helped = true;
+  }
+
+  onCartRun(ok: boolean, loops: boolean) {
+    const row = this.currentEvidence();
+    if (!row) return;
+    row.runs++;
+    if (!ok) row.errors++;
+    else row.reused = loops;
+  }
+
   /** Reveals the next hint for the current objective. */
   requestHint(): void {
     const obj = this.currentObjectives()[0];
     if (obj && this.s.hintLevel < obj.hints.length) {
+      this.notePilotHelp();
       this.s.hintLevel += 1;
       const missionId = this.mission?.id;
       if (missionId) noteHintUsed(missionId);
@@ -1375,6 +1398,13 @@ export class CampaignDirector implements Director {
       while (this.s.objectiveIndex < m.objectives.length) {
         const o = m.objectives[this.s.objectiveIndex];
         if (!o.done(w, this.s.counters)) break;
+        const row = this.currentEvidence();
+        if (row) {
+          row.completed = true;
+          // Sequence is demonstrated by an actual delivery. Later tasks
+          // must reuse the loop in the program that reached the goal.
+          if (o.id === 'order') row.reused = true;
+        }
         this.s.done.push(o.id);
         this.s.objectiveIndex += 1;
         // Counters measure work done for the current objective only.
@@ -1435,6 +1465,10 @@ export class CampaignDirector implements Director {
       if (e.kind === 'supplies') this.s.counters.suppliesByMachines += e.amount;
       if (e.kind === 'materials') this.s.counters.materialsByMachines += e.amount;
       this.s.dayDeliveries += e.amount;
+    }
+    if (e.type === 'machine-error' && w.machine(e.machineId)?.name === 'Cart-1') {
+      const row = this.currentEvidence();
+      if (row) row.errors++;
     }
     if (e.type === 'machine-error' && /is full/.test(e.message)) w.unlock('storage-full');
     if (e.type === 'tier' && e.tier === 'camp') w.toast('Settlement tier: Camp', 'good');

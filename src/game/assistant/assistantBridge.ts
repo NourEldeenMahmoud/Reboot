@@ -285,6 +285,7 @@ export class AssistantBridge {
     };
     if (intent) payload.intent = intent;
     if (context) payload.context = context;
+    if (intent !== 'explain_concept') state?.director?.notePilotHelp?.();
     noteAssistantQuestion(
       inferAssistantTopic({
         intent,

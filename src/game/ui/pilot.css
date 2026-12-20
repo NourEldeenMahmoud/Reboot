@@ -108,3 +108,22 @@
 .pilot-work [role='alert'] {
   color: #ffb59e;
 }
+
+.pilot-invite {
+  margin-top: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--ui-frame-deep);
+  border-left: 3px solid #87decc;
+  border-radius: 7px;
+}
+.pilot-invite strong {
+  color: #a7ebdc;
+}
+.pilot-invite button {
+  margin: 0.35rem 0.4rem 0 0;
+}
+.pilot-invite button + button {
+  background: transparent;
+  color: var(--ui-text-light);
+  border-color: var(--ui-text-light-muted);
+}
