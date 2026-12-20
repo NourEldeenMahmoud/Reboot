@@ -8220,16 +8220,51 @@ body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
   }
 }
 
-.asst-mic-btn.is-live {
-  animation: asst-mic-pulse 1.1s ease-in-out infinite;
+.asst-recording {
+  --mic-color: #59616a;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 0.75rem 0.8rem 1rem;
+  background: var(--ui-card-deep);
+  border: 2px solid var(--ui-ink);
+  border-radius: 10px;
+  color: var(--ui-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
 }
-@keyframes asst-mic-pulse {
-  50% {
-    filter: brightness(1.25);
-  }
+.asst-recording.has-sound {
+  --mic-color: #087553;
+  background: #def4df;
+}
+.asst-recording [lang='ar'] {
+  margin-inline-end: auto;
+  font-size: 0.92rem;
+}
+.asst-mic-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  color: white;
+  background: var(--mic-color);
+}
+.asst-mic-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mic-color);
+  opacity: 0.26;
+  transition: transform 120ms ease-out;
+}
+.asst-mic-disc svg {
+  position: relative;
 }
 @media (prefers-reduced-motion: reduce) {
-  .asst-mic-btn.is-live {
-    animation: none;
+  .asst-mic-ring {
+    display: none;
   }
 }

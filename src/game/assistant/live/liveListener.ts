@@ -48,7 +48,14 @@ class HubMicTap extends AudioWorkletProcessor {
 registerProcessor('hub-mic-tap', HubMicTap);
 `;
 
-export type ListenFailure = 'no-mic' | 'denied' | 'offline';
+export type ListenFailure = 'no-mic' | 'denied' | 'offline' | 'no-speech';
+
+/** Logarithmic meter, from -60 dBFS to full scale. */
+export function micLevel(samples: Int16Array): number {
+  let peak = 0;
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  return Math.max(0, 1 + Math.log10(peak / 32768) / 3);
+}
 
 export class LiveListener {
   private conn: LiveConnection | null = null;
@@ -59,26 +66,44 @@ export class LiveListener {
   private interim = '';
   private finish: (() => void) | null = null;
   private timer = 0;
+  private finalTimer = 0;
+  private gen = 0;
   listening = false;
 
   /**
    * Start the mic. `onInterim` receives the running transcript; `onAutoStop` fires
    * when the 30 s cap ends the turn. Returns a failure reason, or null when listening.
    */
-  async start(onInterim: (text: string) => void, onAutoStop: () => void): Promise<ListenFailure | null> {
+  async start(
+    onInterim: (text: string) => void,
+    onAutoStop: () => void,
+    deviceId = '',
+    onLevel?: (level: number) => void,
+  ): Promise<ListenFailure | null> {
     if (this.listening) return null;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'no-mic';
+    const gen = ++this.gen;
     this.finals = [];
     this.interim = '';
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(deviceId && { deviceId: { exact: deviceId } }),
+          channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+        },
       });
     } catch (err) {
       return (err as DOMException)?.name === 'NotAllowedError' ? 'denied' : 'no-mic';
     }
+    if (gen !== this.gen) {
+      stream.getTracks().forEach((t) => t.stop());
+      return null;
+    }
+    this.stream = stream;
     const conn = await openLive('listen', {
       onMessage: (msg) => {
+        if (gen !== this.gen) return;
         const sc = msg.serverContent;
         if (!sc) return;
         if (sc.inputTranscription?.text) {
@@ -90,18 +115,28 @@ export class LiveListener {
         onInterim(this.text());
         if (sc.generationComplete || sc.turnComplete) this.finish?.();
       },
-      onClose: () => this.finish?.(),
+      onClose: () => {
+        if (gen === this.gen) this.finish?.();
+      },
     });
+    if (gen !== this.gen) {
+      conn?.close();
+      return null;
+    }
     if (!conn) {
       this.release();
       return 'offline';
     }
     this.conn = conn;
     try {
-      await this.tapMic(conn);
+      await this.tapMic(conn, onLevel);
     } catch {
-      this.release();
+      if (gen === this.gen) this.release();
       return 'no-mic';
+    }
+    if (gen !== this.gen) {
+      this.release();
+      return null;
     }
     this.listening = true;
     this.timer = window.setTimeout(onAutoStop, MAX_TALK_MS);
@@ -111,6 +146,7 @@ export class LiveListener {
   /** Stop the mic and resolve with everything the player said. */
   async stop(): Promise<string> {
     if (!this.listening) return '';
+    const gen = this.gen;
     this.listening = false;
     window.clearTimeout(this.timer);
     this.releaseMic();
@@ -118,11 +154,14 @@ export class LiveListener {
     if (conn) {
       const done = new Promise<void>((resolve) => {
         this.finish = resolve;
-        window.setTimeout(resolve, FINAL_WAIT_MS);
+        this.finalTimer = window.setTimeout(resolve, FINAL_WAIT_MS);
       });
       conn.send({ realtimeInput: { audioStreamEnd: true } });
       await done;
+      window.clearTimeout(this.finalTimer);
+      this.finalTimer = 0;
     }
+    if (gen !== this.gen) return '';
     this.finish = null;
     this.release();
     return this.text();
@@ -130,9 +169,14 @@ export class LiveListener {
 
   /** Drop the turn without sending anything. */
   cancel(): void {
+    this.gen++;
     this.listening = false;
     window.clearTimeout(this.timer);
-    this.finish?.();
+    window.clearTimeout(this.finalTimer);
+    this.finalTimer = 0;
+    const finish = this.finish;
+    this.finish = null;
+    finish?.();
     this.release();
   }
 
@@ -140,7 +184,7 @@ export class LiveListener {
     return [...this.finals, this.interim].join(' ').replace(/\s+/g, ' ').trim();
   }
 
-  private async tapMic(conn: LiveConnection): Promise<void> {
+  private async tapMic(conn: LiveConnection, onLevel?: (level: number) => void): Promise<void> {
     const ctx = new AudioContext();
     this.ctx = ctx;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
@@ -169,6 +213,7 @@ export class LiveListener {
       }
       pending = [];
       size = 0;
+      onLevel?.(micLevel(chunk));
       conn.send({ realtimeInput: { audio: { data: pcmToBase64(chunk), mimeType: `audio/pcm;rate=${INPUT_RATE}` } } });
     };
     source.connect(node);

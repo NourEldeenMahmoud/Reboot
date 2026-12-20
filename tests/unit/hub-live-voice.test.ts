@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../../src/game/assistant/assistantBridge';
 import { finishedReplies, type ReplyTracker } from '../../src/game/assistant/live/chatVoice';
-import { INPUT_RATE, Resampler } from '../../src/game/assistant/live/liveListener';
+import { INPUT_RATE, micLevel, Resampler } from '../../src/game/assistant/live/liveListener';
 import { base64ToPcm, liveTokenEndpoint, pcmToBase64 } from '../../src/game/assistant/live/liveSession';
 import { speakableReply } from '../../src/game/assistant/live/speakable';
 
@@ -17,6 +17,12 @@ describe('liveTokenEndpoint', () => {
 });
 
 describe('PCM helpers', () => {
+  it('shows silence, quiet speech and full-scale negative peaks on the mic meter', () => {
+    expect(micLevel(Int16Array.of(0, 1))).toBe(0);
+    expect(micLevel(Int16Array.of(328))).toBeCloseTo(1 / 3);
+    expect(micLevel(Int16Array.of(0, -32768))).toBe(1);
+  });
+
   it('round-trips 16-bit samples through base64', () => {
     const pcm = new Int16Array([0, 1, -1, 32767, -32768, 1234]);
     expect(Array.from(base64ToPcm(pcmToBase64(pcm)))).toEqual(Array.from(pcm));

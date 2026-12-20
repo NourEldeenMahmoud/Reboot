@@ -161,6 +161,7 @@ function downloadEvalSnapshot(world: GameWorld): void {
 
 /** Reusable chat body for both the floating AI drawer and the embedded IDE "Ask HUB" tab. */
 const MIC_ERRORS: Record<ListenFailure, string> = {
+  'no-speech': 'No speech detected. Check the mic above and try again. / مسمعتش كلام واضح، جرّب مايك تاني.',
   denied: 'HUB can\'t hear you: the microphone is blocked. Allow it in the browser, or type instead.',
   'no-mic': 'No microphone found. You can still type to HUB.',
   offline: 'HUB\'s ears are busy right now. Try again in a minute, or type instead.',
@@ -178,6 +179,30 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
   const [micError, setMicError] = useState<ListenFailure | null>(null);
   const listenerRef = useRef<LiveListener | null>(null);
   const [hubTalking, setHubTalking] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, setDeviceId] = useState('');
+  const [level, setLevel] = useState(0);
+  const listening = mic === 'listening';
+  const audible = level > 0.22;
+
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!micEnabled || !media?.enumerateDevices) return;
+    let active = true;
+    const refresh = async () => {
+      const all = await media.enumerateDevices().catch(() => []);
+      if (!active) return;
+      const inputs = all.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'communications');
+      setDevices(inputs);
+      setDeviceId(id => inputs.some(d => d.deviceId === id) ? id : '');
+    };
+    void refresh();
+    media.addEventListener('devicechange', refresh);
+    return () => {
+      active = false;
+      media.removeEventListener('devicechange', refresh);
+    };
+  }, [micEnabled, listening]);
 
   useEffect(() => {
     bridge.connect();
@@ -223,10 +248,14 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     if (!listener) return;
     setMic('finishing');
     const said = await listener.stop();
+    if (listenerRef.current !== listener) return;
     listenerRef.current = null;
     setMic('idle');
     setInput('');
-    if (!said) return;
+    if (!said) {
+      setMicError('no-speech');
+      return;
+    }
     getChatVoice().markNextReplyVoiced();
     send(said);
   };
@@ -240,11 +269,14 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     getChatVoice().stop();
     setMicError(null);
     setMic('starting');
+    setLevel(0);
     const listener = new LiveListener();
     listenerRef.current = listener;
     const failure = await listener.start(
       (text) => setInput(text),
       () => void finishTalking(),
+      deviceId,
+      setLevel,
     );
     if (listenerRef.current !== listener) return;
     if (failure) {
@@ -358,6 +390,31 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           {snap.lastError}
         </div>
       )}
+      {listening && (
+        <div className={`asst-recording${audible ? ' has-sound' : ''}`} role="status">
+          <span className="asst-mic-disc" aria-hidden="true">
+            <span className="asst-mic-ring" style={{ transform: `scale(${audible ? 1 + level * 0.8 : 1})` }} />
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
+              <path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6" />
+            </svg>
+          </span>
+          <span>{audible ? 'Sound detected' : 'Mic on · Quiet'}</span>
+          <span lang="ar" dir="rtl">{audible ? 'فيه صوت' : 'مفيش صوت واضح'}</span>
+        </div>
+      )}
+      {!listening && micEnabled && devices.length > 0 && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
+          Mic
+          <select style={{ minWidth: 0, flex: 1 }} value={deviceId} disabled={mic !== 'idle'}
+            onChange={e => { setDeviceId(e.target.value); setMicError(null); }}>
+            <option value="">{devices.find(d => d.deviceId === 'default')?.label || 'System default'}</option>
+            {devices.filter(d => d.deviceId !== 'default').map((d, i) => (
+              <option key={d.deviceId} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {micError && (
         <div className="asst-error-bar" role="alert" data-testid="assistant-mic-error">
           {MIC_ERRORS[micError]}
@@ -371,7 +428,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           className="asst-input"
           data-testid="assistant-input"
           dir="auto"
-          placeholder={mic === 'listening' ? 'Listening… / سامعك…' : 'Ask HUB… / اسأل HUB…'}
+          placeholder={listening ? 'Speak now / اتكلم دلوقتي' : 'Ask HUB… / اسأل HUB…'}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={snap.streaming || mic !== 'idle'}
@@ -391,7 +448,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
         {micEnabled && (
           <button
             type="button"
-            className={`kit ${mic === 'listening' ? 'kit-rust is-live' : 'kit-steel'} asst-send-btn asst-mic-btn`}
+            className={`kit ${listening ? 'kit-rust' : 'kit-steel'} asst-send-btn asst-mic-btn`}
             data-testid="assistant-mic"
             aria-pressed={mic === 'listening'}
             title={mic === 'listening' ? 'Done talking' : 'Talk to HUB'}
@@ -410,7 +467,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             type="submit"
             className="kit kit-amber asst-send-btn"
             data-testid="assistant-send"
-            disabled={!input.trim()}
+            disabled={!input.trim() || mic !== 'idle'}
           >
             Send
           </button>
