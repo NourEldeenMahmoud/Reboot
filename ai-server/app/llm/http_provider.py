@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import urllib.error
 import urllib.request
 from collections.abc import AsyncIterator
 from typing import Any
 
-from app.llm.keys import groq_key_order
+from app.llm.keys import gemini_key_order, groq_key_order
 from app.llm.provider import Chunk, TextChunk, ToolCall
 
 _THOUGHT_SIGNATURES: dict[str, str] = {}
@@ -78,15 +77,19 @@ class GeminiProvider:
         self.model = model.split("/", 1)[1] if model.startswith("gemini/") else model
 
     async def stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> AsyncIterator[Chunk]:
-        key = os.environ.get("GEMINI_API_KEY", "")
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY is not set")
         payload = _gemini_payload(messages, tools)
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={key}"
-        )
-        data = await _post_json(url, payload, {})
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        keys = gemini_key_order()
+        data: dict[str, Any] | None = None
+        for index, key in enumerate(keys):
+            try:
+                data = await _post_json(url, payload, {"x-goog-api-key": key})
+                break
+            except Exception:
+                if index + 1 < len(keys):
+                    continue
+                raise
+        assert data is not None
         for chunk in _gemini_chunks(data):
             yield chunk
 

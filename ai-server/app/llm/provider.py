@@ -54,6 +54,10 @@ class LiteLLMProvider:
             from app.llm.keys import groq_key_order
 
             keys: list[str | None] = list(groq_key_order())
+        elif self.model.startswith("gemini/"):
+            from app.llm.keys import gemini_key_order
+
+            keys = list(gemini_key_order())
         else:
             keys = [None]
         last_error: Exception | None = None
@@ -68,7 +72,7 @@ class LiteLLMProvider:
                 last_error = exc
                 if emitted or index + 1 == len(keys):
                     raise
-                log.warning("groq key failed (%s); trying the other key", type(exc).__name__)
+                log.warning("%s key failed (%s); trying the next key", self.model.split("/", 1)[0], type(exc).__name__)
         if last_error is not None:
             raise last_error
 
