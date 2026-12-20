@@ -1,0 +1,40 @@
+{
+  "voice": {
+    "model": "gemini-3.1-flash-tts-preview",
+    "voiceName": "Kore",
+    "note": "The TTS prompt is the line text only; style notes get read aloud. Delivery per age is set at playback."
+  },
+  "lines": [
+    {
+      "id": "mara.2.outro.1",
+      "source": "missions.ts mission 2 outro",
+      "en": "We saw the lights come on from the ridge! Glad someone got the Hub running.",
+      "ar": "شفنا النور بيولّع من فوق التل! كويس إن حد شغّل المركز الرئيسي."
+    },
+    {
+      "id": "mara.5.intro.1",
+      "source": "missions.ts mission 5 intro",
+      "en": "Our Food is running low — hungry settlers slow way down! Farms need Water first, so I unlocked the Water Pump blueprint.",
+      "ar": "الأكل قرب يخلص — السكان الجعانين بيبطّؤوا جامد! المزارع محتاجة ميّه الأول، ففتحتلك مخطط مضخة المياه."
+    },
+    {
+      "id": "mara.6.outro.1",
+      "source": "missions.ts mission 6 outro",
+      "en": "Water, Food, Storage, Shelters, Solar power, and a Workshop. Home Valley is thriving!",
+      "ar": "ميّه، أكل، مخازن، مساكن، طاقة شمسية، وورشة. الوادي بتاعنا بيعيش من تاني!"
+    },
+    {
+      "id": "mara.11.intro.1",
+      "source": "missions.ts mission explore intro",
+      "en": "Nadia knows the land out there. Click her and press \"Give orders\". She goes where your code tells her.",
+      "ar": "ناديا عارفة الأرض اللي بره كويس. اضغط عليها وبعدين دوس «ادّي أوامر». هي هتروح المكان اللي كودك يقولها عليه.",
+      "arSpeech": "ناديا عارفة الأرض اللي بره كويس. اضغط عليها وبعدين دوس ادّي أوامر. هي هتروح المكان اللي كودك يقولها عليه."
+    },
+    {
+      "id": "mara.11.outro.1",
+      "source": "missions.ts mission explore outro",
+      "en": "The whole valley is on the map, and you never walked a step of it. That is delegation. The valley is yours!",
+      "ar": "الوادي كله بقى على الخريطة، وإنت مامشيتش خطوة واحدة فيه. ده هو التفويض. الوادي بقى بتاعك!"
+    }
+  ]
+}
