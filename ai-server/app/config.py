@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     router_threshold: float = 0.58
     memory_db_path: str = str(Path(__file__).resolve().parents[1] / "memory.sqlite3")
     max_tool_calls: int = 6
+    # Visual actions as [[markers]] in the reply instead of tool calls (saves a model call each).
+    ui_markers: bool = False
     tool_timeout_s: float = 3.0
     host: str = "127.0.0.1"
     port: int = 8787

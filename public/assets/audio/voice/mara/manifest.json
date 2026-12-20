@@ -6,6 +6,12 @@
       "model": "gemini-3.1-flash-tts-preview",
       "seconds": 5.34
     },
+    "ar:mara.4.intro.1": {
+      "file": "ar/mara.4.intro.1.mp3",
+      "hash": "f8e3e6b64b75f35e",
+      "model": "gemini-3.1-flash-tts-preview",
+      "seconds": 9.43
+    },
     "ar:mara.4.outro.1": {
       "file": "ar/mara.4.outro.1.mp3",
       "hash": "d01464120044ab8f",
@@ -29,6 +35,12 @@
       "hash": "9d8bbc599f4fc227",
       "model": "gemini-3.1-flash-tts-preview",
       "seconds": 4.71
+    },
+    "en:mara.4.intro.1": {
+      "file": "en/mara.4.intro.1.mp3",
+      "hash": "8b2b1aa51926e555",
+      "model": "gemini-3.1-flash-tts-preview",
+      "seconds": 8.8
     },
     "en:mara.4.outro.1": {
       "file": "en/mara.4.outro.1.mp3",

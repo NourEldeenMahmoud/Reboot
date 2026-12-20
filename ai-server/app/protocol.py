@@ -38,6 +38,16 @@ class Hello(_Msg):
     player_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
+class AvailableNow(_Msg):
+    """What the player can use right now (game: commandBarAvailability)."""
+
+    chapter: int | None = None
+    # Command-bar buttons that show: goal, build, code, library, report, logs.
+    hud: list[str] = Field(default_factory=list)
+    # Shop labels of the buildings the player can place.
+    buildings: list[str] = Field(default_factory=list)
+
+
 class ActiveWorkOrderContext(_Msg):
     """Active building work order snapshot so HUB stays grounded on the player's current task."""
 
@@ -57,6 +67,7 @@ class TurnContext(_Msg):
     diagnostics: list[dict[str, Any]] = Field(default_factory=list)
     in_code_lesson: bool = False
     open_editor: str | None = None
+    available: AvailableNow | None = None
     active_work_order: ActiveWorkOrderContext | None = None
 
 

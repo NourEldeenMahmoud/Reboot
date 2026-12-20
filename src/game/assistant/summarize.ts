@@ -9,6 +9,8 @@ import { analyzeProgram, type Diagnostic, type RuntimeStatus } from '../../scrip
 import { allPages, pageOpen, type LibraryEntry } from '../content/library';
 import { MISSIONS, type CampaignDirector } from '../content/missions';
 import type { GameWorld } from '../sim/world';
+import { BUILDING_DEFS } from '../sim/defs';
+import { commandBarAvailability } from '../commandBar';
 import { TEXT_LESSONS } from '../ui/lessons';
 
 export interface AssistantGameState {
@@ -37,7 +39,37 @@ export interface TurnContext {
   diagnostics: CompactDiagnostic[];
   in_code_lesson: boolean;
   open_editor?: string | null;
+  /** What the player can use right now, so HUB never sends them to something still locked. */
+  available?: AvailableNow;
   active_work_order?: ActiveWorkOrderContext | null;
+}
+
+export interface AvailableNow {
+  chapter: number;
+  /** Command-bar buttons that show: `goal` always, plus build/code/library/report/logs once unlocked. */
+  hud: string[];
+  /** Shop labels of the buildings the player can place. */
+  buildings: string[];
+}
+
+export function availableNow(state: AssistantGameState): AvailableNow {
+  const a = commandBarAvailability(state.world, state.director);
+  const hud = ['goal'];
+  if (a.build) hud.push('build');
+  if (a.programs) hud.push('code');
+  if (a.library) hud.push('library');
+  if (a.report) hud.push('report');
+  if (a.logs) hud.push('logs');
+  return {
+    chapter: currentChapter(state.director),
+    hud,
+    buildings: a.unlockedBuildings.map((t) => BUILDING_DEFS[t].label),
+  };
+}
+
+function currentChapter(director: AssistantGameState['director']): number {
+  const parsed = Number.parseInt(director?.mission?.number ?? '1', 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
 }
 
 export interface CompactDiagnostic {
@@ -277,9 +309,7 @@ export function summarizePlayerProgress(state: AssistantGameState): {
   library_pages: Array<{ id: string; title: string }>;
 } {
   const { world, director } = state;
-  const rawNumber = director?.mission?.number ?? '1';
-  const parsed = Number.parseInt(rawNumber, 10);
-  const chapter = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  const chapter = currentChapter(director);
 
   const completedMissions = director
     ? director.s.phase === 'free'
@@ -401,6 +431,7 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
     diagnostics: diagRes.ok ? diagRes.diagnostics : [],
     in_code_lesson: inCodeLesson || Boolean(activeWorkOrder && state.terminalBuildingId),
     open_editor: openEditor,
+    available: availableNow(state),
     ...(activeWorkOrder ? { active_work_order: activeWorkOrder } : {}),
   };
 }

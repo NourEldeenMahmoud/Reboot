@@ -15,6 +15,7 @@ from typing import Any
 
 from app.llm.keys import gemini_key_order, groq_key_order
 from app.llm.provider import Chunk, TextChunk, ToolCall
+from app.llm.usage import from_gemini, from_openai, record
 
 _THOUGHT_SIGNATURES: dict[str, str] = {}
 
@@ -90,6 +91,9 @@ class GeminiProvider:
                     continue
                 raise
         assert data is not None
+        usage = from_gemini(data.get("usageMetadata"))
+        if usage is not None:
+            record(self.model, usage)
         for chunk in _gemini_chunks(data):
             yield chunk
 
@@ -120,6 +124,9 @@ class GroqProvider:
                 raise
         if data is None:
             raise last_error or RuntimeError("GROQ_API_KEY is not set")
+        usage = from_openai(data.get("usage"))
+        if usage is not None:
+            record(self.model, usage)
         choice = (data.get("choices") or [{}])[0]
         message = choice.get("message") or {}
         content = message.get("content")

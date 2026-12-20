@@ -245,6 +245,7 @@ def get_agent(app: FastAPI) -> Agent:
             guard=guard,
             router=router,
             fast_provider=fast_provider,
+            ui_markers=settings.ui_markers,
         )
     return app.state.agent
 

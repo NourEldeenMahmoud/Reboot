@@ -9,6 +9,7 @@ import { BALANCE, BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL, RESOURCES } fr
 import type { DialogueLine, EntityRef, Profession, SettlerJob } from '../sim/types';
 import { GameWorld } from '../sim/world';
 import { useGame, type Panel } from '../store';
+import { commandBarAvailability } from '../commandBar';
 import { useCoachHighlight } from './coach';
 import {
   getWorkOrderFallbackText,
@@ -1355,19 +1356,13 @@ export function CommandBar({ world }: { world: GameWorld }) {
   const panel = useGame((s) => s.panel);
   const profile = useGame((s) => s.profile);
   const coach = useCoachHighlight(world);
-  const freePlay = useGame((s) => s.director?.s.phase === 'free');
-  const canBuild =
-    freePlay ||
-    (Object.keys(BUILDING_DEFS) as Array<keyof typeof BUILDING_DEFS>).some((t) => {
-      const d = BUILDING_DEFS[t];
-      return d.buildable && (!d.requires || world.flags.has(d.requires) || world.library.has(d.requires));
-    });
-  const hasLibrary = world.library.size > 0 || world.flags.has('library_open');
   const director = useGame((s) => s.director);
-  const missionIdx = director?.s.missionIndex ?? 0;
-  const hasReport = freePlay || missionIdx >= 3 || world.flags.has('bp-water');
-  const hasLogs = freePlay || missionIdx >= 4 || world.flags.has('logs_unlocked');
-  const hasPrograms = world.programs.some((p) => !p.readOnly);
+  const available = commandBarAvailability(world, director);
+  const canBuild = available.build;
+  const hasLibrary = available.library;
+  const hasReport = available.report;
+  const hasLogs = available.logs;
+  const hasPrograms = available.programs;
   const items: Array<{
     id: Panel;
     label: string;
