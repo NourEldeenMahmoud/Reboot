@@ -490,7 +490,15 @@ function ProactiveNudgeBubble({
   onAccept: () => void;
   onDismiss: () => void;
 }) {
-  useHubSpeech([voiceIdForNudge(nudge.reason)], nudge.id, arabic ? 'ar' : 'en');
+  const voiceId = voiceIdForNudge(nudge.reason);
+  const [spokenLang] = useState<'ar' | 'en'>(() => (arabic ? 'ar' : 'en'));
+  useEffect(() => {
+    const { settings } = useGame.getState();
+    if (voiceId && settings.hubVoice && settings.volume > 0) {
+      getChatVoice().stop();
+    }
+  }, [nudge.id, voiceId]);
+  useHubSpeech([voiceId], nudge.id, spokenLang);
   return (
     <aside
       className={`asst-nudge card ${inTerminal ? 'is-in-terminal' : ''}`}
@@ -601,6 +609,7 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
   const nudgeEl =
     nudge && connected && !open ? (
       <ProactiveNudgeBubble
+        key={nudge.id}
         nudge={nudge}
         arabic={preferArabic}
         inTerminal={inTerminal}
@@ -619,63 +628,66 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
     ) : null;
 
   // When an IDE terminal is open, HUB lives inside the IDE's "Ask HUB" tab instead of floating.
-  if (inTerminal) return nudgeEl;
-
+  // Keep a Fragment root so opening/closing an editor does not remount the nudge and replay its voice.
   return (
     <>
       {nudgeEl}
-      <button
-        type="button"
-        className={`asst-fab kit ${connected ? (open ? 'kit-amber' : 'kit-teal') : 'kit-steel is-offline'}`}
-        data-testid="assistant-toggle"
-        disabled={!connected}
-        aria-expanded={open}
-        aria-label={connected ? 'Ask HUB (?)' : 'HUB Assistant offline'}
-        title={connected ? 'Ask HUB (?)' : 'Assistant offline — start local ai-server to chat'}
-        onClick={() => {
-          useGame.setState((s) => ({ assistantOpen: !s.assistantOpen }));
-          play('click');
-        }}
-      >
-        <Badge speaker="hub" small />
-        <span className="asst-fab-label">{connected ? 'Ask HUB' : 'HUB Offline'}</span>
-        {connected && <kbd>?</kbd>}
-      </button>
-
-      {open && connected && (
-        <section className="asst-panel card" data-testid="assistant-panel" aria-label="HUB Assistant">
-          <header className="asst-head">
+      {!inTerminal && (
+        <>
+          <button
+            type="button"
+            className={`asst-fab kit ${connected ? (open ? 'kit-amber' : 'kit-teal') : 'kit-steel is-offline'}`}
+            data-testid="assistant-toggle"
+            disabled={!connected}
+            aria-expanded={open}
+            aria-label={connected ? 'Ask HUB (?)' : 'HUB Assistant offline'}
+            title={connected ? 'Ask HUB (?)' : 'Assistant offline — start local ai-server to chat'}
+            onClick={() => {
+              useGame.setState((s) => ({ assistantOpen: !s.assistantOpen }));
+              play('click');
+            }}
+          >
             <Badge speaker="hub" small />
-            <div className="asst-head-title">
-              <strong>HUB Assistant</strong>
-              <small className="muted">Ask in English or العربية</small>
-            </div>
-            {import.meta.env.DEV && (
-              <button
-                type="button"
-                className="kit kit-steel asst-head-btn"
-                data-testid="assistant-snapshot"
-                title="Export eval snapshot JSON (dev only)"
-                onClick={() => downloadEvalSnapshot(world)}
-              >
-                Snap
-              </button>
-            )}
-            <button
-              type="button"
-              className="kit kit-steel asst-head-btn"
-              aria-label="Close assistant"
-              onClick={() => {
-                useGame.setState({ assistantOpen: false });
-                play('click');
-              }}
-            >
-              ✕
-            </button>
-          </header>
+            <span className="asst-fab-label">{connected ? 'Ask HUB' : 'HUB Offline'}</span>
+            {connected && <kbd>?</kbd>}
+          </button>
 
-          <AssistantChatBody world={world} />
-        </section>
+          {open && connected && (
+            <section className="asst-panel card" data-testid="assistant-panel" aria-label="HUB Assistant">
+              <header className="asst-head">
+                <Badge speaker="hub" small />
+                <div className="asst-head-title">
+                  <strong>HUB Assistant</strong>
+                  <small className="muted">Ask in English or العربية</small>
+                </div>
+                {import.meta.env.DEV && (
+                  <button
+                    type="button"
+                    className="kit kit-steel asst-head-btn"
+                    data-testid="assistant-snapshot"
+                    title="Export eval snapshot JSON (dev only)"
+                    onClick={() => downloadEvalSnapshot(world)}
+                  >
+                    Snap
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="kit kit-steel asst-head-btn"
+                  aria-label="Close assistant"
+                  onClick={() => {
+                    useGame.setState({ assistantOpen: false });
+                    play('click');
+                  }}
+                >
+                  ✕
+                </button>
+              </header>
+
+              <AssistantChatBody world={world} />
+            </section>
+          )}
+        </>
       )}
     </>
   );

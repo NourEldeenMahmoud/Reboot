@@ -13,21 +13,22 @@ export function useHubSpeech(
 ): void {
   const volume = useGame((s) => s.settings.volume);
   const enabled = useGame((s) => s.settings.hubVoice);
-  const ageBand = useGame((s) => s.profile.age_band);
   const idList = ids.join('|');
 
   useEffect(() => {
     if (!key) return;
+    const playable = idList.split('|').filter(Boolean);
+    if (playable.length === 0) return;
     const voice = getHubVoice();
-    const { settings } = useGame.getState();
-    const token = voice.speak(idList.split('|'), {
+    const { settings, profile } = useGame.getState();
+    const token = voice.speak(playable, {
       lang,
-      ageBand,
+      ageBand: profile?.age_band ?? null,
       volume: settings.volume,
       enabled: settings.hubVoice,
     });
     return () => voice.stop(token);
-  }, [key, lang, idList, ageBand]);
+  }, [key, lang, idList]);
 
   useEffect(() => {
     if (!enabled) getHubVoice().stop();

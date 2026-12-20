@@ -8165,6 +8165,17 @@ textarea::-webkit-scrollbar-thumb:hover,
 body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
   right: calc(min(44rem, 65vw) + 1.6rem);
 }
+@media (min-width: 1100px) {
+  body:has(.terminal .cart-lab .code-peek[open]) .asst-nudge.is-in-terminal {
+    right: calc(min(57rem, 68vw) + 1.6rem);
+  }
+}
+@media (max-width: 850px) {
+  body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
+    right: 1rem;
+    bottom: 7rem;
+  }
+}
 .asst-nudge-top {
   display: flex;
   align-items: flex-start;
