@@ -17,7 +17,8 @@ import { play } from '../audio/sfx';
 import { useHubSpeech } from '../audio/useHubSpeech';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
-import { HubVoiceButton } from './HubVoiceButton';
+import { HubFace, HubVoiceButton } from './HubVoiceButton';
+import { showObjectiveOnMap } from './actions';
 import { Badge } from './Hud';
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
@@ -526,6 +527,22 @@ function ProactiveNudgeBubble({
     }
   }, [nudge.id, voiceId, handsFreeActive]);
   useHubSpeech(handsFreeActive ? [] : [voiceId], handsFreeActive ? null : nudge.id, spokenLang);
+  const message = spokenLang === 'ar' ? nudge.messageAr : nudge.messageEn;
+  useEffect(() => {
+    if (voiceId || !nudge.mood || handsFreeActive) return;
+    const { settings } = useGame.getState();
+    const speaker = getChatVoice().speaker;
+    if (!settings.hubVoice || !settings.volume || speaker.speaking) return;
+    return speaker.speakCue(message, settings.volume, nudge.mood);
+  }, [voiceId, nudge, message, handsFreeActive]);
+  useEffect(() => {
+    if (nudge.reason !== 'achievement' && nudge.reason !== 'off_course') return;
+    const timer = window.setTimeout(() => {
+      const coach = getProactiveCoach();
+      if (coach.getSnapshot() === nudge) coach.markChatUsed();
+    }, nudge.reason === 'achievement' ? 8500 : 15000);
+    return () => window.clearTimeout(timer);
+  }, [nudge]);
   return (
     <aside
       className={`asst-nudge card ${inTerminal ? 'is-in-terminal' : ''}`}
@@ -535,7 +552,11 @@ function ProactiveNudgeBubble({
       aria-live="polite"
     >
       <div className="asst-nudge-top">
-        <Badge speaker="hub" small />
+        {inTerminal ? (
+          <span className="hv-mini" data-mood={nudge.mood ?? 'encourage'}>
+            <HubFace speaking={Boolean(nudge.mood)} level={0} />
+          </span>
+        ) : <Badge speaker="hub" small />}
         <p className="asst-nudge-text">{arabic ? nudge.messageAr : nudge.messageEn}</p>
         <button
           type="button"
@@ -547,16 +568,17 @@ function ProactiveNudgeBubble({
           ✕
         </button>
       </div>
-      <div className="asst-nudge-actions">
+      {nudge.reason !== 'achievement' && <div className="asst-nudge-actions">
         <button
           type="button"
           className="kit kit-teal asst-nudge-accept"
           data-testid="assistant-nudge-accept"
           onClick={onAccept}
         >
-          {arabic ? 'أيوه، ساعدني' : 'Yes, help me'}
+          {nudge.reason === 'off_course' ? (arabic ? 'ورّيني على الخريطة' : 'Show on map')
+            : arabic ? 'أيوه، ساعدني' : 'Yes, help me'}
         </button>
-      </div>
+      </div>}
     </aside>
   );
 }
@@ -589,22 +611,48 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
     if (open) coach.markChatUsed();
   }, [open, coach]);
 
-  // Gently poll for idle pauses inside active coding lessons (0 API calls).
+  // Observe actual campaign completions and stable destinations, never score a run here.
   useEffect(() => {
+    const initial = useGame.getState().director;
+    if (initial) coach.startSession(initial.s.learningPath);
     const check = () => {
-      const { objectiveKey, inCodeLesson } = getObjectiveSnapshot(world);
+      const { objectiveKey, inCodeLesson, currentObj } = getObjectiveSnapshot(world);
       const st = useGame.getState();
+      if (!st.director) return;
+      const editor = Boolean(st.terminalMachineId || st.terminalBuildingId || st.ordersOpen);
+      const blocked = document.hidden || st.assistantOpen || st.onboardingOpen || st.briefOpen ||
+        !!st.panel || !!st.cinematic || !!st.chapterComplete || world.dialogue.length > 0 ||
+        getHandsFreeVoice().isActive() || bridge.getSnapshot().status !== 'connected' ||
+        bridge.getSnapshot().streaming || getChatVoice().speaker.speaking;
+      const target = currentObj?.target;
+      const pos = target && (target.kind === 'building' || target.kind === 'node' ||
+        (target.kind === 'machine' && objectiveKey === 'repair')) ? world.entityPosition(target) : null;
+      const player = world.rover.mounted ? world.rover : world.hero;
+      const destination = !editor && !world.paused && !inCodeLesson && !currentObj?.waitFor && target && pos
+        ? { key: target.kind + '/' + target.id, distance: Math.hypot(pos.x - player.x, pos.z - player.z) }
+        : null;
+      coach.observeWorld(st.director.s.learningPath, objectiveKey, blocked, destination);
+      if (blocked) return;
       coach.checkIdle({
         objectiveKey,
         inCodeLesson,
-        hasOpenEditor: Boolean(st.terminalMachineId || st.terminalBuildingId || st.ordersOpen),
+        hasOpenEditor: editor,
         assistantOpen: st.assistantOpen,
       });
     };
+    const noteEdit = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.terminal')) coach.noteEditorActivity();
+    };
+    document.addEventListener('input', noteEdit);
+    document.addEventListener('pointerdown', noteEdit);
     check();
-    const id = window.setInterval(check, 5000);
-    return () => window.clearInterval(id);
-  }, [world, coach]);
+    const id = window.setInterval(check, 1500);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('input', noteEdit);
+      document.removeEventListener('pointerdown', noteEdit);
+    };
+  }, [world, coach, bridge]);
 
   // Dev-only helper on window for scripting eval snapshots.
   useEffect(() => {
@@ -653,6 +701,14 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
         onAccept={() => {
           const accepted = coach.accept();
           if (!accepted) return;
+          if (accepted.reason === 'off_course') {
+            const { currentObj } = getObjectiveSnapshot(world);
+            const ref = currentObj?.target;
+            if (ref && currentObj.id === accepted.objectiveKey && ref.kind + '/' + ref.id === accepted.targetKey) {
+              showObjectiveOnMap(world, ref, currentObj.howTo ?? '');
+            }
+            return;
+          }
           useGame.setState({ assistantOpen: true });
           bridge.sendMessage(preferArabic ? accepted.promptAr : accepted.promptEn);
           play('click');
@@ -669,7 +725,8 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
   return (
     <>
       {nudgeEl}
-      <HubVoiceButton connected={connected} inTerminal={inTerminal} />
+      <HubVoiceButton connected={connected} inTerminal={inTerminal}
+        mood={nudgeEl ? nudge?.mood ?? 'encourage' : undefined} />
       {!inTerminal && (
         <>
           {open && connected && (
