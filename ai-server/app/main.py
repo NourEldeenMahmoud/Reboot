@@ -23,7 +23,7 @@ from app.agent.session import Session, SessionStore
 from app.agent.summarizer import Summarizer
 from app.config import Settings, get_settings
 from app.llm.fake import FakeSummarizerProvider
-from app.llm.live_tokens import create_live_token
+from app.llm.live_tokens import Tone, create_live_token
 from app.llm.provider import Provider, make_provider
 from app.protocol import (
     PROTOCOL_VERSION,
@@ -53,6 +53,7 @@ class LiveTokenIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     purpose: Literal["listen", "speak"]
+    tone: Tone = "neutral"
     # 0 for the first model; the client asks for the next one when a session is out of quota.
     attempt: int = Field(default=0, ge=0, le=5)
 
@@ -376,7 +377,7 @@ def create_app(
         if body.attempt >= len(models):
             raise HTTPException(status_code=404, detail="no more live models")
         try:
-            return await create_live_token(body.purpose, models, settings.live_voice, body.attempt)
+            return await create_live_token(body.purpose, models, settings.live_voice, body.attempt, tone=body.tone)
         except Exception as exc:
             log.warning("live token failed: %s", exc)
             raise HTTPException(status_code=503, detail="voice unavailable") from exc

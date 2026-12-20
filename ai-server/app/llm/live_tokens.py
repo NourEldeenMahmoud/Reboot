@@ -33,7 +33,18 @@ READER_INSTRUCTION = (
 )
 
 
-def live_setup(purpose: Purpose, model: str, voice: str) -> dict[str, Any]:
+Tone = Literal["neutral", "celebrate", "playful", "concern", "encourage", "explain"]
+DELIVERY = {
+    "neutral": "",
+    "celebrate": " Sound delighted and proud, with a short upbeat lift.",
+    "playful": " Sound amused and friendly, with a smile, never sarcastic.",
+    "concern": " Sound gently concerned, calm and reassuring, never alarmed.",
+    "encourage": " Use a warm, patient and supportive tone.",
+    "explain": " Speak clearly and slightly slower, pausing naturally between ideas.",
+}
+
+
+def live_setup(purpose: Purpose, model: str, voice: str, tone: Tone = "neutral") -> dict[str, Any]:
     """The setup locked into the token (the client may only name the model)."""
     if purpose == "listen":
         return {"model": f"models/{model}", "inputAudioTranscription": {}}
@@ -43,7 +54,7 @@ def live_setup(purpose: Purpose, model: str, voice: str) -> dict[str, Any]:
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
         },
-        "systemInstruction": {"parts": [{"text": READER_INSTRUCTION}]},
+        "systemInstruction": {"parts": [{"text": READER_INSTRUCTION + DELIVERY[tone]}]},
         "outputAudioTranscription": {},
     }
 
@@ -64,6 +75,7 @@ async def create_live_token(
     voice: str,
     attempt: int = 0,
     now: dt.datetime | None = None,
+    tone: Tone = "neutral",
 ) -> dict[str, Any]:
     """Mint a token for models[attempt]. Tries each Gemini key until one works.
 
@@ -74,7 +86,7 @@ async def create_live_token(
     if attempt < 0 or attempt >= len(models):
         raise IndexError("no more live models to try")
     model = models[attempt]
-    payload = token_request(live_setup(purpose, model, voice), now or dt.datetime.now(dt.timezone.utc))
+    payload = token_request(live_setup(purpose, model, voice, tone), now or dt.datetime.now(dt.timezone.utc))
     keys = gemini_key_order()
     last_error: Exception | None = None
     for key in keys:

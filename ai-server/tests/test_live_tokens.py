@@ -93,6 +93,15 @@ def test_endpoint_returns_a_token_and_never_a_real_key(monkeypatch: pytest.Monke
     assert "gem-a" not in res.text and "gem-b" not in res.text
     assert client.post("/api/live-token", json={"purpose": "speak", "attempt": 2}).status_code == 404
     assert client.post("/api/live-token", json={"purpose": "chat"}).status_code == 422
+    assert client.post("/api/live-token", json={"purpose": "speak", "tone": "celebrate"}).status_code == 200
+    assert client.post("/api/live-token", json={"purpose": "speak", "tone": "custom"}).status_code == 422
+
+
+@pytest.mark.parametrize("tone", ["celebrate", "playful", "encourage", "concern", "explain"])
+def test_delivery_preserves_reader_rules_and_does_not_change_listening(tone):
+    text = live_setup("speak", "model", "Puck", tone)["systemInstruction"]["parts"][0]["text"]
+    assert text.startswith(READER_INSTRUCTION) and len(text) > len(READER_INSTRUCTION)
+    assert live_setup("listen", "model", "Puck", tone) == live_setup("listen", "model", "Puck")
 
 
 def test_endpoint_reports_unavailable_voice(monkeypatch: pytest.MonkeyPatch):

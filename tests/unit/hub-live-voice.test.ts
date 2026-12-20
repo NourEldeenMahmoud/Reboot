@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '../../src/game/assistant/assistantBridge';
+import { replyTone, type ChatMessage } from '../../src/game/assistant/assistantBridge';
 import { finishedReplies, type ReplyTracker } from '../../src/game/assistant/live/chatVoice';
 import { INPUT_RATE, micLevel, Resampler } from '../../src/game/assistant/live/liveListener';
 import { base64ToPcm, liveTokenEndpoint, pcmToBase64 } from '../../src/game/assistant/live/liveSession';
@@ -14,6 +14,14 @@ describe('liveTokenEndpoint', () => {
   it('falls back to the local server on a bad url', () => {
     expect(liveTokenEndpoint('not a url')).toBe('http://127.0.0.1:8787/api/live-token');
   });
+});
+
+it('chooses a supportive delivery for setbacks and a clear delivery for spoken questions', () => {
+  expect(replyTone('مش فاهم الغلط فين')).toBe('encourage');
+  expect(replyTone('Explain this', undefined, true)).toBe('encourage');
+  expect(replyTone('اشرح التكرار')).toBe('explain');
+  expect(replyTone('Tell me a joke')).toBe('playful');
+  expect(replyTone('What now?')).toBe('neutral');
 });
 
 describe('PCM helpers', () => {

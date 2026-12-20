@@ -6,6 +6,7 @@
 import { resolveAssistantWsUrl } from '../assistantBridge';
 
 export type LivePurpose = 'listen' | 'speak';
+export type VoiceTone = 'neutral' | 'celebrate' | 'playful' | 'concern' | 'encourage' | 'explain';
 
 export interface LiveToken {
   token: string;
@@ -42,12 +43,12 @@ export function liveTokenEndpoint(wsUrl = resolveAssistantWsUrl()): string {
   }
 }
 
-export async function fetchLiveToken(purpose: LivePurpose, attempt = 0): Promise<LiveToken | null> {
+export async function fetchLiveToken(purpose: LivePurpose, attempt = 0, tone: VoiceTone = 'neutral'): Promise<LiveToken | null> {
   try {
     const res = await fetch(liveTokenEndpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ purpose, attempt }),
+      body: JSON.stringify({ purpose, attempt, tone: tone === 'neutral' ? undefined : tone }),
     });
     if (!res.ok) return null;
     return (await res.json()) as LiveToken;
@@ -73,8 +74,9 @@ export async function openLive(
   purpose: LivePurpose,
   handlers: LiveHandlers,
   attempt = 0,
+  tone: VoiceTone = 'neutral',
 ): Promise<LiveConnection | null> {
-  const tok = await fetchLiveToken(purpose, attempt);
+  const tok = await fetchLiveToken(purpose, attempt, tone);
   if (!tok) return null;
   return new Promise((resolve) => {
     let ready = false;
@@ -110,7 +112,7 @@ export async function openLive(
       const failed = !closed && event.code !== 1000;
       if (!ready) {
         // Out of quota on this model: try the next one the server offers.
-        if (tok.more && failed) void openLive(purpose, handlers, attempt + 1).then(resolve);
+        if (tok.more && failed) void openLive(purpose, handlers, attempt + 1, tone).then(resolve);
         else resolve(null);
         return;
       }

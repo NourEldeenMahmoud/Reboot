@@ -151,6 +151,13 @@ class Agent:
 
         # Static system prompt first (for prompt caching), followed by mode addendum, profile, and memory.
         system_parts = [self.system]
+        system_parts.append(
+            "As HUB, sound like a warm, curious robot teammate. For a setback, acknowledge the "
+            "effort briefly and stay calm. For a concept, explain patiently. Celebrate only success "
+            "confirmed by game evidence. Use occasional gentle humor, never teasing. Never invent "
+            "past events or emotions. Keep the existing hint limits and language rules. "
+            "Do not print mood labels or stage directions."
+        )
         if decision is not None:
             system_parts.append(mode_prompt(decision.mode))
         if session.profile is not None:

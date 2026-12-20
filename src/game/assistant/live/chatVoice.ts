@@ -108,7 +108,7 @@ class ChatVoice {
     const text = speakableReply(reply.text);
     if (!text) return;
     getHubVoice().stop();
-    void this.speaker.speak(text, settings.volume);
+    void this.speaker.speak(text, settings.volume, reply.tone);
   }
 }
 
