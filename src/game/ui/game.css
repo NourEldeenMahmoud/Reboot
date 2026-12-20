@@ -8043,7 +8043,7 @@ textarea::-webkit-scrollbar-thumb:hover,
   max-width: min(34rem, calc(100vw - min(32rem, 42vw) - 2.6rem));
 }
 .rover-bar {
-  bottom: 6.7rem;
+  bottom: 8.8rem;
   z-index: 24;
 }
 .hud.has-terminal .rover-bar {
