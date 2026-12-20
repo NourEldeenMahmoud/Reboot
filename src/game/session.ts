@@ -258,6 +258,9 @@ export function jumpToChapter(target: ChapterId): void {
     d.s.phase = 'active';
     d.s.objectiveIndex = 0;
     const m = MISSIONS[mIdx];
+    // Same opening line as a normal chapter start (CampaignDirector.startMission).
+    w.dialogue = m.intro.slice(0, 1);
+    w.resetMissionDialogueLog(w.dialogue);
     m.onStart?.(w, d);
     if (m.id === '3' && hauler && !hauler.programId) {
       const p = w.addProgram('Cart-1 program', CART1_SHUFFLED, []);
