@@ -113,6 +113,7 @@ export interface TerrainOracle {
 export interface Director {
   readonly s?: { missionIndex: number; phase: string };
   onCartRun?(ok: boolean, loops: boolean): void;
+  onOrdersRun?(ok: boolean, listenedReturns: boolean): void;
   tick(world: GameWorld, dt: number): void;
   onEvent(world: GameWorld, e: GameEvent): void;
   serialize(): unknown;
@@ -3430,6 +3431,7 @@ export class GameWorld {
   // ───────────────────────────── Nadia's orders (Chapter 11: Delegation) ─────────────────────────────
 
   /** The code Nadia follows. She only acts on it after "Run orders". */
+  ordersBlockDraft?: { source: string; state: Record<string, unknown> };
   ordersSource = '# Orders for Nadia\n';
   ordersRuntime: ScriptRuntime | null = null;
   /** Lines Nadia's orders said aloud (newest last). */
@@ -3460,13 +3462,17 @@ export class GameWorld {
 
   /** Saves new orders. Returns diagnostics; Nadia only follows them after runOrders(). */
   setOrders(source: string): Diagnostic[] {
+    if (source !== this.ordersSource) this.ordersBlockDraft = undefined;
     this.ordersSource = source;
     return analyzeProgram(source).diagnostics;
   }
 
   runOrders(): { ok: boolean; diagnostics: Diagnostic[] } {
     const res = analyzeProgram(this.ordersSource);
-    if (hasErrors(res.diagnostics)) return { ok: false, diagnostics: res.diagnostics };
+    if (hasErrors(res.diagnostics)) {
+      this.director?.onOrdersRun?.(false, false);
+      return { ok: false, diagnostics: res.diagnostics };
+    }
     if (!this.scout()) {
       return {
         ok: false,
@@ -3479,7 +3485,9 @@ export class GameWorld {
     this.ordersWait = 0;
     this.ordersSaid = [];
     this.flags.add('ran_orders');
-    if (/^\s*when\s+nadia\s+returns\s*:/m.test(this.ordersSource)) this.flags.add('orders_listen_returns');
+    const listenedReturns = /^\s*when\s+nadia\s+returns\s*:/m.test(this.ordersSource);
+    if (listenedReturns) this.flags.add('orders_listen_returns');
+    this.director?.onOrdersRun?.(true, listenedReturns);
     return { ok: true, diagnostics: res.diagnostics };
   }
 
@@ -3876,6 +3884,7 @@ export class GameWorld {
       roverUpgrades: { ...this.roverUpgrades },
       radioMessages: this.radioMessages,
       ordersSource: this.ordersSource,
+      ordersBlockDraft: this.ordersBlockDraft,
       scoutVehicle: this.scoutVehicle,
       fog: fogToString(this.fog),
       discoveredSites: this.explorationSites.filter((s) => s.discovered).map((s) => s.id),
@@ -3943,7 +3952,8 @@ export class GameWorld {
     this.steppingMachineId = null;
     this.power.batteryStored = data.batteryStored ?? 0;
     this.radioMessages = data.radioMessages ?? 0;
-    if (data.ordersSource) this.ordersSource = data.ordersSource;
+    if (data.ordersSource !== undefined) this.ordersSource = data.ordersSource;
+    this.ordersBlockDraft = data.ordersBlockDraft?.source === this.ordersSource ? data.ordersBlockDraft : undefined;
     this.scoutVehicle = data.scoutVehicle ?? false;
     if (data.fog) {
       fogFromString(data.fog, this.fog);
@@ -4020,6 +4030,7 @@ export interface SaveData {
   roverUpgrades?: { turbo: boolean; trunk: boolean; lights: boolean };
   radioMessages?: number;
   ordersSource?: string;
+  ordersBlockDraft?: GameWorld['ordersBlockDraft'];
   scoutVehicle?: boolean;
   /** Explored cells, run-length encoded. */
   fog?: string;

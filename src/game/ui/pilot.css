@@ -118,3 +118,63 @@
   color: var(--ui-text-light);
   border-color: var(--ui-text-light-muted);
 }
+
+.orders-hint-text {
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  background: var(--ui-frame-deep);
+  color: #f8edd9;
+  font-size: 0.8rem;
+}
+
+.tower-status {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.7rem;
+  border-radius: 10px;
+  background: var(--ui-card-deep);
+  border: 1px solid var(--ui-card-edge);
+  color: var(--ui-text);
+}
+.tower-badge {
+  display: inline-block;
+  font: 700 0.68rem var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-teal-dark);
+}
+.tower-headline {
+  margin: 0.2rem 0 0.15rem;
+  font-size: 0.9rem;
+}
+.tower-detail {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  color: var(--ui-text-muted);
+}
+.tower-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.72rem;
+}
+.tower-steps li {
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-card-edge);
+  color: var(--ui-text-muted);
+}
+.tower-steps li.is-done {
+  color: var(--ui-teal-dark);
+  border-color: var(--ui-teal);
+}
+.tower-steps li.is-current {
+  background: var(--ui-amber-light);
+  border-color: var(--ui-amber);
+  color: var(--ui-ink);
+  font-weight: 700;
+}

@@ -9,10 +9,12 @@ import { describeBuilding, type Need } from './buildingInfo';
 import { BUILDING_ICON } from './iconMaps';
 import { Icon } from './Icons';
 import { RecipeStrip } from './RecipeStrip';
+import { buildTowerPresentation } from './towerPresentation';
 
 /** A building, explained: what it does, what it needs right now, what it makes, and why it stopped. */
 export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
   useGame((s) => s.version);
+  const profile = useGame((s) => s.profile);
   const b = world.building(id);
   if (!b) return null;
   const def = BUILDING_DEFS[b.type];
@@ -56,6 +58,15 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
   const page = campPageId(b.type);
   const hauler = world.machines.find((m) => m.state !== 'broken' && m.state !== 'malfunction');
   const blocker = b.state === 'damaged' ? world.fixBlocker(b) : null;
+  const tower =
+    b.type === 'comms'
+      ? buildTowerPresentation(profile, {
+          operational: b.state === 'operational',
+          powered: b.powered,
+          signalReady: b.state === 'operational' && b.powered && world.radioSignalReady(),
+          doneTonight: b.state === 'operational' && b.powered && world.radioDoneTonight(),
+        })
+      : null;
 
   return (
     <section className={`bcard card is-${info.status}`} aria-label={def.label}>
@@ -203,6 +214,33 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
         </div>
       )}
 
+      {tower && (
+        <section
+          className="tower-status"
+          aria-label="Comm Tower status"
+          data-tower-state={tower.state}
+          data-tower-audience={tower.audience}
+        >
+          <small className="tower-badge">{tower.badge}</small>
+          <p className="tower-headline">
+            <strong>{tower.headline}</strong>
+          </p>
+          <p className="tower-detail">{tower.detail}</p>
+          <ol className="tower-steps" aria-label="Comm Tower steps">
+            {tower.steps.map((step) => (
+              <li
+                key={step.state}
+                className={step.current ? 'is-current' : step.done ? 'is-done' : ''}
+                aria-current={step.current ? 'step' : undefined}
+              >
+                {step.done ? '✓ ' : ''}
+                {step.label}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {b.state === 'operational' && b.type === 'garage' && (
         <div className="bcard-block">
           <h4>Scout Truck for Nadia</h4>
@@ -268,16 +306,18 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
           (world.radioSignalReady() ? (
             <button
               className="kit kit-amber bt-pulse"
+              aria-label={tower?.actionLabel ?? 'Decode signal'}
               onClick={() => {
                 useGame.setState({ minigame: 'radio' });
                 play('click');
               }}
             >
-              📻 Decode signal
+              📻 {tower?.actionLabel ?? 'Decode signal'}
             </button>
           ) : world.radioDoneTonight() ? (
             <button
               className="kit kit-cream"
+              aria-label={tower?.actionLabel ?? 'Newcomer at dawn'}
               onClick={() => {
                 if (world.paused) world.resume();
                 useGame.setState({ skipTo: 'morning' });
@@ -286,11 +326,12 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               }}
               title="Tonight's signal is decoded. The newcomer walks in at dawn; the next signal comes tomorrow night."
             >
-              ⏭ ☀️ Newcomer at dawn
+              ⏭ ☀️ {tower?.actionLabel ?? 'Newcomer at dawn'}
             </button>
           ) : (
             <button
               className="kit kit-cream"
+              aria-label={tower?.actionLabel ?? 'Skip to night'}
               onClick={() => {
                 if (world.paused) world.resume();
                 useGame.setState({ skipTo: 'night' });
@@ -298,7 +339,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                 bump();
               }}
             >
-              ⏭ 🌙 Skip to night
+              ⏭ 🌙 {tower?.actionLabel ?? 'Skip to night'}
             </button>
           ))}
         {b.state === 'operational' && def.programmable && (

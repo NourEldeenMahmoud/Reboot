@@ -1,6 +1,7 @@
 import {
   newPath,
   evidenceFor,
+  ordersTask,
   pilotTask,
   migratePath,
   recordCompletion,
@@ -1052,6 +1053,7 @@ export const MISSIONS: MissionDef[] = [
     objectives: [
       {
         id: 'order-explore',
+        howTo: 'Select Nadia and open Give orders. Where should she scout first?',
         text: 'Problem 1: Nobody knows what is out there. Order Nadia to the rail yard',
         highlight: 'code',
         done: (w) => w.flags.has('nadia_trip_done'),
@@ -1062,6 +1064,7 @@ export const MISSIONS: MissionDef[] = [
       },
       {
         id: 'order-bring',
+        howTo: 'Nadia found scrap but returned empty-handed. What should she pack for the trip home?',
         text: 'Problem 2: She saw scrap but came back empty. Make her bring it',
         highlight: 'code',
         done: (w) => w.flags.has('nadia_brought'),
@@ -1069,6 +1072,7 @@ export const MISSIONS: MissionDef[] = [
       },
       {
         id: 'order-when',
+        howTo: 'Watch when Nadia leaves and when her finding changes. When should she report it?',
         text: 'Problem 3: "say nadia.found" says "nothing". Hear her report when she is back',
         highlight: 'code',
         done: (w) => w.flags.has('nadia_when_returns'),
@@ -1079,6 +1083,7 @@ export const MISSIONS: MissionDef[] = [
       },
       {
         id: 'find-mechanic',
+        howTo: 'Check the places in Give orders. Which one might have a mechanic?',
         text: 'Someone is stuck at the old garage. Send Nadia there',
         highlight: 'code',
         done: (w) => w.flags.has('mechanic_unlocked'),
@@ -1096,6 +1101,7 @@ export const MISSIONS: MissionDef[] = [
       },
       {
         id: 'far-valley',
+        howTo: 'Nadia has a truck now. Can you reuse your orders for the new destination?',
         text: 'Same code, new place: send Nadia to the far valley',
         highlight: 'code',
         done: (w) => w.flags.has('discovered_poi-far-valley'),
@@ -1300,9 +1306,12 @@ export class CampaignDirector implements Director {
     this.startMission(w, this.s.missionIndex);
   }
 
-  private currentEvidence() {
+  private currentEvidence(editor?: 'cart' | 'orders') {
     if (this.s.phase !== 'active' || this.s.pendingLesson) return;
-    const task = pilotTask(this.mission?.id, this.mission?.objectives[this.s.objectiveIndex]?.id);
+    const objId = this.mission?.objectives[this.s.objectiveIndex]?.id;
+    const cart = pilotTask(this.mission?.id, objId);
+    const orders = ordersTask(this.mission?.id, objId);
+    const task = editor === 'cart' ? cart : editor === 'orders' ? orders : cart ?? orders;
     if (task) return evidenceFor(this.s.learningPath, task);
   }
 
@@ -1312,11 +1321,19 @@ export class CampaignDirector implements Director {
   }
 
   onCartRun(ok: boolean, loops: boolean) {
-    const row = this.currentEvidence();
+    const row = this.currentEvidence('cart');
     if (!row) return;
     row.runs++;
     if (!ok) row.errors++;
     else row.reused = loops;
+  }
+
+  onOrdersRun(ok: boolean, listenedReturns: boolean) {
+    const row = this.currentEvidence('orders');
+    if (!row) return;
+    row.runs++;
+    if (!ok) row.errors++;
+    else row.reused = listenedReturns;
   }
 
   /** Reveals the next hint for the current objective. */
@@ -1407,12 +1424,12 @@ export class CampaignDirector implements Director {
       while (this.s.objectiveIndex < m.objectives.length) {
         const o = m.objectives[this.s.objectiveIndex];
         if (!o.done(w, this.s.counters)) break;
-        const task = pilotTask(m.id, o.id);
+        const task = pilotTask(m.id, o.id) ?? ordersTask(m.id, o.id);
         const row = task && !this.s.pendingLesson ? this.s.learningPath.evidence[task] : undefined;
         if (task && row && row.runs > 0) {
           // Sequence is demonstrated by an actual delivery. Later tasks
           // must reuse the loop in the program that reached the goal.
-          if (o.id === 'order') row.reused = true;
+          if (o.id === 'order' || o.id === 'order-explore') row.reused = true;
           recordCompletion(this.s.learningPath, task);
         }
         this.s.done.push(o.id);

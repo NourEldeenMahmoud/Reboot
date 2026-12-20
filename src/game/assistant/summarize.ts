@@ -1,4 +1,5 @@
 import { visibleEditor, instructions, lessonGoal } from '../ui/pilot';
+import { ordersGoal, ordersInstructions, visibleOrdersEditor } from '../ui/ordersProgram';
 /**
  * Pure summarizers that convert live REBOOT game state into the compact JSON shapes
  * required by the AI assistant protocol (ai-server/app/protocol.py) and
@@ -329,10 +330,26 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
   const editor = visibleEditor.get(world);
   const pilot =
     editor && editor.machine === state.terminalMachineId && editor.task === currentObj?.id ? editor : null;
+  const ordersEd = visibleOrdersEditor.get(world);
+  const ordersPilot =
+    ordersEd &&
+    state.ordersOpen &&
+    !state.terminalMachineId &&
+    !state.terminalBuildingId &&
+    ordersEd.task === currentObj?.id
+      ? ordersEd
+      : null;
   if (pilot)
     objective =
       lessonGoal(pilot.task, pilot.mode) + ' Editor: ' + pilot.mode + '. ' + instructions[pilot.mode];
-  const inCodeLesson = pilot ? true : currentObj ? currentObj.id in TEXT_LESSONS : false;
+  else if (ordersPilot)
+    objective =
+      ordersGoal(ordersPilot.task, ordersPilot.mode) +
+      ' Editor: ' +
+      ordersPilot.mode +
+      '. ' +
+      ordersInstructions[ordersPilot.mode];
+  const inCodeLesson = pilot || ordersPilot ? true : currentObj ? currentObj.id in TEXT_LESSONS : false;
   const hasOpenEditor = Boolean(state.terminalMachineId || state.terminalBuildingId || state.ordersOpen);
   const diagRes = hasOpenEditor ? summarizeDiagnostics(state) : { ok: true as const, diagnostics: [] };
 
@@ -346,7 +363,7 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
     const b = world.building(state.terminalBuildingId);
     openEditor = b ? `building:${b.name}` : `building:${state.terminalBuildingId}`;
   } else if (state.ordersOpen) {
-    openEditor = 'orders';
+    openEditor = ordersPilot ? `orders (${ordersPilot.mode} editor)` : 'orders';
   }
 
   return {

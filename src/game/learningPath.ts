@@ -52,8 +52,8 @@ export const ADAPTIVE_CHAPTERS: Readonly<Record<string, boolean>> = {
   '6': true,
   '7': true,
   '8': true,
-  radio: false,
-  explore: false,
+  radio: true,
+  explore: true,
 };
 
 export interface ObjectiveSpec {
@@ -115,6 +115,14 @@ export function objectiveConcept(chapter?: string, id?: string): Concept | null 
   if (!spec) return null;
   if (chapter !== undefined && spec.chapter !== chapter) return null;
   return spec.concept;
+}
+
+/** Returns the adaptive Nadia orders task id when Chapter 11 has adaptive editors enabled, else null. */
+export function ordersTask(chapter?: string, id?: string): Task | null {
+  if (!chapter || !id || !ADAPTIVE_CHAPTERS[chapter]) return null;
+  const spec = SPEC_BY_ID.get(id);
+  if (!spec || spec.chapter !== chapter || spec.concept !== 'delegation') return null;
+  return spec.id;
 }
 
 /** Returns the adaptive Cart-1 task id when the chapter has adaptive editors enabled, else null. */
