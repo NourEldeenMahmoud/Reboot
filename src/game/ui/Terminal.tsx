@@ -2,7 +2,7 @@ import { editorPath, pilotTask, respond } from '../learningPath';
 import { PilotEditor } from './PilotEditor';
 import { canStructure, lessonGoal, instructions, tips, visibleEditor, type Mode } from './pilot';
 import { cardsToSource } from './cards';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { formatValue, hasErrors, type Diagnostic } from '../../script';
 import { play } from '../audio/sfx';
@@ -22,6 +22,8 @@ import { notifyProactiveRun } from '../assistant/proactiveHooks';
 import { AssistantChatBody } from './AssistantPanel';
 import { pageOpen } from '../content/library';
 import { cardCoach, recordRun, textCoach, type CardCoach } from './lessons';
+
+const BlockWorkspace = lazy(() => import('./BlockWorkspace'));
 
 interface CodingLesson {
   badge: string;
@@ -464,7 +466,18 @@ export function Terminal({ world }: { world: GameWorld }) {
           <AssistantChatBody world={world} embedded />
         ) : program ? (
           <>
-            {task && (mode === 'Blocks' || mode === 'Guided') ? (
+            {task && mode === 'Blocks' ? (
+              <Suspense fallback={<div className="term-empty">Opening blocks...</div>}>
+                <BlockWorkspace
+                  key={key}
+                  world={world}
+                  program={program}
+                  machine={machine}
+                  task={task}
+                  preview={preview}
+                />
+              </Suspense>
+            ) : task && mode === 'Guided' ? (
               <PilotEditor
                 key={key}
                 world={world}
@@ -472,7 +485,6 @@ export function Terminal({ world }: { world: GameWorld }) {
                 program={program}
                 task={task}
                 preview={preview}
-                guided={mode === 'Guided'}
               />
             ) : textMode || !cards ? (
               <CodePane
@@ -1074,7 +1086,12 @@ function Controls({
 }) {
   const rt = machine.runtime;
   const running = machine.state === 'running' && rt && !rt.finished;
-  const canRun = !program.readOnly && machine.state !== 'broken' && machine.state !== 'malfunction';
+  const incomplete =
+    visibleEditor.get(world)?.mode === 'Blocks' &&
+    program.blockDraft?.source === program.source &&
+    program.blockDraft.incomplete;
+  const canRun =
+    !incomplete && !program.readOnly && machine.state !== 'broken' && machine.state !== 'malfunction';
   const paused = world.paused;
   const run = () => {
     const res = world.runProgram(program.id);

@@ -226,6 +226,8 @@ export type EntityRef =
   | { kind: 'hero'; id: 'hero' };
 
 export interface Program {
+  /** Keeps loose pieces and layout with this particular revision of the script. */
+  blockDraft?: { source: string; incomplete: boolean; state: Record<string, unknown> };
   id: string;
   name: string;
   source: string;

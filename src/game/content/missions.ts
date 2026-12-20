@@ -438,7 +438,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('text-code');
           w.unlock('variables');
           loadLesson(w, 'Trip counter', LESSON_PROGRAMS.variables);
-          w.toast('Ruth: Open Cart-1’s code and press Run to see how it counts trips.', 'info');
+          w.toast('Ruth: Run Cart-1 and listen. Can it tell us which trip it just finished?', 'info');
         },
       },
       {
@@ -446,7 +446,7 @@ export const MISSIONS: MissionDef[] = [
         target: cartRef,
         text: 'Make Cart-1 count its trips out loud',
         highlight: 'code',
-        action: { kind: 'open-code', label: 'Edit Code' },
+        action: { kind: 'open-code', label: 'Open program' },
         // Done once Cart-1 actually reads a variable out loud, so the player hears it count.
         done: (w) => w.flags.has('used_variables') && w.flags.has('machine_said_number'),
         hints: [
@@ -464,7 +464,7 @@ export const MISSIONS: MissionDef[] = [
         target: cartRef,
         text: 'Stop Cart-1 crashing into a full Hub',
         highlight: 'code',
-        action: { kind: 'open-code', label: 'Edit Code' },
+        action: { kind: 'open-code', label: 'Open program' },
         done: (w) => w.flags.has('used_conditionals'),
         hints: [
           'Press Run and watch what happens when the Hub has no room.',

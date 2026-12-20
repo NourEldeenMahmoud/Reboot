@@ -13,32 +13,17 @@ const counters = [
   'say trips',
   'say "Trip done!"',
 ];
-const labels: Record<string, string> = {
-  'go to scrap pile': 'Drive to scrap pile',
-  'go to hub': 'Drive to Hub',
-  'pick up materials': 'Collect materials',
-  'drop all': 'Unload cargo',
-  'set trips to 0': 'Start trips at 0',
-  'set trips to 1': 'Start trips at 1',
-  'set trips to trips + 1': 'Add 1 to trips',
-  'say trips': 'Read trips aloud',
-  'say "Trip done!"': 'Say “Trip done!”',
-  'wait 2 seconds': 'Wait 2 seconds',
-  stop: 'Stop',
-};
 export function PilotEditor({
   world,
   program,
   machine,
   task,
-  guided,
   preview = true,
 }: {
   world: GameWorld;
   program: Program;
   machine: Machine;
   task: Task;
-  guided: boolean;
   preview?: boolean;
 }) {
   const [history, setHistory] = useState<string[]>([]);
@@ -63,7 +48,7 @@ export function PilotEditor({
         ? [...actions, 'stop', 'wait 2 seconds']
         : actions;
   return (
-    <div className={'pilot-work ' + (guided ? 'guided' : 'blocks')}>
+    <div className="pilot-work guided">
       <div className="pilot-tools">
         {task !== 'order' && !hasLoop && (
           <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
@@ -128,31 +113,20 @@ export function PilotEditor({
         const move = (j: number) => commit(swapSteps(source, i, j));
         const remove = () => commit(rows.filter((_, j) => j !== i).join('\n'));
         const kind = header ? 'flow' : line.startsWith('set') || line.startsWith('say') ? 'memory' : 'action';
-        const prefix =
-          guided && line.startsWith('set trips to ')
-            ? 'set trips to '
-            : guided && line.startsWith('go to ')
-              ? 'go to '
-              : guided && line.startsWith('say ')
-                ? 'say '
-                : '';
+        const prefix = line.startsWith('set trips to ')
+          ? 'set trips to '
+          : line.startsWith('go to ')
+            ? 'go to '
+            : line.startsWith('say ')
+              ? 'say '
+              : '';
         return (
           <div
             key={i}
             className={'pilot-row ' + kind + (active === i + 1 ? ' current' : '')}
             style={{ marginLeft: indent.length * 4 }}
-            draggable={!guided && !header}
-            onDragStart={(e) => e.dataTransfer.setData('application/x-reboot-step', String(i))}
-            onDragOver={(e) => {
-              if (!guided && !header) e.preventDefault();
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const from = e.dataTransfer.getData('application/x-reboot-step');
-              if (!guided && from !== '') move(Number(from));
-            }}
           >
-            <span>{guided ? i + 1 : header ? '↳' : '⠿'}</span>
+            <span>{i + 1}</span>
             {repeat ? (
               <>
                 repeat{' '}
@@ -181,7 +155,7 @@ export function PilotEditor({
                     .filter((v) => v.startsWith(prefix))
                     .map((v) => (
                       <option key={v} value={v}>
-                        {guided ? v.slice(prefix.length) : (labels[v] ?? v)}
+                        {v.slice(prefix.length)}
                       </option>
                     ))}
                 </select>
@@ -213,7 +187,7 @@ export function PilotEditor({
         </option>
         {commands.map((c) => (
           <option key={c} value={c}>
-            {guided ? c : labels[c]}
+            {c}
           </option>
         ))}
       </select>

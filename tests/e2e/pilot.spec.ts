@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('Child can defer or accept a preview without unlocking text editors in Chapter 4', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/game.html');
@@ -19,12 +19,16 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
   });
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   await expect(tab('Blocks')).toHaveAttribute('aria-selected', 'true', { timeout: 20000 });
-  await page.getByText('+ Repeat route', { exact: true }).click();
-  await page.getByLabel('Trip count').selectOption('4');
+  await page.locator('.cart-intro button').click({ timeout: 20000 });
+  await page.getByText('Wrap route in Repeat', { exact: true }).click();
+  const stack = page.locator('.blocklyWorkspace > .blocklyBlockCanvas').first();
+  await stack.getByText('3', { exact: true }).click({ timeout: 10000 });
+  await page.locator('.blocklyHtmlInput').fill('4', { timeout: 6000 });
+  await page.keyboard.press('Enter');
   await expect(tab('Guided')).toHaveCount(0);
   await expect(tab('Code')).toHaveCount(0);
   await expect(page.locator('.code-peek')).toHaveCount(0);
-  await expect(page.getByLabel('Trip count')).toHaveValue('4');
+  await expect(stack.getByText('4', { exact: true })).toBeVisible();
   await page.locator('.terminal .run-btn').click();
   await page.evaluate(async () => {
     const path = '/src/game/store.ts';
@@ -43,7 +47,7 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
     }
     useGame.getState().bump();
   });
-  await expect(page.getByText('+ Start counter', { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.blocklyFlyout').getByText('set trips to')).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Got it', exact: true }).click();
   await expect(tab('Guided')).toHaveCount(0);
   await expect(tab('Code')).toHaveCount(0);
@@ -52,10 +56,26 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
   await page.getByRole('button', { name: 'Review HUB suggestion' }).click();
   await page.getByRole('button', { name: 'Try it' }).click();
   await expect(page.locator('.code-peek')).toBeVisible();
-  await page.getByText('+ Start counter', { exact: true }).click();
-  await page.getByText('+ Count trip', { exact: true }).click();
-  await page.locator('.pilot-row select').last().selectOption('say trips');
-  await expect(page.locator('.pilot-work pre')).toContainText('set trips to trips + 1');
+  const snapBefore = async (label: string, target: string) => {
+    const piece = page.locator('.blocklyFlyout').getByText(label, { exact: true }).first();
+    const row = stack.getByText(target, { exact: true }).first();
+    const from = await piece.boundingBox({ timeout: 8000 });
+    const to = await row.boundingBox({ timeout: 8000 });
+    if (!from || !to) throw Error('Missing block');
+    await page.mouse.move(from.x + 3, from.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 5);
+    await page.mouse.move(to.x + 3, to.y + 5, { steps: 6 });
+    await page.mouse.up();
+  };
+  await snapBefore('set trips to', 'repeat');
+  await expect(page.locator('.cart-lab pre')).toContainText('set trips to 0');
+  await snapBefore('change trips by 1', 'say');
+  await expect(page.locator('.cart-lab pre')).toContainText('set trips to trips + 1');
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await stack.getByText('Trip done!', { exact: true }).click({ timeout: 8000 });
+  await page.locator('.blocklyDropDownDiv').getByText('trips', { exact: true }).click({ timeout: 8000 });
+  await expect(page.locator('.cart-lab pre')).toContainText('say trips');
   await page.locator('.terminal .run-btn').click();
   await page.evaluate(async () => {
     const path = '/src/game/store.ts';
@@ -73,9 +93,9 @@ test('Child can defer or accept a preview without unlocking text editors in Chap
     useGame.getState().bump();
   });
   await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 10000 });
-  await page.getByLabel('If Hub is full').selectOption('stop');
-  await expect(page.locator('.pilot-work pre')).toContainText('if hub is full:');
-  await expect(page.locator('.pilot-work pre')).toContainText('else:');
+  await page.getByText('Wrap drop in If / Else', { exact: true }).click({ timeout: 10000 });
+  await expect(page.locator('.cart-lab pre')).toContainText('if hub is full:');
+  await expect(page.locator('.cart-lab pre')).toContainText('else:');
   await expect(tab('Guided')).toHaveCount(0);
   await expect(tab('Code')).toHaveCount(0);
   expect(errors).toEqual([]);

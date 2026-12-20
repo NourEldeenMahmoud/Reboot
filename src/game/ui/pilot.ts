@@ -17,7 +17,7 @@ export const tips = {
 };
 export const instructions = {
   Cards: 'Move cards with the arrows.',
-  Blocks: 'Drag matching blocks or use arrows. Tap a block to change it.',
+  Blocks: 'Drag from the left tray. Snap blocks together under When Run.',
   Guided: 'Complete the program using the highlighted choices.',
   Code: 'Edit the script directly. Run or step through it.',
 };
@@ -29,6 +29,13 @@ const technicalGoals = {
   conditions: 'Guard the drop operation against a full Hub.',
 };
 export function lessonGoal(task: Task, mode: Mode) {
+  if (mode === 'Blocks') {
+    if (task === 'variables')
+      return 'Set trips above Repeat. Change trips after drop all, then choose trips in the say block.';
+    if (task === 'conditions') return 'Put stop inside if Hub is full and drop all inside else.';
+    if (task === 'loop')
+      return 'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?';
+  }
   return mode === 'Code' ? technicalGoals[task] : goals[task];
 }
 
@@ -39,7 +46,7 @@ export function canStructure(source: string) {
   return source
     .split('\n')
     .every((line) =>
-      /^(?: {4})*(?:#.*|go to (?:scrap pile|east scrap pile|hub)|pick up materials|drop all|wait 2 seconds|stop|say "Trip done!"|say trips|set trips to (?:0|1|trips \+ 1)|repeat \d+ times:|if hub is full:|else:)?$/.test(
+      /^(?: {4})*(?:#.*|go to (?:scrap pile|east scrap pile|scraps|hub)|pick up materials|drop all|wait 2 seconds|stop|say "Trip done!"|say trips|set trips to (?:0|1|trips \+ 1)|repeat \d+ times:|if hub is full:|else:)?$/.test(
         line,
       ),
     );

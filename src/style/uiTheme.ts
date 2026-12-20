@@ -72,3 +72,14 @@ export function applyUiThemeCssVars(root: HTMLElement): void {
     root.style.setProperty(`--ui-${name}`, String(value));
   }
 }
+
+// White lettering on the Cart-1 puzzle pieces needs deeper fills than the HUD badges.
+export const BLOCK_COLOURS = {
+  motion: '#3378c6',
+  cargo: '#008778',
+  control: '#be6610',
+  memory: '#9546ab',
+  speech: '#7355bf',
+  run: '#26794d',
+  grid: '#adbcc1',
+} as const;
