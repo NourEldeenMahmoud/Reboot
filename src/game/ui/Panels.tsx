@@ -37,6 +37,7 @@ import { BUILDING_DEFS, BUILDING_PROFESSION, PROFESSION_META, type BuildingType 
 import type { Profession } from '../sim/types';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
+import { isBuildingUnlocked } from '../commandBar';
 import { focusOn, openCode, openLibrary } from './actions';
 import { describeBuilding } from './buildingInfo';
 import { BuildingThumbnail, ModelThumb } from './BuildingThumbnail';
@@ -126,10 +127,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
   const allBuildable = (Object.keys(BUILDING_DEFS) as BuildingType[]).filter(
     (t) => BUILDING_DEFS[t].buildable,
   );
-  const isUnlocked = (t: BuildingType) => {
-    const d = BUILDING_DEFS[t];
-    return freePlay || !d.requires || world.flags.has(d.requires) || world.library.has(d.requires);
-  };
+  const isUnlocked = (t: BuildingType) => isBuildingUnlocked(world, t, freePlay);
   // Sort unlocked buildings first, locked buildings clearly visible right after
   const sortedAll = [...allBuildable].sort((a, b) => Number(isUnlocked(b)) - Number(isUnlocked(a)));
   const types = cat === 'all' ? sortedAll : sortedAll.filter((t) => buildCategory(t) === cat);

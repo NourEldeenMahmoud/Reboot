@@ -324,6 +324,9 @@ class Agent:
             used = state["tool_calls_used"]
             called = list(state["called_tools"])
             for call in calls:
+                if _points_at_locked_hud(call, message):
+                    log.info("ui action dropped: %s is not on screen yet", (call.args or {}).get("element"))
+                    continue
                 result = await self._run_tool(call, used, call_tool, allowed_tools=active_tool_names)
                 used += 1
                 called.append(call.name)
@@ -338,7 +341,10 @@ class Agent:
             session.history.append(_assistant_tool_turn(state["draft_text"], calls))
             for call in calls:
                 called_tools.append(call.name)
-                result = await self._run_tool(call, tool_calls_used, call_tool, allowed_tools=active_tool_names)
+                if _points_at_locked_hud(call, message):
+                    result: dict[str, Any] = {"ok": False, "error": "hud_element_locked"}
+                else:
+                    result = await self._run_tool(call, tool_calls_used, call_tool, allowed_tools=active_tool_names)
                 tool_calls_used += 1
                 if call.name == "get_player_code" and result.get("ok"):
                     source = (result.get("result") or {}).get("source")
@@ -518,6 +524,14 @@ class Agent:
         if call.args is None:
             return {"ok": False, "error": "invalid_arguments"}
         return await call_tool(call.name, call.args)
+
+
+def _points_at_locked_hud(call: ToolCall, message: UserMessage) -> bool:
+    """A pulse on a button the player cannot see yet would point at nothing."""
+    available = message.context.available if message.context else None
+    if call.name != "point_at_hud" or available is None or not available.hud:
+        return False
+    return (call.args or {}).get("element") not in available.hud
 
 
 def _usage_info(usage: Usage) -> str:

@@ -482,3 +482,47 @@ async def test_marker_filter_cleans_up_the_space_around_removed_markers(chunks, 
         await f.feed(c)
     await f.close()
     assert "".join(out) == expected
+
+
+def _ctx_with_hud(*hud):
+    from app.protocol import AvailableNow
+
+    return TurnContext(objective="Carry", available=AvailableNow(chapter=1, hud=list(hud), buildings=[]))
+
+
+async def test_available_now_reaches_the_model_and_is_compacted_later():
+    provider = ScriptedProvider([[TextChunk("a")], [TextChunk("b")]])
+    agent, session = Agent(provider), Session("s")
+    ctx = _ctx_with_hud("goal", "build")
+    await agent.run_turn(session, UserMessage(type="user_message", text="hi", context=ctx), Game().send, Game().call_tool)
+    await agent.run_turn(session, UserMessage(type="user_message", text="hi", context=ctx), Game().send, Game().call_tool)
+    assert '"hud": ["goal", "build"]' in provider.calls[0]["messages"][-1]["content"]
+    assert "hud" not in provider.calls[1]["messages"][1]["content"]
+
+
+async def test_pointing_at_a_locked_hud_button_is_dropped():
+    provider = ScriptedProvider([[TextChunk("Open the Library. [[hud:library]] Then build. [[hud:build]]")]])
+    game = Game()
+    await Agent(provider, ui_markers=True).run_turn(
+        Session("s"), UserMessage(type="user_message", text="hi", context=_ctx_with_hud("goal", "build")), game.send, game.call_tool
+    )
+    assert game.tool_calls == [("point_at_hud", {"element": "build"})]
+
+
+async def test_locked_hud_tool_call_returns_an_error_to_the_model():
+    provider = ScriptedProvider(
+        [[ToolCall(id="h1", name="point_at_hud", args={"element": "library"})], [TextChunk("The Library unlocks soon.")]]
+    )
+    game = Game()
+    await Agent(provider).run_turn(
+        Session("s"), UserMessage(type="user_message", text="hi", context=_ctx_with_hud("goal")), game.send, game.call_tool
+    )
+    assert game.tool_calls == []
+    assert "hud_element_locked" in provider.calls[1]["messages"][-1]["content"]
+
+
+async def test_no_available_snapshot_keeps_old_behaviour():
+    provider = ScriptedProvider([[TextChunk("Look. [[hud:library]]")]])
+    game = Game()
+    await Agent(provider, ui_markers=True).run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert game.tool_calls == [("point_at_hud", {"element": "library"})]

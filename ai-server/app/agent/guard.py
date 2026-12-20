@@ -69,6 +69,7 @@ class ReplyGuard:
             # Controls the game itself teaches: replies that follow them are not hallucinations.
             "unlocked_hints": list(context.hints) if context else [],
             "open_editor": context.open_editor if context else None,
+            "available": context.available.model_dump() if context and context.available else None,
             "profile": profile.model_dump() if profile else None,
             "help_rung": help_rung,
             "player_message": player_message,

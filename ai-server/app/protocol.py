@@ -38,6 +38,16 @@ class Hello(_Msg):
     player_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
+class AvailableNow(_Msg):
+    """What the player can use right now (game: commandBarAvailability)."""
+
+    chapter: int | None = None
+    # Command-bar buttons that show: goal, build, code, library, report, logs.
+    hud: list[str] = Field(default_factory=list)
+    # Shop labels of the buildings the player can place.
+    buildings: list[str] = Field(default_factory=list)
+
+
 class TurnContext(_Msg):
     """Small snapshot the game sends with each message, so the model rarely needs a tool call
     for the basics. Bigger data (full code, world, library pages) stays behind tools."""
@@ -48,6 +58,7 @@ class TurnContext(_Msg):
     diagnostics: list[dict[str, Any]] = Field(default_factory=list)
     in_code_lesson: bool = False
     open_editor: str | None = None
+    available: AvailableNow | None = None
 
 
 class UserMessage(_Msg):
