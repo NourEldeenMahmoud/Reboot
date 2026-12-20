@@ -132,10 +132,24 @@ class Agent:
             ),
         }
         session.history.append(user_turn)
+        delivered = False
+
+        async def tracked_send(msg: ServerMessage) -> None:
+            nonlocal delivered
+            # The reply is already in history when AssistantDone goes out. Mark it first, so a
+            # disconnect right after the player got it does not roll it back or skip the summary.
+            if isinstance(msg, AssistantDone):
+                delivered = True
+            await send(msg)
+
         try:
-            await self._respond(session, message, send, call_tool, decision=decision, step=step)
+            await self._respond(session, message, tracked_send, call_tool, decision=decision, step=step)
         except asyncio.CancelledError:
-            _rollback(session, start, user_turn, "[reply cancelled by the player]")
+            if delivered:
+                session.needs_summary = True
+                session.trim()
+            else:
+                _rollback(session, start, user_turn, "[reply cancelled by the player]")
             raise
         except Exception as exc:  # model or network failure: keep the game usable
             log.error("turn failed: %s", type(exc).__name__)

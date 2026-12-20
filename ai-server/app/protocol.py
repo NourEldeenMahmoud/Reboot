@@ -48,6 +48,15 @@ class AvailableNow(_Msg):
     buildings: list[str] = Field(default_factory=list)
 
 
+class ActiveWorkOrderContext(_Msg):
+    """Active building work order snapshot so HUB stays grounded on the player's current task."""
+
+    id: str = Field(min_length=1, max_length=64)
+    goal: str = Field(max_length=400)
+    failed_fixtures: list[str] = Field(default_factory=list)
+    current_code: str = Field(default="", max_length=2000)
+
+
 class TurnContext(_Msg):
     """Small snapshot the game sends with each message, so the model rarely needs a tool call
     for the basics. Bigger data (full code, world, library pages) stays behind tools."""
@@ -59,6 +68,7 @@ class TurnContext(_Msg):
     in_code_lesson: bool = False
     open_editor: str | None = None
     available: AvailableNow | None = None
+    active_work_order: ActiveWorkOrderContext | None = None
 
 
 class UserMessage(_Msg):

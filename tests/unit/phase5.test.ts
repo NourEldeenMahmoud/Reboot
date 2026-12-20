@@ -57,25 +57,25 @@ function complete(path: LearningPath, task: string, ev: Evidence = clean) {
   recordCompletion(path, task);
 }
 
-describe('Phase 5: Chapter 10 and 11 learningPath integration', () => {
-  it('enables radio and explore while keeping pilotTask strictly for Cart-1', () => {
-    expect(ADAPTIVE_CHAPTERS.radio).toBe(true);
-    expect(ADAPTIVE_CHAPTERS.explore).toBe(true);
+describe('Phase 5: Chapter 8 and 9 learningPath integration', () => {
+  it('enables chapters 8 (radio) and 9 (explore) while keeping pilotTask strictly for Cart-1', () => {
+    expect(ADAPTIVE_CHAPTERS['8']).toBe(true);
+    expect(ADAPTIVE_CHAPTERS['9']).toBe(true);
 
     // Neither chapter forces Cart-1 editor
-    expect(pilotTask('radio', 'decode-radio')).toBeNull();
-    expect(pilotTask('explore', 'order-explore')).toBeNull();
+    expect(pilotTask('8', 'decode-radio')).toBeNull();
+    expect(pilotTask('9', 'order-explore')).toBeNull();
 
-    // Chapter 11 delegation objectives are recognized by ordersTask
+    // Chapter 9 delegation objectives are recognized by ordersTask
     for (const id of ['order-explore', 'order-bring', 'order-when', 'find-mechanic', 'far-valley']) {
-      expect(ordersTask('explore', id)).toBe(id);
+      expect(ordersTask('9', id)).toBe(id);
       expect(supportsCards(id)).toBe(false);
     }
 
     // Non-code objectives stay excluded
-    expect(ordersTask('explore', 'build-truck')).toBeNull();
-    expect(ordersTask('radio', 'decode-radio')).toBeNull();
-    expect(ordersTask('3', 'order')).toBeNull();
+    expect(ordersTask('9', 'build-truck')).toBeNull();
+    expect(ordersTask('8', 'decode-radio')).toBeNull();
+    expect(ordersTask('2', 'order')).toBeNull();
   });
 
   it('enforces age/experience access, progression, deferral cooldown, and persistence', () => {
@@ -91,11 +91,9 @@ describe('Phase 5: Chapter 10 and 11 learningPath integration', () => {
     expect(childStart.start).toBe('Blocks');
     expect(childStart.preview).toBe(false);
 
-    // Experienced players retain full access
+    // Experienced players see only the code editor
     const expertStart = editorPath(expert, 'order-explore', path);
-    expect(expertStart.available).toContain('Code');
-    expect(expertStart.available).toContain('Guided');
-    expect(expertStart.available).toContain('Blocks');
+    expect(expertStart.available).toEqual(['Code']);
     expect(expertStart.start).toBe('Code');
     expect(expertStart.preview).toBe(true);
 
@@ -279,7 +277,7 @@ describe('Phase 5: Chapter 11 Nadia orders Blockly converter and helpers', () =>
   });
 
   it('keeps complete script examples out of the default Nadia objective text', () => {
-    const mission = MISSIONS.find((m) => m.id === 'explore')!;
+    const mission = MISSIONS.find((m) => m.id === '9')!;
     for (const objective of mission.objectives) {
       if (!ordersTask(mission.id, objective.id)) continue;
       expect(objective.howTo).toBeTruthy();
@@ -289,7 +287,7 @@ describe('Phase 5: Chapter 11 Nadia orders Blockly converter and helpers', () =>
 
   it('only counts active Nadia attempts for the orders lesson', () => {
     const director = new CampaignDirector();
-    director.s.missionIndex = MISSIONS.findIndex((m) => m.id === 'explore');
+    director.s.missionIndex = MISSIONS.findIndex((m) => m.id === '9');
     director.s.objectiveIndex = director.mission!.objectives.findIndex((o) => o.id === 'order-explore');
     director.onCartRun(true, true);
     expect(director.s.learningPath.evidence['order-explore']).toBeUndefined();

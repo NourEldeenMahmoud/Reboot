@@ -18,6 +18,7 @@ from app.agent.guard import ReplyGuard
 from app.agent.loop import Agent
 from app.agent.memory import MemoryStore
 from app.agent.parent_report import write_parent_paragraph
+from app.agent.settler_line import SettlerLineRequest, write_settler_line
 from app.agent.router import CloudflareRESTEmbedder, Embedder, SemanticRouter, WorkersAIEmbedder
 from app.agent.session import Session, SessionStore
 from app.agent.summarizer import Summarizer
@@ -369,6 +370,24 @@ def create_app(
             "recurring_mistakes": list(memory.recurring_mistakes) if memory else [],
             "understood_concepts": list(memory.understood_concepts) if memory else [],
         }
+
+    @app.post("/api/settler-line")
+    async def settler_line(body: SettlerLineRequest) -> dict[str, object]:
+        """Generates a short in-character settler announcement and validates required terms."""
+        provider = app.state.provider or app.state.fast_provider
+        if provider is None:
+            model_name = app.state.settings.fast_model or app.state.settings.model
+            if not model_name:
+                raise HTTPException(status_code=503, detail="no model configured")
+            try:
+                provider = make_provider(model_name, app.state.settings.fallback_list())
+            except ValueError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+        try:
+            return await write_settler_line(provider, body)
+        except Exception as exc:
+            log.warning("settler line generation failed: %s", exc)
+            raise HTTPException(status_code=503, detail="settler line unavailable") from exc
 
     @app.post("/api/live-token")
     async def live_token(body: LiveTokenIn) -> dict[str, object]:

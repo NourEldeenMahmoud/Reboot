@@ -1,4 +1,4 @@
-import { editorPath, pilotTask, respond, supportsCards, type Offer } from '../learningPath';
+import { editorPath, pilotTask, profileRule, respond, supportsCards, type Offer } from '../learningPath';
 import { PilotEditor } from './PilotEditor';
 import { canStructure, lessonGoal, lessonTip, instructions, visibleEditor, type Mode } from './pilot';
 import { cardsToSource } from './cards';
@@ -271,6 +271,42 @@ function offerPrompt(offer: Offer): string {
   return 'Ready to edit the whole program yourself?';
 }
 
+/** Synchronously determines whether the terminal should render text Code mode (prevents any Cards/Blocks flash for programmers). */
+export function isExpertProfile(profile: { age_band?: string | null; experience?: string | null }): boolean {
+  return profileRule(profile as Parameters<typeof profileRule>[0]).freeSwitch;
+}
+
+export function resolveShowCardsTab(
+  profile: { age_band?: string | null; experience?: string | null },
+  freePlay: boolean,
+  missionIdx: number,
+  hasCards: boolean,
+): boolean {
+  if (isExpertProfile(profile)) return false;
+  return !freePlay && missionIdx < 4 && hasCards;
+}
+
+export function resolveTextMode(params: {
+  profile: { age_band?: string | null; experience?: string | null };
+  incompatible: boolean;
+  mode: Mode | null;
+  hasProgram: boolean;
+  readOnly: boolean;
+  showCardsTab: boolean;
+  textUnlocked: boolean;
+  textPref: boolean;
+}): boolean {
+  if (params.incompatible) return false;
+  if (isExpertProfile(params.profile)) return true;
+  if (params.mode) return params.mode === 'Code';
+  return (
+    !params.hasProgram ||
+    params.readOnly ||
+    !params.showCardsTab ||
+    (params.textUnlocked && params.textPref)
+  );
+}
+
 export function Terminal({ world }: { world: GameWorld }) {
   const machineId = useGame((s) => s.terminalMachineId);
   const version = useGame((s) => s.version);
@@ -299,7 +335,11 @@ export function Terminal({ world }: { world: GameWorld }) {
   const path = director?.s.learningPath;
   const route = task && path ? editorPath(profile, task, path) : null;
   const unlocked = route?.available ?? [];
-  const choices = unlocked.filter((m) => m === 'Code' || (m === 'Cards' ? allowCards : structured));
+  const fits = (m: Mode) => m === 'Code' || (m === 'Cards' ? allowCards : structured);
+  const allowed = unlocked.filter(fits);
+  // Only the learner's current editor is shown. If the program can no longer be shown as cards
+  // (e.g. edited elsewhere), fall back to Blocks rather than leaving no editor.
+  const choices: Mode[] = allowed.length > 0 || !unlocked.includes('Cards') || !structured ? allowed : ['Blocks'];
   const preview = !task || !!route?.preview;
   const wanted = task ? (choice?.key === key && choice.world === world ? choice.mode : route?.start) : null;
   const mode = wanted && choices.includes(wanted) ? wanted : (choices[0] ?? null);
@@ -314,13 +354,18 @@ export function Terminal({ world }: { world: GameWorld }) {
   if (!machine) return null;
   const missionIdx = director?.s.missionIndex ?? 0;
   const freePlay = director?.s.phase === 'free';
-  const showCardsTab = !freePlay && missionIdx < 4 && Boolean(cards);
+  const showCardsTab = resolveShowCardsTab(profile, freePlay, missionIdx, Boolean(cards));
   const showHubTab = assistantEnabled();
-  const textMode = incompatible
-    ? false
-    : mode
-      ? mode === 'Code'
-      : !program || program.readOnly || !showCardsTab || (textUnlocked && textPref);
+  const textMode = resolveTextMode({
+    profile,
+    incompatible: Boolean(incompatible),
+    mode,
+    hasProgram: Boolean(program),
+    readOnly: Boolean(program?.readOnly),
+    showCardsTab,
+    textUnlocked,
+    textPref,
+  });
   const select = (m: Mode) => {
     if (!choices.includes(m)) return;
     choose({ world, key, mode: m });
@@ -378,10 +423,14 @@ export function Terminal({ world }: { world: GameWorld }) {
       )}
       <aside className="terminal" aria-label={`${machine.name} code`}>
         <TerminalHeader world={world} machine={machine} program={program} />
-        {task && mode && !assistantOpen && (
+        {task && mode && !assistantOpen && (mode !== 'Code' || offer || canReopen || suggestion || wanted !== mode) && (
           <div className="pilot-coach">
-            <strong>{lessonGoal(task, mode)}</strong>{' '}
-            {needsHelp || director?.s.hintLevel ? lessonTip(task) : instructions[mode]}
+            {mode !== 'Code' && (
+              <>
+                <strong>{lessonGoal(task, mode)}</strong>{' '}
+                {needsHelp || director?.s.hintLevel ? lessonTip(task) : instructions[mode]}
+              </>
+            )}
             {suggestion && choices.includes(suggestion) && (
               <button onClick={() => select(suggestion)}>Get more help &middot; {suggestion}</button>
             )}
@@ -402,7 +451,7 @@ export function Terminal({ world }: { world: GameWorld }) {
             )}
           </div>
         )}
-        {!task && program && !program.readOnly && (
+        {program && !program.readOnly && (!task || mode === 'Code') && (
           <LessonCoach
             world={world}
             program={program}
@@ -529,7 +578,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                 coach={coach}
               />
             )}
-            <Controls world={world} machine={machine} program={program} pulseRun={coach?.focus === 'run'} />
+            <Controls world={world} machine={machine} program={program} />
             {textMode && <Watch world={world} machine={machine} rewindIndex={rewindIndex} />}
           </>
         ) : (
@@ -571,11 +620,19 @@ function TerminalHeader({
     useGame.getState().bump();
     play('click');
   };
+  const [saveAsOpen, setSaveAsOpen] = useState(false);
+  const [saveAsName, setSaveAsName] = useState('');
   const saveAs = () => {
     if (!program || program.readOnly) return;
-    const name = window.prompt('Save script as:', `${program.name} copy`);
-    if (!name || !name.trim()) return;
-    program.name = name.trim();
+    setSaveAsName(`${program.name} copy`);
+    setSaveAsOpen(true);
+    play('click');
+  };
+  const commitSaveAs = () => {
+    if (!program || program.readOnly) return;
+    const trimmed = saveAsName.trim();
+    if (!trimmed) return;
+    program.name = trimmed;
     program.isTemplate = false;
     saveToVault({
       name: program.name,
@@ -584,6 +641,7 @@ function TerminalHeader({
       isTemplate: false,
     });
     useGame.getState().toast(`Saved "${program.name}" to Script Vault.`, 'good');
+    setSaveAsOpen(false);
     useGame.getState().bump();
     play('click');
   };
@@ -604,6 +662,34 @@ function TerminalHeader({
       {program && !program.readOnly && (
         <div className="term-head-tools">
           <ProgramPicker world={world} machine={machine} />
+          {saveAsOpen && (
+            <form
+              className="inline-saveas-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                commitSaveAs();
+              }}
+            >
+              <input
+                type="text"
+                className="inline-text-input"
+                value={saveAsName}
+                onChange={(e) => setSaveAsName(e.target.value)}
+                placeholder="Script name…"
+                autoFocus
+              />
+              <button type="submit" className="kit kit-teal kit-sm">
+                Save
+              </button>
+              <button
+                type="button"
+                className="kit kit-cream kit-sm"
+                onClick={() => setSaveAsOpen(false)}
+              >
+                Cancel
+              </button>
+            </form>
+          )}
           <div className="term-save-bar">
             <span className={`save-pill ${saved ? 'is-saved' : 'is-unsaved'}`}>
               {saved ? 'Saved' : 'Unsaved'}
@@ -1100,12 +1186,10 @@ function Controls({
   world,
   machine,
   program,
-  pulseRun,
 }: {
   world: GameWorld;
   machine: Machine;
   program: Program;
-  pulseRun?: boolean;
 }) {
   const rt = machine.runtime;
   const running = machine.state === 'running' && rt && !rt.finished;
@@ -1170,7 +1254,7 @@ function Controls({
   return (
     <div className="term-controls" role="toolbar" aria-label="Program controls">
       <button
-        className={`kit kit-teal run-btn ${pulseRun && !running ? 'is-coach' : ''}`}
+        className="kit kit-teal run-btn"
         onClick={run}
         disabled={!canRun}
         title="Run from the first line"

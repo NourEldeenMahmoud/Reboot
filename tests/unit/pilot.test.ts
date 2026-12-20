@@ -65,48 +65,50 @@ function complete(path: LearningPath, task: string, ev: Evidence = clean) {
 }
 
 describe('Concept tagging and adaptive chapter switch', () => {
-  it('enables adaptive editors only for Cart-1 objectives in Chapters 3, 4, and 5', () => {
+  it('enables adaptive editors only for Cart-1 objectives in Chapters 2, 3, and 4', () => {
+    expect(ADAPTIVE_CHAPTERS['2']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['3']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['4']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['5']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['6']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['7']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['8']).toBe(true);
+    expect(ADAPTIVE_CHAPTERS['9']).toBe(true);
 
-    expect(pilotTask('3', 'order')).toBe('order');
-    expect(pilotTask('3', 'repair')).toBeNull();
-    expect(pilotTask('4', 'loop')).toBe('loop');
-    expect(pilotTask('4', 'variables')).toBe('variables');
-    expect(pilotTask('4', 'conditions')).toBe('conditions');
+    expect(pilotTask('2', 'order')).toBe('order');
+    expect(pilotTask('2', 'repair')).toBeNull();
+    expect(pilotTask('3', 'loop')).toBe('loop');
+    expect(pilotTask('3', 'variables')).toBe('variables');
+    expect(pilotTask('3', 'conditions')).toBe('conditions');
 
     for (const id of ['water', 'farm', 'warehouse', 'shelter', 'solar', 'workshop']) {
-      expect(pilotTask('5', id)).toBe(id);
-      expect(objectiveConcept('5', id)).toBe('sequence');
+      expect(pilotTask('4', id)).toBe(id);
+      expect(objectiveConcept('4', id)).toBe('sequence');
       expect(supportsCards(id)).toBe(true);
     }
 
     // Floodlight is tagged 'condition' but uses BuildingTerminal, not Cart-1.
-    expect(objectiveConcept('5', 'night-lamp')).toBe('condition');
-    expect(pilotTask('5', 'night-lamp')).toBeNull();
+    expect(objectiveConcept('4', 'night-lamp')).toBe('condition');
+    expect(pilotTask('4', 'night-lamp')).toBeNull();
 
-    // Non-adaptive chapters
+    // Non-adaptive chapters / non-Cart-1 steps
     expect(pilotTask('1', 'boot-hub')).toBeNull();
-    expect(pilotTask('2', 'start-gen')).toBeNull();
-    expect(pilotTask('logs', 'log-machine')).toBeNull();
+    expect(pilotTask('1', 'start-gen')).toBeNull();
+    expect(pilotTask('5', 'log-machine')).toBeNull();
 
-    // Future chapters are tagged for later phases but disabled for now
-    expect(objectiveConcept('6', 'func-define')).toBe('function');
-    expect(pilotTask('6', 'func-define')).toBe('func-define');
-    expect(pilotTask('6', 'program-workshop')).toBeNull();
-    expect(objectiveConcept('7', 'use-lists')).toBe('list');
-    expect(pilotTask('7', 'use-lists')).toBe('use-lists');
-    expect(pilotTask('7', 'grow-list')).toBe('grow-list');
-    expect(pilotTask('7', 'list-sites')).toBe('list-sites');
-    expect(objectiveConcept('8', 'catch-error')).toBe('error');
-    expect(pilotTask('8', 'catch-error')).toBe('catch-error');
+    // Chapters 5–9 renumbered sequentially
+    expect(objectiveConcept('5', 'func-define')).toBe('function');
+    expect(pilotTask('5', 'func-define')).toBe('func-define');
+    expect(pilotTask('5', 'program-workshop')).toBeNull();
+    expect(objectiveConcept('6', 'use-lists')).toBe('list');
+    expect(pilotTask('6', 'use-lists')).toBe('use-lists');
+    expect(pilotTask('6', 'grow-list')).toBe('grow-list');
+    expect(pilotTask('6', 'list-sites')).toBe('list-sites');
+    expect(objectiveConcept('7', 'catch-error')).toBe('error');
+    expect(pilotTask('7', 'catch-error')).toBe('catch-error');
     expect(supportsCards('catch-error')).toBe(false);
-    expect(objectiveConcept('radio', 'decode-radio')).toBe('encoding');
-    expect(objectiveConcept('explore', 'order-explore')).toBe('delegation');
+    expect(objectiveConcept('8', 'decode-radio')).toBe('encoding');
+    expect(objectiveConcept('9', 'order-explore')).toBe('delegation');
   });
 
   it('matches every tagged objective spec to a real mission objective in MISSIONS', () => {
@@ -146,7 +148,7 @@ describe('Rule 1 — Starting level and soft ceiling by age and experience', () 
       expect(profileRule(profile)).toEqual({ startLevel, softCeiling, freeSwitch });
       const res = editorPath(profile, 'order', newPath());
       if (freeSwitch) {
-        expect(res.available).toEqual(['Cards', 'Blocks', 'Guided', 'Code']);
+        expect(res.available).toEqual(['Code']);
         expect(res.start).toBe('Code');
       } else {
         expect(res.level).toBe(startLevel);
@@ -272,12 +274,12 @@ describe('Rule 3 — New concept starts one rung easier', () => {
       expect(editorPath(prof, 'order', path)).toMatchObject({
         start: 'Code',
         effectiveLevel: 4,
-        available: ['Cards', 'Blocks', 'Guided', 'Code'],
+        available: ['Code'],
       });
       expect(editorPath(prof, 'variables', path)).toMatchObject({
         start: 'Code',
         effectiveLevel: 4,
-        available: ['Cards', 'Blocks', 'Guided', 'Code'],
+        available: ['Code'],
       });
     }
   });
@@ -356,16 +358,16 @@ describe('Rule 4 — Readiness, soft ceiling, cooldown, step-down, and no duplic
     expect(editorPath(child, 'water', path).offer?.label).toBe('Blocks');
   });
 
-  it('allows switching down to previously reached rungs but never up to unreached rungs', () => {
+  it('shows only the current rung, never lower or unreached rungs', () => {
     const path = newPath();
     complete(path, 'order');
     complete(path, 'loop');
     respond(path, child, 'water', 'accept'); // level 0 -> 1
-    // On sequence (Cards-capable), child has both Cards and Blocks, starts on Blocks, no Guided/Code
+    // After accepting Blocks, the child sees only Blocks (no Cards, Guided or Code)
     expect(editorPath(child, 'water', path)).toMatchObject({
       level: 1,
       start: 'Blocks',
-      available: ['Cards', 'Blocks'],
+      available: ['Blocks'],
     });
   });
 
@@ -414,7 +416,7 @@ describe('Rule 5 — Asking HUB must not punish', () => {
 
   it('keeps the highest help severity on an objective and classifies director help calls', () => {
     const d = new CampaignDirector();
-    d.s.missionIndex = 3; // Chapter 4, objective 'loop'
+    d.s.missionIndex = 2; // Chapter 3, objective 'loop'
     d.onCartRun(false, false);
     d.notePilotHelp('clarify');
     expect(d.s.learningPath.evidence.loop?.helpClass).toBe('clarify');

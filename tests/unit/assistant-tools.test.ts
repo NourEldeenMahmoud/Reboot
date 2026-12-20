@@ -214,19 +214,19 @@ describe('assistant tool contract and handlers (GAME-1)', () => {
     expect(typeof res.has_more_hints).toBe('boolean');
   });
 
-  it('parses chapter 6B (logs) as integer 6 in get_player_progress', () => {
+  it('parses chapter 5 (functions + logs) as integer 5 in get_player_progress', () => {
     const state = setupState();
-    const logsIdx = MISSIONS.findIndex((m) => m.id === 'logs');
-    expect(logsIdx).toBeGreaterThanOrEqual(0);
-    state.director!.s.missionIndex = logsIdx;
+    const ch5Idx = MISSIONS.findIndex((m) => m.id === '5');
+    expect(ch5Idx).toBeGreaterThanOrEqual(0);
+    state.director!.s.missionIndex = ch5Idx;
     state.director!.s.phase = 'active';
 
     const res = executeAssistantTool(state, 'get_player_progress', {});
     expect(res.ok).toBe(true);
     const data = res.result as { chapter: number; completed_missions: string[] };
     expect(Number.isInteger(data.chapter)).toBe(true);
-    expect(data.chapter).toBe(6);
-    expect(data.completed_missions).toHaveLength(logsIdx);
+    expect(data.chapter).toBe(5);
+    expect(data.completed_missions).toHaveLength(ch5Idx);
   });
 
   it('returns diagnostics for broken player code', () => {

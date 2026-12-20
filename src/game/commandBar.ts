@@ -38,8 +38,8 @@ export function commandBarAvailability(world: GameWorld, director: DirectorLike)
     build: freePlay || unlockedBuildings.length > 0,
     programs: world.programs.some((p) => !p.readOnly),
     library: world.library.size > 0 || world.flags.has('library_open'),
-    report: freePlay || missionIdx >= 4 || world.flags.has('bp-water'),
-    logs: freePlay || missionIdx >= 6 || world.flags.has('logs_unlocked'),
+    report: freePlay || missionIdx >= 3 || world.flags.has('bp-water'),
+    logs: freePlay || missionIdx >= 4 || world.flags.has('logs_unlocked'),
     unlockedBuildings,
   };
 }
