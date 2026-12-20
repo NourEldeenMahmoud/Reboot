@@ -1,6 +1,6 @@
 {
   "voice": {
-    "model": "gemini-3.8-flash-lite-tts",
+    "model": "gemini-3.1-flash-tts-preview",
     "voiceName": "Puck",
     "note": "The TTS prompt is the line text only; style notes get read aloud. Delivery per age is set at playback."
   },
