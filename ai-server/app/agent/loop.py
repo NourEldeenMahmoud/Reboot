@@ -21,15 +21,17 @@ except ImportError:  # Cloudflare Python Workers cannot install langgraph's nati
     START = "__start__"
     StateGraph = None
 
+from app.bundled import prompt_text
 from app.agent.code_guard import CodeBlockFilter, CodeTooLong, player_code_lines
 from app.agent.guard import ReplyGuard
 from app.agent.hint_ladder import HelpStep, classify, next_rung, objective_key, render_rung
 from app.agent.memory import render_memory
 from app.agent.profile import render_profile
-from app.agent.prompt import CODE_RETRY_NOTE, compact_user_turn, render_user_message, reply_language, system_prompt
+from app.agent.prompt import PROMPTS_DIR, CODE_RETRY_NOTE, compact_user_turn, render_user_message, reply_language, system_prompt
 from app.agent.router import MODE_CONFIGS, RouteDecision, SemanticRouter
 from app.agent.session import Session
 from app.agent.tools import tool_definitions, tool_names
+from app.agent.ui_markers import MarkerFilter
 from app.llm.provider import Provider, TextChunk, ToolCall
 from app.llm.usage import Usage, start_turn
 from app.protocol import AssistantDelta, AssistantDone, AssistantReset, ErrorMessage, ServerMessage, UserMessage
@@ -88,6 +90,7 @@ class Agent:
         guard: ReplyGuard | None = None,
         router: SemanticRouter | None = None,
         fast_provider: Provider | None = None,
+        ui_markers: bool = False,
     ) -> None:
         self.provider = provider
         self.fast_provider = fast_provider
@@ -95,9 +98,15 @@ class Agent:
         self.max_tool_calls = max_tool_calls
         self.retry_delays = retry_delays
         self.guard = guard
+        self.ui_markers = ui_markers
         self.tools = tool_definitions()
         self.known_tools = tool_names()
         self.system = system_prompt()
+        if ui_markers:
+            # Markers replace the visual tools: the model no longer sees them as tools, and the
+            # instructions join the static system prompt so it stays one cacheable prefix.
+            self.tools = [t for t in self.tools if t["function"]["name"] not in UI_ACTION_TOOLS]
+            self.system = f"{self.system}\n\n{prompt_text(PROMPTS_DIR / 'ui_markers.md', 'ui_markers.md')}"
 
     async def run_turn(self, session: Session, message: UserMessage, send: Send, call_tool: CallTool) -> None:
         decision: RouteDecision | None = await self.router.route(message) if self.router is not None else None
@@ -230,13 +239,16 @@ class Agent:
                 allowed_lines=session.player_code,
             )
             calls: list[ToolCall] = []
+            markers = MarkerFilter(code_filter.feed) if self.ui_markers else None
             stream = active_provider.stream(messages, tools)
             try:
                 async for chunk in stream:
                     if isinstance(chunk, TextChunk):
-                        await code_filter.feed(chunk.text)
+                        await (markers.feed if markers is not None else code_filter.feed)(chunk.text)
                     else:
                         calls.append(chunk)
+                if markers is not None:
+                    await markers.close()
                 await code_filter.close()
             except CodeTooLong:
                 if not buffer_for_guard:
@@ -269,9 +281,9 @@ class Agent:
                 await _close(stream)
 
             text = "".join(emitted)
-            ui_calls: list[ToolCall] = []
+            ui_calls: list[ToolCall] = list(markers.calls) if markers is not None else []
             if calls and tools and text.strip() and all(c.name in UI_ACTION_TOOLS for c in calls):
-                ui_calls, calls = calls, []
+                ui_calls, calls = ui_calls + calls, []
             if calls and tools:
                 return {
                     "rounds": rounds,

@@ -422,3 +422,63 @@ async def test_no_prefetch_outside_code_lessons_or_when_the_game_fails():
     await Agent(provider).run_turn(session, msg(lesson=True), game.send, game.call_tool)
     assert game.tool_calls == [("get_player_code", {})]
     assert "<player_code>" not in provider.calls[1]["messages"][-1]["content"]
+
+
+async def test_ui_markers_are_stripped_and_run_in_one_model_call():
+    provider = ScriptedProvider([[TextChunk("Check line 3. [[highl"), TextChunk("ight:3]] [[hud:code]] [hud oops]")]])
+    game, session = Game(), Session("s")
+    agent = Agent(provider, ui_markers=True)
+    await agent.run_turn(session, msg(), game.send, game.call_tool)
+    assert len(provider.calls) == 1
+    assert "[" not in game.text() and "Check line 3." in game.text()
+    assert game.tool_calls == [("highlight_code_line", {"line": 3}), ("point_at_hud", {"element": "code"})]
+    names = {t["function"]["name"] for t in provider.calls[0]["tools"]}
+    assert "highlight_code_line" not in names and "get_player_code" in names
+    assert "[[highlight:LINE]]" in provider.calls[0]["messages"][0]["content"]
+
+
+async def test_ui_markers_off_by_default_leave_text_and_tools_alone():
+    provider = ScriptedProvider([[TextChunk("See [1, 2].")]])
+    game = Game()
+    agent = Agent(provider)
+    await agent.run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert game.text() == "See [1, 2]." and game.tool_calls == []
+    assert "highlight_code_line" in {t["function"]["name"] for t in provider.calls[0]["tools"]}
+
+
+async def test_markers_in_a_rejected_draft_do_not_run():
+    from app.agent.guard import ReplyGuard
+
+    provider = ScriptedProvider([[TextChunk("Full answer [[highlight:9]]")], [TextChunk("Look at line 3 [[highlight:3]]")]])
+    guard = ReplyGuard(ScriptedProvider([[TextChunk('{"ok": false, "reason": "leak"}')], [TextChunk('{"ok": true}')]]))
+    game = Game()
+    await Agent(provider, guard=guard, ui_markers=True).run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert game.tool_calls == [("highlight_code_line", {"line": 3})]
+    assert game.text() == "Look at line 3"
+
+
+@pytest.mark.parametrize(
+    "chunks, expected",
+    [
+        (["Check line 3. [[highlight:3]] Then run it."], "Check line 3. Then run it."),
+        (["Check line 3. [[highlight:3]]"], "Check line 3."),
+        (["Hub!\n\n[[hud:build]]\nClick the pile."], "Hub!\n\nClick the pile."),
+        (["[[hud:build]] Press Build."], "Press Build."),
+        (["Look here [[hud:code]] [[highlight:2]] now."], "Look here now."),
+        (["```\n    go to hub\n```\nkeep [1, 2]  as is"], "```\n    go to hub\n```\nkeep [1, 2]  as is"),
+        (["Done.", " [[camera:", "cart-1]]", " Next"], "Done. Next"),
+    ],
+)
+async def test_marker_filter_cleans_up_the_space_around_removed_markers(chunks, expected):
+    from app.agent.ui_markers import MarkerFilter
+
+    out = []
+
+    async def emit(text):
+        out.append(text)
+
+    f = MarkerFilter(emit)
+    for c in chunks:
+        await f.feed(c)
+    await f.close()
+    assert "".join(out) == expected
