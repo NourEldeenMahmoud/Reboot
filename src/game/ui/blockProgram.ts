@@ -13,7 +13,12 @@ export const parts = {
   set: ['set trips to %1', 'memory'],
   count: ['change trips by 1', 'memory'],
   say: ['say %1', 'speech'],
+  call: ['do %1 ( %2 )', 'function'],
+  let: ['set %1 to answer of %2', 'function'],
+  ret: ['return %1', 'function'],
 } as const;
+/** Top-level "define" block: a named job with its own stack (Scratch's "My Blocks"). */
+export const defineLabel = ['define %1 ( %2 )', 'function'] as const;
 type Kind = keyof typeof parts;
 const literals: Partial<Record<Kind, string>> = {
   collect: 'pick up materials',
@@ -23,34 +28,87 @@ const literals: Partial<Record<Kind, string>> = {
   count: 'set trips to trips + 1',
   check: 'if hub is full:',
 };
-export const places = ['scrap pile', 'hub', 'building site', 'scraps', 'east scrap pile'];
+export const places = ['scrap pile', 'hub', 'warehouse', 'building site', 'scraps', 'east scrap pile'];
+const FUNCTION_TASKS = new Set(['func-define', 'func-params', 'func-return']);
+export const isFunctionTask = (task: Task) => FUNCTION_TASKS.has(task);
+
 export function toolbox(task: Task) {
-  const focus: Kind[] =
+  const focus: string[] =
     task === 'order'
       ? []
       : task === 'variables'
         ? ['set', 'count', 'say', 'repeat']
         : task === 'conditions'
           ? ['check', 'stop', 'wait', 'repeat']
-          : ['repeat'];
+          : task === 'func-define' || task === 'func-params'
+            ? ['define', 'call', 'repeat']
+            : task === 'func-return'
+              ? ['define', 'call', 'let', 'ret', 'check', 'repeat']
+              : ['repeat'];
   return {
     kind: 'flyoutToolbox',
     contents: [...focus, 'drive', 'collect', 'drop'].map((k) => ({ kind: 'block', type: 'cart_' + k })),
   };
 }
+
+const IDENT = /^[A-Za-z_]\w*$/;
+export const splitParams = (raw: unknown) =>
+  String(raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => IDENT.test(s));
+/** Place names are written as text ("scrap pile"); anything else is a variable or input name. */
+function writeArgs(raw: unknown) {
+  return String(raw ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/^"(.*)"$/, '$1'))
+    .filter(Boolean)
+    .map((s) => (IDENT.test(s) && !places.includes(s) ? s : '"' + s + '"'))
+    .join(', ');
+}
+function readArgs(raw: string) {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const text = s.match(/^"([^"]*)"$/)?.[1];
+      if (text !== undefined) return text;
+      if (IDENT.test(s)) return s;
+      throw Error('Unsupported input');
+    })
+    .join(', ');
+}
+
 function piece(line: string): Piece {
   const literal = Object.entries(literals).find(([, v]) => v === line);
   if (literal) return { type: 'cart_' + literal[0] };
-  const make = (key: Kind, value: string | number) => ({ type: 'cart_' + key, fields: { VALUE: value } });
-  if (line.startsWith('go to ') && places.includes(line.slice(6))) return make('drive', line.slice(6));
-  if (line.startsWith('say ')) return make('say', line.slice(4));
-  if (line.startsWith('set trips to ')) return make('set', Number(line.slice(13)));
-  if (line.startsWith('repeat ')) return make('repeat', Number(line.split(' ')[1]));
+  const make = (key: Kind, fields: Record<string, string | number>) => ({ type: 'cart_' + key, fields });
+  let m: RegExpMatchArray | null;
+  if (line.startsWith('go to ')) {
+    const place = line.slice(6);
+    if (places.includes(place) || IDENT.test(place)) return make('drive', { VALUE: place });
+  }
+  if (line === 'say trips' || line === 'say "Trip done!"') return make('say', { VALUE: line.slice(4) });
+  if ((m = line.match(/^set trips to ([01])$/))) return make('set', { VALUE: Number(m[1]) });
+  if ((m = line.match(/^repeat (\d+) times:$/))) return make('repeat', { VALUE: Number(m[1]) });
+  if ((m = line.match(/^set ([A-Za-z_]\w*) to ([A-Za-z_]\w*)\(\)$/))) return make('let', { VAR: m[1], FN: m[2] });
+  if ((m = line.match(/^return "([^"]+)"$/)) && places.includes(m[1])) return make('ret', { VALUE: m[1] });
+  if ((m = line.match(/^([A-Za-z_]\w*)\((.*)\)$/))) return make('call', { NAME: m[1], ARGS: readArgs(m[2]) });
   throw Error('Unsupported instruction');
 }
 
+const FUNCTION_HEADER = /^function ([A-Za-z_]\w*)\(([^)]*)\):$/;
+
+export interface BlockProgram {
+  /** The "When Run" stack. */
+  root: Piece;
+  /** One top-level "define" stack per function, in source order. */
+  defs: Piece[];
+}
+
 // The editor owns only the subset taught by Cart-1. Preserve comment lines with their step.
-export function readStack(source: string): Piece {
+export function readProgram(source: string): BlockProgram {
   const rows = source.trimEnd().split('\n');
   let i = 0;
   function chain(depth: number): Piece | undefined {
@@ -66,6 +124,7 @@ export function readStack(source: string): Piece {
       const indent = row.search(/\S/);
       if (indent < depth || text === 'else:') break;
       if (indent !== depth) throw Error('Unexpected indentation');
+      if (depth === 0 && FUNCTION_HEADER.test(text)) break;
       i++;
       if (text.startsWith('#')) {
         prefix += row + '\n';
@@ -89,24 +148,58 @@ export function readStack(source: string): Piece {
     }
     return first;
   }
-  const body = chain(0);
+  const defs: Piece[] = [];
+  let mainFirst: Piece | undefined, mainLast: Piece | undefined;
+  while (i < rows.length) {
+    const header = rows[i].match(FUNCTION_HEADER);
+    if (header) {
+      i++;
+      defs.push({
+        type: 'cart_define',
+        x: 26,
+        y: 0,
+        fields: { NAME: header[1], PARAMS: splitParams(header[2]).join(', ') },
+        inputs: { BODY: { block: chain(4) } },
+      });
+      continue;
+    }
+    const part = chain(0);
+    if (!part) {
+      // Only comments before a function: they are dropped, so canStructure() rejects the script.
+      if (i < rows.length && FUNCTION_HEADER.test(rows[i].trim())) continue;
+      break;
+    }
+    if (mainLast) mainLast.next = { block: part };
+    else mainFirst = part;
+    mainLast = part;
+    while (mainLast.next?.block) mainLast = mainLast.next.block;
+  }
   if (i < rows.length) throw Error('Incomplete block');
+  // Functions sit to the right of When Run, stacked down the board.
+  defs.forEach((d, n) => {
+    d.x = 240;
+    d.y = 20 + n * 220;
+  });
   return {
-    type: 'cart_run',
-    x: 26,
-    y: 20,
-    deletable: false,
-    movable: false,
-    next: body ? { block: body } : undefined,
+    root: {
+      type: 'cart_run',
+      x: 26,
+      y: 20,
+      deletable: false,
+      movable: false,
+      next: mainFirst ? { block: mainFirst } : undefined,
+    },
+    defs,
   };
 }
-export function writeStack(root: Piece) {
+
+export function writeProgram(root: Piece, defs: Piece[] = []) {
   const rows: string[] = [],
     ids: string[] = [];
   let missing = false;
-  function push(text: string, b: Piece) {
+  function push(text: string, b: Piece | null) {
     rows.push(text);
-    ids.push(b.id ?? '');
+    ids.push(b?.id ?? '');
   }
   function emit(b: Piece | undefined, pad: string) {
     while (b) {
@@ -114,7 +207,8 @@ export function writeStack(root: Piece) {
         for (const comment of b.data.trimEnd().split('\n'))
           if (comment.trimStart().startsWith('#')) push(comment, b);
       const kind = b.type.slice(5) as Kind;
-      const value = b.fields?.VALUE;
+      const f = b.fields ?? {};
+      const value = f.VALUE;
       const line =
         literals[kind] ??
         (kind === 'drive'
@@ -123,7 +217,15 @@ export function writeStack(root: Piece) {
             ? 'repeat ' + value + ' times:'
             : kind === 'set'
               ? 'set trips to ' + value
-              : 'say ' + value);
+              : kind === 'call'
+                ? f.NAME + '(' + writeArgs(f.ARGS) + ')'
+                : kind === 'let'
+                  ? 'set ' + f.VAR + ' to ' + f.FN + '()'
+                  : kind === 'ret'
+                    ? 'return "' + value + '"'
+                    : 'say ' + value);
+      if ((kind === 'call' && !IDENT.test(String(f.NAME ?? ''))) || (kind === 'let' && !IDENT.test(String(f.FN ?? ''))))
+        missing = true;
       push(pad + line, b);
       if (kind === 'repeat' || kind === 'check') {
         const body = b.inputs?.BODY?.block;
@@ -139,6 +241,37 @@ export function writeStack(root: Piece) {
       b = b.next?.block;
     }
   }
+  for (const d of defs) {
+    const name = String(d.fields?.NAME ?? '');
+    if (!IDENT.test(name)) missing = true;
+    push('function ' + name + '(' + splitParams(d.fields?.PARAMS).join(', ') + '):', d);
+    const body = d.inputs?.BODY?.block;
+    if (!body) missing = true;
+    emit(body, '    ');
+    push('', null);
+  }
+  const before = rows.length;
   emit(root.next?.block, '');
-  return { source: rows.join('\n'), ids, missing: missing || !rows.length };
+  // Nothing runs unless something hangs under When Run.
+  if (rows.length === before) missing = true;
+  return { source: rows.join('\n'), ids, missing };
 }
+
+/** True when the blocks editor can show this script and write it back without losing anything. */
+export function blocksCanShow(source: string) {
+  try {
+    const { root, defs } = readProgram(source);
+    const squash = (s: string) =>
+      s
+        .split('\n')
+        .filter((l) => l.trim())
+        .join('\n');
+    return squash(writeProgram(root, defs).source) === squash(source.trimEnd());
+  } catch {
+    return false;
+  }
+}
+
+/** Single-stack helpers kept for programs without functions. */
+export const readStack = (source: string) => readProgram(source).root;
+export const writeStack = (root: Piece) => writeProgram(root);

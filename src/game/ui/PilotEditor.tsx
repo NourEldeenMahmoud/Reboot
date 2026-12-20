@@ -2,11 +2,32 @@ import { useState } from 'react';
 import { useGame } from '../store';
 import type { GameWorld } from '../sim/world';
 import type { Machine, Program } from '../sim/types';
-import { guardDrop, repeatRoute, swapSteps, type Task } from './pilot';
+import { addInputs, addPickDest, guardDrop, repeatRoute, routeToFunction, swapSteps, type Task } from './pilot';
+import { isFunctionTask } from './blockProgram';
 import './pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
 const siteActions = ['go to scraps', 'go to building site', ...actions];
+const functionLines: Record<string, string[]> = {
+  'func-define': ['bring_scrap()', 'go to warehouse', ...actions],
+  'func-params': [
+    'go to source',
+    'go to dest',
+    'haul("scrap pile", "warehouse")',
+    'haul("east scrap pile", "warehouse")',
+    'go to warehouse',
+    ...actions,
+  ],
+  'func-return': [
+    'set dest to pick_dest()',
+    'haul("scrap pile", dest)',
+    'haul("east scrap pile", dest)',
+    'haul("scrap pile", "warehouse")',
+    'go to source',
+    'go to dest',
+    ...actions,
+  ],
+};
 const counters = [
   'set trips to 0',
   'set trips to 1',
@@ -42,8 +63,12 @@ export function PilotEditor({
   const replace = (i: number, line: string) => commit(rows.map((l, j) => (i === j ? line : l)).join('\n'));
   const hasLoop = rows.some((l) => l.trim().startsWith('repeat '));
   const guard = rows.some((l) => l.trim() === 'if hub is full:');
+  const fn = isFunctionTask(task);
+  const hasFunction = rows.some((l) => l.startsWith('function '));
   const commands =
-    task === 'variables'
+    fn
+      ? functionLines[task]
+      : task === 'variables'
       ? ['go to east scrap pile', ...actions, ...counters]
       : task === 'conditions'
         ? [...actions, 'stop', 'wait 2 seconds']
@@ -53,7 +78,16 @@ export function PilotEditor({
   return (
     <div className="pilot-work guided">
       <div className="pilot-tools">
-        {task !== 'order' && !hasLoop && (
+        {task === 'func-define' && !hasFunction && (
+          <button onClick={() => commit(routeToFunction(source))}>+ Turn route into a function</button>
+        )}
+        {task === 'func-params' && hasFunction && !/^function \w+\(\w/m.test(source) && (
+          <button onClick={() => commit(addInputs(source))}>+ Give the function inputs</button>
+        )}
+        {task === 'func-return' && !source.includes('function pick_dest') && (
+          <button onClick={() => commit(addPickDest(source))}>+ Add pick_dest()</button>
+        )}
+        {task !== 'order' && !fn && !hasLoop && (
           <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
         )}
         {task === 'variables' && (
@@ -183,7 +217,9 @@ export function PilotEditor({
       <select
         aria-label="Add step"
         value=""
-        onChange={(e) => commit(source + (source ? '\n' : '') + (hasLoop ? '    ' : '') + e.target.value)}
+        onChange={(e) =>
+          commit(source + (source ? '\n' : '') + (hasLoop && !fn ? '    ' : '') + e.target.value)
+        }
       >
         <option value="" disabled>
           + Add step

@@ -340,6 +340,8 @@ export function buildTurnContext(state: AssistantGameState): TurnContext {
   if (state.terminalMachineId) {
     const m = world.machine(state.terminalMachineId);
     openEditor = m ? `machine:${m.name}` : `machine:${state.terminalMachineId}`;
+    // Say which editor so HUB talks about cards, blocks or lines, not always "code".
+    if (pilot) openEditor += ` (${pilot.mode} editor)`;
   } else if (state.terminalBuildingId) {
     const b = world.building(state.terminalBuildingId);
     openEditor = b ? `building:${b.name}` : `building:${state.terminalBuildingId}`;

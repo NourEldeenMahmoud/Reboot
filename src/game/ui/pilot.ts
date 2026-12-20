@@ -1,4 +1,5 @@
 ﻿import type { GameWorld } from '../sim/world';
+import { blocksCanShow } from './blockProgram';
 
 import type { Mode, Task } from '../learningPath';
 export type { Mode, Task } from '../learningPath';
@@ -14,6 +15,9 @@ export const goals: Record<string, string> = {
   shelter: 'Haul materials to the Shelter building site to add beds for newcomers.',
   solar: 'Supply the Solar Array building site to expand camp power.',
   workshop: 'Deliver materials to the Workshop building site so we can craft Repair Kits.',
+  'func-define': 'Give the haul trip a name. Put its steps in a function, then call it to run the trip.',
+  'func-params': 'Make one function that hauls from ANY pile to ANY place. Give it two inputs.',
+  'func-return': 'Let a helper function choose where to deliver, then pass its answer into haul().',
 };
 export const tips: Record<string, string> = {
   order: 'Pick up at the scrap pile, then travel to the Hub before dropping.',
@@ -26,6 +30,9 @@ export const tips: Record<string, string> = {
   shelter: 'Send Cart-1 from scraps to building site in a loop to supply the Shelter.',
   solar: 'Loop scraps → pick up materials → building site → drop all for the Solar Array.',
   workshop: 'Repeat the scraps-to-building-site route to finish the Workshop.',
+  'func-define': 'Define bring_scrap() with the four haul steps inside, then call bring_scrap() under When Run.',
+  'func-params': 'Inside the function, go to source and go to dest. Call it once for each scrap pile.',
+  'func-return': 'pick_dest() returns "warehouse" when the Hub is full, else "hub". Set dest to its answer and haul to dest.',
 };
 export const instructions = {
   Cards: 'Move cards with the arrows.',
@@ -45,12 +52,21 @@ const technicalGoals: Record<string, string> = {
   shelter: 'Automate construction deliveries to the Shelter building site.',
   solar: 'Route materials from scraps to building site to complete the Solar Array.',
   workshop: 'Deliver construction materials to the Workshop building site via a haul loop.',
+  'func-define': 'Extract the haul route into a named function and invoke it.',
+  'func-params': 'Parameterise the haul function with (source, dest) and call it for both scrap piles.',
+  'func-return': 'Add a pick_dest() helper that returns the destination, and pass its result into haul().',
 };
 export function lessonGoal(task: Task, mode: Mode) {
   if (mode === 'Blocks') {
     if (task === 'variables')
       return 'Set trips above Repeat. Change trips after drop all, then choose trips in the say block.';
     if (task === 'conditions') return 'Put stop inside if Hub is full and drop all inside else.';
+    if (task === 'func-define')
+      return 'Use "Turn route into a function", or drag a define block and put the trip inside. Then call it with a do block.';
+    if (task === 'func-params')
+      return 'Type source, dest in the define block. Drive to (source) and (dest) inside it, then do it for each pile.';
+    if (task === 'func-return')
+      return 'Make pick_dest return a place. Set dest to its answer, then haul to dest.';
     if (task === 'loop')
       return 'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?';
   }
@@ -64,14 +80,40 @@ export function lessonTip(task: Task): string {
 // Only describe the visible pilot terminal to HUB. Never persist this across worlds.
 export const visibleEditor = new WeakMap<GameWorld, { machine: string; task: Task; mode: Mode }>();
 
+/** Scripts the Blocks and Guided editors can show and write back unchanged. */
 export function canStructure(source: string) {
-  return source
+  return blocksCanShow(source);
+}
+/** Guided step: name the whole route as bring_scrap() and call it once. */
+export function routeToFunction(source: string) {
+  const body = source
+    .trimEnd()
     .split('\n')
-    .every((line) =>
-      /^(?: {4})*(?:#.*|go to (?:scrap pile|east scrap pile|scraps|hub|building site)|pick up materials|drop all|wait 2 seconds|stop|say "Trip done!"|say trips|set trips to (?:0|1|trips \+ 1)|repeat \d+ times:|if hub is full:|else:)?$/.test(
-        line,
-      ),
-    );
+    .map((l) => (l.trim() ? '    ' + l : l))
+    .join('\n');
+  return 'function bring_scrap():\n' + body + '\n\nbring_scrap()';
+}
+/** Guided step: the first function becomes haul(source, dest); its calls name a pile and a store. */
+export function addInputs(source: string) {
+  const header = source.match(/^function (\w+)\(\):$/m);
+  if (!header) return source;
+  const name = header[1];
+  return source
+    .replace(header[0], 'function haul(source, dest):')
+    .split('\n')
+    .map((l) => (l.trim() === name + '()' ? l.replace(name + '()', 'haul("scrap pile", "warehouse")') : l))
+    .join('\n');
+}
+/** Guided step: add a helper that answers with a store; the player decides where to use it. */
+export function addPickDest(source: string) {
+  const helper = [
+    'function pick_dest():',
+    '    if hub is full:',
+    '        return "warehouse"',
+    '    else:',
+    '        return "hub"',
+  ].join('\n');
+  return helper + '\n\n' + source.trimEnd();
 }
 export function repeatRoute(source: string, count: number) {
   return (

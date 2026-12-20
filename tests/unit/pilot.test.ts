@@ -58,7 +58,7 @@ describe('Concept tagging and adaptive chapter switch', () => {
     expect(ADAPTIVE_CHAPTERS['3']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['4']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['5']).toBe(true);
-    expect(ADAPTIVE_CHAPTERS['6']).toBe(false);
+    expect(ADAPTIVE_CHAPTERS['6']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['7']).toBe(false);
     expect(ADAPTIVE_CHAPTERS['8']).toBe(false);
 
@@ -85,7 +85,8 @@ describe('Concept tagging and adaptive chapter switch', () => {
 
     // Future chapters are tagged for later phases but disabled for now
     expect(objectiveConcept('6', 'func-define')).toBe('function');
-    expect(pilotTask('6', 'func-define')).toBeNull();
+    expect(pilotTask('6', 'func-define')).toBe('func-define');
+    expect(pilotTask('6', 'program-workshop')).toBeNull();
     expect(objectiveConcept('7', 'use-lists')).toBe('list');
     expect(pilotTask('7', 'use-lists')).toBeNull();
     expect(objectiveConcept('8', 'catch-error')).toBe('error');

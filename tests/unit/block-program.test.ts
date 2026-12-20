@@ -2,7 +2,14 @@
 import { parseProgram } from '../../src/script';
 import { CART1_SHUFFLED } from '../../src/game/content/scenario';
 import { LESSON_PROGRAMS } from '../../src/game/content/missions';
-import { readStack, writeStack, toolbox } from '../../src/game/ui/blockProgram';
+import {
+  blocksCanShow,
+  readProgram,
+  readStack,
+  toolbox,
+  writeProgram,
+  writeStack,
+} from '../../src/game/ui/blockProgram';
 
 it('round-trips the Cart-1 programs and nested control flow without dropping comments', () => {
   const programs = [
@@ -36,4 +43,65 @@ it('offers pieces for the current lesson only', () => {
   expect(toolbox('conditions').contents.map((b) => b.type)).toContain('cart_check');
   expect(toolbox('water').contents.map((b) => b.type)).toContain('cart_repeat');
   expect(toolbox('water').contents.map((b) => b.type)).not.toContain('cart_check');
+});
+
+const RETURN_PROGRAM = `function haul(source, dest):
+    go to source
+    pick up materials
+    go to dest
+    drop all
+
+function pick_dest():
+    if hub is full:
+        return "warehouse"
+    else:
+        return "hub"
+
+set dest to pick_dest()
+haul("scrap pile", dest)
+haul("east scrap pile", dest)`;
+
+it('round-trips Chapter 6 functions, inputs and return values as define and call blocks', () => {
+  const programs = [
+    LESSON_PROGRAMS.parameters,
+    'function bring_scrap():\n    go to scrap pile\n    pick up materials\n    go to warehouse\n    drop all\n\nrepeat 2 times:\n    bring_scrap()',
+    RETURN_PROGRAM,
+  ];
+  for (const source of programs) {
+    const { root, defs } = readProgram(source);
+    expect(defs.length).toBeGreaterThan(0);
+    const out = writeProgram(root, defs);
+    expect(out.source).toBe(source);
+    expect(out.missing).toBe(false);
+    expect(parseProgram(out.source).diagnostics).toEqual([]);
+    expect(blocksCanShow(source)).toBe(true);
+  }
+  const { root, defs } = readProgram(RETURN_PROGRAM);
+  expect(defs.map((d) => d.fields)).toEqual([
+    { NAME: 'haul', PARAMS: 'source, dest' },
+    { NAME: 'pick_dest', PARAMS: '' },
+  ]);
+  // Place names are typed without quotes in the "do" block and quoted in the code.
+  expect(root.next!.block!.next!.block!.fields).toEqual({ NAME: 'haul', ARGS: 'scrap pile, dest' });
+});
+
+it('flags empty functions and calls, and refuses scripts it would change', () => {
+  const { root, defs } = readProgram('function bring_scrap():\n    drop all\n\nbring_scrap()');
+  delete defs[0].inputs!.BODY.block;
+  expect(writeProgram(root, defs).missing).toBe(true);
+  // A function with nothing under When Run never runs.
+  expect(writeProgram(readProgram('function a():\n    drop all').root, readProgram('function a():\n    drop all').defs).missing).toBe(true);
+  const call = readProgram('bring_scrap()');
+  call.root.next!.block!.fields!.NAME = '';
+  expect(writeProgram(call.root).missing).toBe(true);
+  expect(blocksCanShow('say "Checking camp"')).toBe(false);
+  expect(blocksCanShow('set trips to 5')).toBe(false);
+  expect(blocksCanShow('# only a note\nfunction a():\n    drop all\n\na()')).toBe(false);
+});
+
+it('offers define and call blocks in the function lessons', () => {
+  const types = (t: string) => toolbox(t).contents.map((b) => b.type);
+  expect(types('func-define')).toEqual(expect.arrayContaining(['cart_define', 'cart_call']));
+  expect(types('func-define')).not.toContain('cart_ret');
+  expect(types('func-return')).toEqual(expect.arrayContaining(['cart_let', 'cart_ret', 'cart_check']));
 });

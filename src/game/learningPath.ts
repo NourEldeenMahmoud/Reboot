@@ -49,7 +49,7 @@ export const ADAPTIVE_CHAPTERS: Readonly<Record<string, boolean>> = {
   '3': true,
   '4': true,
   '5': true,
-  '6': false,
+  '6': true,
   '7': false,
   '8': false,
   radio: false,

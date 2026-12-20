@@ -199,3 +199,58 @@ test('Chapter 5 shows Cards with building site option for an under-10 first-time
   await expect(page.locator('.cards select[aria-label="Place"]').first()).toContainText('building site');
   expect(errors).toEqual([]);
 });
+
+test('Chapter 6 lets an under-10 first-time player build a function with blocks', async ({ page }) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/game.html');
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { jumpToChapter } = await load('/src/game/session.ts');
+    const { useGame } = await load('/src/game/store.ts');
+    const { openCode } = await load('/src/game/ui/actions.ts');
+    jumpToChapter('6');
+    useGame.setState({
+      profile: { name: null, age_band: 'under_10', experience: 'first_time' },
+      briefOpen: false,
+    });
+    const { world, director } = useGame.getState();
+    // Workshop and Cart-2 are done: start at the first function objective.
+    director.s.done.push('program-workshop', 'fix-cart2');
+    director.s.objectiveIndex = 2;
+    world.dialogue = [];
+    openCode(world, world.machines.find((m: { name: string }) => m.name === 'Cart-1').id);
+  });
+  // Functions are new, so a Cards player starts on Blocks (one rung easier, never Cards).
+  const active = page.locator('.pilot-tabs [aria-selected=true]');
+  await expect(active).toHaveText('Blocks', { timeout: 20000 });
+  await expect(page.locator('.pilot-tabs [role=tab]').filter({ hasText: /^(Cards|Guided|Code)$/ })).toHaveCount(0);
+  await page.locator('.cart-intro button').click({ timeout: 20000 });
+  await page.getByText('Turn route into a function', { exact: true }).click();
+  const source = () =>
+    page.evaluate(async () => {
+      const { useGame } = await import(/* @vite-ignore */ '/src/game/store.ts');
+      const { world } = useGame.getState();
+      const cart = world.machines.find((m: { name: string }) => m.name === 'Cart-1');
+      return world.program(cart.programId).source as string;
+    });
+  await expect.poll(source).toBe(
+    'function bring_scrap():\n    go to scrap pile\n    pick up materials\n    go to hub\n    drop all\n\nbring_scrap()',
+  );
+  await expect(page.locator('.cart-notice')).toHaveCount(0);
+  await page.locator('.cart-lab').screenshot({ path: test.info().outputPath('function-blocks.png') });
+  await page.locator('.terminal .run-btn').click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const { useGame } = await import(/* @vite-ignore */ '/src/game/store.ts');
+          return useGame.getState().director.s.objectiveIndex as number;
+        }),
+      { timeout: 120000 },
+    )
+    .toBeGreaterThanOrEqual(3);
+  expect(errors).toEqual([]);
+});

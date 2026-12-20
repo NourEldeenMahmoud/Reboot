@@ -6,7 +6,16 @@ import type { Task } from '../learningPath';
 import type { GameWorld } from '../sim/world';
 import type { Machine, Program } from '../sim/types';
 import { useGame } from '../store';
-import { parts, places, toolbox, readStack, writeStack } from './blockProgram';
+import {
+  defineLabel,
+  isFunctionTask,
+  parts,
+  places,
+  readProgram,
+  splitParams,
+  toolbox,
+  writeProgram,
+} from './blockProgram';
 import './blockWorkspace.css';
 
 B.setLocale(
@@ -15,11 +24,19 @@ B.setLocale(
   ),
 );
 const dropdown = (options: string[][]) => ({ type: 'field_dropdown', name: 'VALUE', options });
+const text = (name: string, value: string) => ({ type: 'field_input', name, text: value, spellcheck: false });
+const placeLabel = (p: string) => (p === 'hub' ? 'Hub' : p);
 const definitions = Object.entries(parts).map(([key, [label, group]]) => {
   const args0 =
     key === 'drive'
-      ? [dropdown(places.map((p) => [p === 'hub' ? 'Hub' : p, p]))]
-      : key === 'say'
+      ? [dropdown(places.map((p) => [placeLabel(p), p]))]
+      : key === 'call'
+        ? [text('NAME', 'bring_scrap'), text('ARGS', '')]
+        : key === 'let'
+          ? [text('VAR', 'dest'), text('FN', 'pick_dest')]
+          : key === 'ret'
+            ? [dropdown(places.map((p) => [placeLabel(p), p]))]
+            : key === 'say'
         ? [
             dropdown([
               ['trips', 'trips'],
@@ -58,16 +75,53 @@ const definitions = Object.entries(parts).map(([key, [label, group]]) => {
     inputsInline: true,
   };
 });
-if (!B.Blocks.cart_run)
+if (!B.Blocks.cart_run) {
   B.common.defineBlocksWithJsonArray([
     { type: 'cart_run', message0: 'When Run', colour: colours.run, nextStatement: null, hat: 'cap' },
+    {
+      type: 'cart_define',
+      message0: defineLabel[0],
+      args0: [text('NAME', 'bring_scrap'), text('PARAMS', '')],
+      message1: '%1',
+      args1: [{ type: 'input_statement', name: 'BODY' }],
+      colour: colours[defineLabel[1]],
+      hat: 'cap',
+      inputsInline: true,
+    },
     ...definitions,
   ]);
+  // Inside a function, "drive to" also offers the function's inputs (source, dest).
+  B.Blocks.cart_drive = {
+    init(this: B.Block) {
+      this.appendDummyInput()
+        .appendField('drive to')
+        .appendField(
+          new B.FieldDropdown(function (this: B.FieldDropdown) {
+            const ws = this.getSourceBlock()?.workspace;
+            const inputs = (ws?.getBlocksByType('cart_define', false) ?? []).flatMap((d) =>
+              splitParams(d.getFieldValue('PARAMS')),
+            );
+            const current = this.getValue();
+            return [...new Set([...places, ...inputs, ...(current ? [current] : [])])].map((p) => [
+              places.includes(p) ? placeLabel(p) : '(' + p + ')',
+              p,
+            ]);
+          }),
+          'VALUE',
+        );
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(colours.motion);
+      this.setInputsInline(true);
+    },
+  };
+}
 type Props = { world: GameWorld; program: Program; machine: Machine; task: Task; preview: boolean };
 const introKey = 'cart_block_intro';
 // Keep the wrap operation undoable as one drag, including the previous stack.
 function wrap(ws: B.WorkspaceSvg | null, task: Task) {
   if (!ws) return;
+  if (isFunctionTask(task)) return wrapInFunction(ws);
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
   const loop = task !== 'conditions';
   const first = loop ? run?.getNextBlock() : run?.getDescendants(false).find((b) => b.type === 'cart_drop');
@@ -88,6 +142,29 @@ function wrap(ws: B.WorkspaceSvg | null, task: Task) {
     B.Events.setGroup(false);
   }
 }
+// Move the When Run stack into a new "define bring_scrap" block and call it from When Run.
+function wrapInFunction(ws: B.WorkspaceSvg) {
+  const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
+  const first = run?.getNextBlock();
+  if (!run || !first) return;
+  B.Events.setGroup(true);
+  try {
+    first.previousConnection?.disconnect();
+    const def = ws.newBlock('cart_define');
+    def.initSvg();
+    def.render();
+    def.moveBy(240, 20);
+    def.getInput('BODY')!.connection!.connect(first.previousConnection!);
+    const call = ws.newBlock('cart_call');
+    call.initSvg();
+    call.render();
+    run.nextConnection!.connect(call.previousConnection!);
+  } finally {
+    B.Events.setGroup(false);
+  }
+}
+const definedFunctions = (ws: B.Workspace) =>
+  ws.getTopBlocks(true).filter((b) => b.type === 'cart_define');
 export default function BlockWorkspace({ world, program, machine, task, preview }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<B.WorkspaceSvg | null>(null);
@@ -132,7 +209,10 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
       }
       if (!root) {
         ws.clear();
-        root = B.serialization.blocks.append(readStack(program.source), ws);
+        const read = readProgram(program.source);
+        // Functions first, so "drive to (source)" finds its input when the call sites load.
+        for (const def of read.defs) B.serialization.blocks.append(def, ws);
+        root = B.serialization.blocks.append(read.root, ws);
       }
       root.setDeletable(false);
       root.setMovable(false);
@@ -146,18 +226,23 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
       if (!root || root.isDisposed() || ws.isDragging()) return;
       const stack = B.serialization.blocks.save(root);
       if (!stack) return;
-      const out = writeStack(stack);
+      const defs = definedFunctions(ws)
+        .map((d) => B.serialization.blocks.save(d))
+        .filter((d): d is NonNullable<typeof d> => !!d);
+      const out = writeProgram(stack, defs);
       lineIds.current = out.ids;
       setCanWrap(
         task === 'conditions'
           ? out.source.includes('drop all') && !out.source.includes('if hub')
-          : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
+          : isFunctionTask(task)
+            ? !defs.length && !!root.getNextBlock()
+            : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
       );
 
       setStatus(
         out.missing
           ? 'Fill the empty slots before running.'
-          : ws.getTopBlocks(false).length > 1
+          : ws.getTopBlocks(false).length > 1 + defs.length
             ? 'Loose blocks stay here. Only the stack under When Run will run.'
             : '',
       );
@@ -203,7 +288,11 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
         <button onClick={() => setShow(true)}>How to build</button>
         {canWrap && (
           <button onClick={() => wrap(handle.current, task)}>
-            {task === 'conditions' ? 'Wrap drop in If / Else' : 'Wrap route in Repeat'}
+            {task === 'conditions'
+              ? 'Wrap drop in If / Else'
+              : isFunctionTask(task)
+                ? 'Turn route into a function'
+                : 'Wrap route in Repeat'}
           </button>
         )}
         <button onClick={() => handle.current?.undo(false)}>Undo</button>
@@ -224,7 +313,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
             <p>
               {task === 'variables'
                 ? 'Cards taught Cart-1 the route. Blocks let it count each trip.'
-                : 'Build a program by snapping the pieces together.'}
+                : isFunctionTask(task)
+                  ? 'A define block gives a job a name. Put the steps inside it, then use a "do" block under When Run to call it.'
+                  : 'Build a program by snapping the pieces together.'}
             </p>
             <ol>
               <li>Drag a block from the left.</li>
