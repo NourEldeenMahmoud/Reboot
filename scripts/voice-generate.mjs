@@ -11,7 +11,12 @@
  * Keys come from ai-server/.env (GEMINI_API_KEY, _2, _3, _4) and take turns. A key
  * that hits its quota is skipped. When every key is out, the run stops and keeps what
  * it made; run it again later and it continues. A clip is regenerated only when its
- * text, voice or model changes (tracked by a hash in the manifest).
+ * text or voice changes (tracked by a hash in the manifest). The model that made each
+ * clip is recorded per clip, so switching models does not regenerate existing clips.
+ *
+ * Lines of one language go up to BATCH_SIZE per request, joined by blank lines, and the
+ * audio is split at the pauses that best match each line's length. A line whose piece
+ * fails the check is retried in a smaller batch, then on its own.
  *
  * Every new clip is transcribed with a text model and rejected when it holds extra
  * speech or runs far too long.
@@ -33,6 +38,7 @@ const LANGS = ['en', 'ar'];
 const SAMPLE_RATE = 24000;
 const CHECK_MODEL = 'gemini-3.5-flash-lite';
 const MAX_ATTEMPTS = 3;
+const BATCH_SIZE = 5;
 
 function parseArgs(argv) {
   const args = { only: null, langs: LANGS, force: false, dryRun: false, verify: false, retrim: false };
@@ -93,7 +99,7 @@ function ttsPrompt(text) {
 
 function clipHash(voice, lang, text) {
   return createHash('sha256')
-    .update(JSON.stringify([voice.model, voice.voiceName, lang, text]))
+    .update(JSON.stringify([voice.voiceName, lang, text]))
     .digest('hex')
     .slice(0, 16);
 }
@@ -274,6 +280,79 @@ export function trimTailBurst(pcm) {
   return Buffer.from(out.buffer);
 }
 
+/** Silent runs of at least 160 ms, as [startFrame, endFrame). */
+function silentGaps(samples, frames) {
+  const gaps = [];
+  let runStart = -1;
+  for (let f = 0; f <= frames; f++) {
+    const silent = f < frames && frameDb(samples, f * FRAME) < -40;
+    if (silent && runStart < 0) runStart = f;
+    if (!silent && runStart >= 0) {
+      if (f - runStart >= 8) gaps.push([runStart, f]);
+      runStart = -1;
+    }
+  }
+  return gaps;
+}
+
+/**
+ * Split audio holding several lines into one piece per line. Picks the pauses whose
+ * pieces best match each line's share of the text, preferring longer pauses.
+ * Returns null when there are not enough pauses.
+ */
+export function splitAtGaps(pcm, texts) {
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.length / 2));
+  const frames = Math.floor(samples.length / FRAME);
+  const n = texts.length;
+  let first = 0;
+  while (first < frames && frameDb(samples, first * FRAME) < -40) first++;
+  let last = frames - 1;
+  while (last > first && frameDb(samples, last * FRAME) < -40) last--;
+  const gaps = silentGaps(samples, frames).filter(([a, b]) => a > first && b <= last);
+  if (gaps.length < n - 1) return null;
+  const totalChars = texts.reduce((sum, t) => sum + t.length, 0);
+  const speech = last + 1 - first;
+  const expected = texts.map((t) => (speech * t.length) / totalChars);
+  const mid = gaps.map(([a, b]) => Math.round((a + b) / 2));
+  const pieceCost = (from, to, i) => Math.abs(to - from - expected[i]) / expected[i];
+  const gapCost = (g) => 2 / (gaps[g][1] - gaps[g][0]);
+  // best[k][g]: lowest cost with cut k placed at gap g.
+  const best = Array.from({ length: n - 1 }, () => new Array(gaps.length).fill(Infinity));
+  const from = Array.from({ length: n - 1 }, () => new Array(gaps.length).fill(-1));
+  for (let g = 0; g < gaps.length; g++) best[0][g] = pieceCost(first, mid[g], 0) + gapCost(g);
+  for (let k = 1; k < n - 1; k++) {
+    for (let g = k; g < gaps.length; g++) {
+      for (let p = k - 1; p < g; p++) {
+        const cost = best[k - 1][p] + pieceCost(mid[p], mid[g], k) + gapCost(g);
+        if (cost < best[k][g]) {
+          best[k][g] = cost;
+          from[k][g] = p;
+        }
+      }
+    }
+  }
+  let end = -1;
+  let endCost = Infinity;
+  for (let g = n - 2; g < gaps.length; g++) {
+    const cost = best[n - 2][g] + pieceCost(mid[g], last + 1, n - 1);
+    if (cost < endCost) {
+      endCost = cost;
+      end = g;
+    }
+  }
+  if (end < 0) return null;
+  const cuts = [];
+  for (let k = n - 2, g = end; k >= 0; g = from[k][g], k--) cuts.unshift(mid[g]);
+  const bounds = [0, ...cuts, frames];
+  const pieces = [];
+  for (let i = 0; i < n; i++) {
+    pieces.push(
+      Buffer.from(Int16Array.from(samples.subarray(bounds[i] * FRAME, bounds[i + 1] * FRAME)).buffer),
+    );
+  }
+  return pieces;
+}
+
 function decodeMp3(path) {
   const result = spawnSync(
     'ffmpeg',
@@ -451,52 +530,118 @@ async function main() {
   needKeys();
   const ttsPool = new KeyPool(keys, voice.model);
   const checkPool = new KeyPool(keys, CHECK_MODEL);
-  console.log(`Using ${voice.model} / ${voice.voiceName} with ${keys.length} key(s).`);
+  console.log(
+    `Using ${voice.model} / ${voice.voiceName} with ${keys.length} key(s), up to ${BATCH_SIZE} lines a request.`,
+  );
 
   let made = 0;
+  let requests = 0;
   const failed = [];
-  try {
-    for (const job of jobs) {
+
+  /** Check a clip written to tmpPath and keep it, or delete it and return its problems. */
+  async function keep(job, tmpPath) {
+    const outPath = resolve(outDir, job.file);
+    const result = await check(checkPool, tmpPath, job.text, job.lang);
+    if (result.problems.length) {
+      rmSync(tmpPath);
+      return result;
+    }
+    rmSync(outPath, { force: true });
+    writeFileSync(outPath, readFileSync(tmpPath));
+    rmSync(tmpPath);
+    manifest.clips[job.key] = {
+      file: job.file,
+      hash: job.hash,
+      model: voice.model,
+      seconds: Number(result.seconds.toFixed(2)),
+    };
+    writeManifest(manifest);
+    made++;
+    console.log(`  ✓ ${job.key} (${result.seconds.toFixed(1)}s)`);
+    return result;
+  }
+
+  async function single(job) {
+    const outPath = resolve(outDir, job.file);
+    mkdirSync(dirname(outPath), { recursive: true });
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const pcm = await synthesize(ttsPool, voice, ttsPrompt(job.text));
+      requests++;
+      const tmpPath = `${outPath}.tmp.mp3`;
+      encodeMp3(trimTailBurst(pcm), tmpPath);
+      const result = await keep(job, tmpPath);
+      if (!result.problems.length) return;
+      console.warn(
+        `  ✗ ${job.key} try ${attempt}: ${result.problems.join('; ')}\n      heard: ${result.heard}`,
+      );
+    }
+    failed.push(job.key);
+  }
+
+  /** Several lines of one language in one request, split at the pauses between them. */
+  async function batch(group) {
+    const pcm = trimTailBurst(
+      await synthesize(ttsPool, voice, ttsPrompt(group.map((j) => j.text).join('\n\n'))),
+    );
+    requests++;
+    const parts = splitAtGaps(
+      pcm,
+      group.map((j) => j.text),
+    );
+    if (!parts) {
+      console.warn(`  ~ could not split ${group.length} lines; generating them one by one`);
+      return group;
+    }
+    const retry = [];
+    for (let i = 0; i < group.length; i++) {
+      const job = group[i];
       const outPath = resolve(outDir, job.file);
       mkdirSync(dirname(outPath), { recursive: true });
-      let ok = false;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS && !ok; attempt++) {
-        const pcm = await synthesize(ttsPool, voice, ttsPrompt(job.text));
-        const tmpPath = `${outPath}.tmp.mp3`;
-        encodeMp3(trimTailBurst(pcm), tmpPath);
-        const result = await check(checkPool, tmpPath, job.text, job.lang);
-        if (result.problems.length) {
-          rmSync(tmpPath);
-          console.warn(
-            `  ✗ ${job.key} try ${attempt}: ${result.problems.join('; ')}\n      heard: ${result.heard}`,
-          );
-          continue;
-        }
-        rmSync(outPath, { force: true });
-        writeFileSync(outPath, readFileSync(tmpPath));
-        rmSync(tmpPath);
-        manifest.clips[job.key] = {
-          file: job.file,
-          hash: job.hash,
-          seconds: Number(result.seconds.toFixed(2)),
-        };
-        writeManifest(manifest);
-        made++;
-        ok = true;
-        console.log(`  ✓ ${job.key} (${result.seconds.toFixed(1)}s)`);
+      const tmpPath = `${outPath}.tmp.mp3`;
+      encodeMp3(parts[i], tmpPath);
+      const result = await keep(job, tmpPath);
+      if (result.problems.length) {
+        console.warn(
+          `  ✗ ${job.key} (from batch): ${result.problems.join('; ')}\n      heard: ${result.heard}`,
+        );
+        retry.push(job);
       }
-      if (!ok) failed.push(job.key);
     }
+    return retry;
+  }
+
+  try {
+    const groups = [];
+    for (const lang of args.langs) {
+      const ofLang = jobs.filter((j) => j.lang === lang);
+      for (let i = 0; i < ofLang.length; i += BATCH_SIZE) groups.push(ofLang.slice(i, i + BATCH_SIZE));
+    }
+    const leftovers = [];
+    for (const group of groups) {
+      if (group.length === 1) leftovers.push(group[0]);
+      else leftovers.push(...(await batch(group)));
+    }
+    // A line that failed inside a batch gets one more batch try with the other failures,
+    // then single requests.
+    const again = [];
+    for (const lang of args.langs) {
+      const ofLang = leftovers.filter((j) => j.lang === lang);
+      if (ofLang.length > 1)
+        again.push(...(await batch(ofLang.slice(0, BATCH_SIZE))), ...ofLang.slice(BATCH_SIZE));
+      else again.push(...ofLang);
+    }
+    for (const job of again) await single(job);
   } catch (err) {
     if (!(err instanceof QuotaExhausted)) throw err;
     console.warn(`\n${err.message} Made ${made} of ${jobs.length}; run again later to continue.`);
     process.exitCode = 2;
   }
+  console.log(`\n${requests} TTS request(s) for ${made} clip(s).`);
   if (failed.length) {
-    console.warn(`\nStill failing after ${MAX_ATTEMPTS} tries: ${failed.join(', ')}`);
+    console.warn(`Still failing after ${MAX_ATTEMPTS} tries: ${failed.join(', ')}`);
     process.exitCode = process.exitCode || 3;
   }
-  if (!process.exitCode) console.log(`\nDone: ${made} clip(s). Manifest: ${manifestPath}`);
+  if (!process.exitCode) console.log(`Done. Manifest: ${manifestPath}`);
 }
 
 main().catch((err) => {
