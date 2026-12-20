@@ -1,0 +1,83 @@
+{
+  "clips": {
+    "ar:1.intro.1": {
+      "file": "ar/1.intro.1.mp3",
+      "hash": "cca70602f16bced3",
+      "seconds": 5.08
+    },
+    "ar:1.outro.1": {
+      "file": "ar/1.outro.1.mp3",
+      "hash": "36196fa61a48136f",
+      "seconds": 8.1
+    },
+    "ar:2.intro.1": {
+      "file": "ar/2.intro.1.mp3",
+      "hash": "4846fe9f4a74e92f",
+      "seconds": 4.66
+    },
+    "ar:3.outro.1": {
+      "file": "ar/3.outro.1.mp3",
+      "hash": "f3e9e4444e604a69",
+      "seconds": 5.94
+    },
+    "ar:4.intro.1": {
+      "file": "ar/4.intro.1.mp3",
+      "hash": "79e1da4a6732a14a",
+      "seconds": 6.58
+    },
+    "ar:4.outro.1": {
+      "file": "ar/4.outro.1.mp3",
+      "hash": "ea4330a9582cbefb",
+      "seconds": 5.78
+    },
+    "ar:opening.1": {
+      "file": "ar/opening.1.mp3",
+      "hash": "0da6c5ec42e00080",
+      "seconds": 1.94
+    },
+    "en:1.intro.1": {
+      "file": "en/1.intro.1.mp3",
+      "hash": "b74bf5b6ac913163",
+      "seconds": 5.07
+    },
+    "en:1.outro.1": {
+      "file": "en/1.outro.1.mp3",
+      "hash": "fcc9d1ab17492499",
+      "seconds": 7.12
+    },
+    "en:2.intro.1": {
+      "file": "en/2.intro.1.mp3",
+      "hash": "f1cbfd159580efaa",
+      "seconds": 5.4
+    },
+    "en:3.outro.1": {
+      "file": "en/3.outro.1.mp3",
+      "hash": "0813b10ac04aa0c6",
+      "seconds": 4.18
+    },
+    "en:4.intro.1": {
+      "file": "en/4.intro.1.mp3",
+      "hash": "d2a7646489c5d5be",
+      "seconds": 6.14
+    },
+    "en:4.outro.1": {
+      "file": "en/4.outro.1.mp3",
+      "hash": "c559584d6a49b2ee",
+      "seconds": 5.26
+    },
+    "en:5.outro.1": {
+      "file": "en/5.outro.1.mp3",
+      "hash": "65246d2a8b7ba2db",
+      "seconds": 5.72
+    },
+    "en:opening.1": {
+      "file": "en/opening.1.mp3",
+      "hash": "692cc4b9fb95023b",
+      "seconds": 1.38
+    }
+  },
+  "voice": {
+    "model": "gemini-3.8-flash-lite-tts",
+    "voiceName": "Puck"
+  }
+}
