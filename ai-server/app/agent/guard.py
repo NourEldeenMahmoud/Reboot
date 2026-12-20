@@ -48,6 +48,7 @@ class ReplyGuard:
         player_message: str,
         context: TurnContext | None,
         profile: LearnerProfile | None,
+        help_rung: int | None = None,
     ) -> GuardVerdict:
         if not draft.strip():
             return GuardVerdict(ok=True)
@@ -56,6 +57,7 @@ class ReplyGuard:
             "in_code_lesson": bool(context and context.in_code_lesson),
             "objective": context.objective if context else None,
             "profile": profile.model_dump() if profile else None,
+            "help_rung": help_rung,
             "player_message": player_message,
             "draft_reply": draft,
         }

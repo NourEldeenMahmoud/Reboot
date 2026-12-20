@@ -68,7 +68,7 @@ class Connection:
 
     async def send(self, msg: ServerMessage) -> None:
         async with self._send_lock:
-            await self.ws.send_json(msg.model_dump())
+            await self.ws.send_json(msg.model_dump(exclude_none=True))
 
     async def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         req_id = uuid.uuid4().hex

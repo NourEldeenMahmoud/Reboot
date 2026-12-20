@@ -103,6 +103,9 @@ class AssistantReset(_Msg):
 
 class AssistantDone(_Msg):
     type: Literal["assistant_done"] = "assistant_done"
+    # Help rung (1-4) the reply was limited to during a code lesson; None when the ladder did not apply.
+    # 1-2 (clarify, concept) should not count against the player's independence; 3-4 may.
+    help_rung: int | None = None
 
 
 class MemoryCleared(_Msg):

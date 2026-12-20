@@ -23,6 +23,7 @@ except ImportError:  # Cloudflare Python Workers cannot install langgraph's nati
 
 from app.agent.code_guard import CodeBlockFilter, CodeTooLong, player_code_lines
 from app.agent.guard import ReplyGuard
+from app.agent.hint_ladder import HelpStep, classify, next_rung, objective_key, render_rung
 from app.agent.memory import render_memory
 from app.agent.profile import render_profile
 from app.agent.prompt import CODE_RETRY_NOTE, mode_prompt, render_user_message, reply_language, system_prompt
@@ -89,11 +90,21 @@ class Agent:
         self.system = system_prompt()
 
     async def run_turn(self, session: Session, message: UserMessage, send: Send, call_tool: CallTool) -> None:
+        decision: RouteDecision | None = await self.router.route(message) if self.router is not None else None
+        key = objective_key(message)
+        step: HelpStep | None = None
+        if key is not None:
+            ask = classify(message, decision.mode if decision else None)
+            step = HelpStep(
+                ask=ask,
+                rung=next_rung(session.help_rungs.get(key, 0), ask),
+                request_count=session.help_requests.get(key, 0) + 1,
+            )
         start = len(session.history)
-        user_turn = {"role": "user", "content": render_user_message(message)}
+        user_turn = {"role": "user", "content": render_user_message(message, rung=render_rung(step) if step else None)}
         session.history.append(user_turn)
         try:
-            await self._respond(session, message, send, call_tool)
+            await self._respond(session, message, send, call_tool, decision=decision, step=step)
         except asyncio.CancelledError:
             _rollback(session, start, user_turn, "[reply cancelled by the player]")
             raise
@@ -102,15 +113,27 @@ class Agent:
             _rollback(session, start, user_turn, "[reply failed]")
             await send(ErrorMessage(code="model_error", message="HUB could not answer. Try again."))
             return
+        if key is not None and step is not None:
+            session.help_requests[key] = step.request_count
+            if step.rung is not None:
+                session.help_rungs[key] = max(session.help_rungs.get(key, 0), step.rung)
         session.needs_summary = True
         session.trim()
 
-    async def _respond(self, session: Session, message: UserMessage, send: Send, call_tool: CallTool) -> None:
+    async def _respond(
+        self,
+        session: Session,
+        message: UserMessage,
+        send: Send,
+        call_tool: CallTool,
+        decision: RouteDecision | None = None,
+        step: HelpStep | None = None,
+    ) -> None:
         in_lesson = bool(message.context and message.context.in_code_lesson)
         started = time.monotonic()
         max_rounds = self.max_tool_calls + MAX_CODE_RETRIES + MAX_GUARD_RETRIES + len(self.retry_delays) + 2
 
-        decision: RouteDecision | None = await self.router.route(message) if self.router is not None else None
+        help_rung = step.rung if step is not None else None
         if decision is not None:
             mode_cfg = MODE_CONFIGS[decision.mode]
             active_provider = self.fast_provider if (mode_cfg.use_fast_model and self.fast_provider is not None) else self.provider
@@ -237,7 +260,7 @@ class Agent:
                 }
 
             session.history.append({"role": "assistant", "content": text})
-            await send(AssistantDone())
+            await send(AssistantDone(help_rung=help_rung))
             return {
                 "rounds": rounds,
                 "llm_calls": llm_calls,
@@ -277,13 +300,14 @@ class Agent:
                 player_message=message.text,
                 context=message.context,
                 profile=session.profile,
+                help_rung=help_rung,
             )
             guard_calls = state["guard_calls"] + 1
             if verdict.ok:
                 if buffer_for_guard and state["draft_text"]:
                     await send(AssistantDelta(text=state["draft_text"]))
                 session.history.append({"role": "assistant", "content": state["draft_text"]})
-                await send(AssistantDone())
+                await send(AssistantDone(help_rung=help_rung))
                 return {
                     "guard_calls": guard_calls,
                     "guard_feedback": "",
@@ -308,7 +332,7 @@ class Agent:
             _uvicorn_log.warning("guard retries exhausted (session=%s); sending safe fallback", session.id[:8])
             session.history.append({"role": "assistant", "content": fallback})
             await send(AssistantDelta(text=fallback))
-            await send(AssistantDone())
+            await send(AssistantDone(help_rung=help_rung))
             return {
                 "guard_calls": guard_calls,
                 "guard_feedback": "",

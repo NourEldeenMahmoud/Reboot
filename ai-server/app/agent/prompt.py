@@ -24,13 +24,15 @@ def mode_prompt(mode: str) -> str:
     return prompt_text(PROMPTS_DIR / filename, filename)
 
 
-def render_user_message(message: UserMessage) -> str:
+def render_user_message(message: UserMessage, rung: str | None = None) -> str:
     parts: list[str] = []
     if message.context is not None:
         context = json.dumps(message.context.model_dump(), ensure_ascii=False)
         parts.append(f"<game_context>\n{context}\n</game_context>")
     if message.intent:
         parts.append(f"<button>{message.intent}</button>")
+    if rung:
+        parts.append(rung)
     lang = reply_language(message.text)
     parts.append(f"<reply_language>{lang}</reply_language>")
     parts.append(f"<player_message>\n{message.text}\n</player_message>")
