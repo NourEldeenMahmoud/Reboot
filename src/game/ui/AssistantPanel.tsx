@@ -9,7 +9,9 @@ import { getAssistantBridge, type AssistantIntent, type ChatMessage } from '../a
 import { getProactiveCoach, type ProactiveNudge } from '../assistant/proactiveCoach';
 import { getObjectiveSnapshot } from '../assistant/proactiveHooks';
 import { captureEvalSnapshot } from '../assistant/toolHandlers';
+import { voiceIdForNudge } from '../audio/hubVoice';
 import { play } from '../audio/sfx';
+import { useHubSpeech } from '../audio/useHubSpeech';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
 import { Badge } from './Hud';
@@ -339,6 +341,7 @@ function ProactiveNudgeBubble({
   onAccept: () => void;
   onDismiss: () => void;
 }) {
+  useHubSpeech([voiceIdForNudge(nudge.reason)], nudge.id, arabic ? 'ar' : 'en');
   return (
     <aside
       className={`asst-nudge card ${inTerminal ? 'is-in-terminal' : ''}`}

@@ -1225,6 +1225,15 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
           />
           <em>{Math.round(settings.volume * 100)}%</em>
         </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            data-testid="settings-hub-voice"
+            checked={settings.hubVoice}
+            onChange={(e) => update({ hubVoice: e.target.checked })}
+          />
+          <span>HUB speaks aloud (text stays on screen)</span>
+        </label>
         <label className="field">
           <span>Graphics</span>
           <select

@@ -38,6 +38,8 @@ export interface Settings {
   leftDragPan: boolean;
   edgeScroll: boolean;
   dyslexicFont: boolean;
+  /** HUB speaks its story lines and nudges aloud (text always stays on screen). */
+  hubVoice: boolean;
 }
 
 const SETTINGS_KEY = 'reboot-game-settings';
@@ -51,6 +53,7 @@ function loadSettings(): Settings {
     leftDragPan: true,
     edgeScroll: false,
     dyslexicFont: false,
+    hubVoice: true,
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
