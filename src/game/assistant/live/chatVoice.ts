@@ -14,6 +14,8 @@ export interface ReplyTracker {
   /** Replies seen while streaming, mapped to whether the question was spoken. */
   pending: Map<string, boolean>;
   nextVoiced: boolean;
+  /** Message IDs cancelled before completion so partial text is never spoken. */
+  cancelled?: Set<string>;
 }
 
 export interface VoicePrefs {
@@ -39,6 +41,7 @@ export function finishedReplies(tracker: ReplyTracker, messages: readonly ChatMe
     if (!tracker.pending.has(m.id)) continue;
     const voiced = tracker.pending.get(m.id)!;
     tracker.pending.delete(m.id);
+    if (tracker.cancelled?.delete(m.id)) continue;
     if (m.error || !m.text.trim() || !prefs.hubVoice) continue;
     if (voiced || prefs.hubChatVoice) out.push(m);
   }
@@ -47,7 +50,7 @@ export function finishedReplies(tracker: ReplyTracker, messages: readonly ChatMe
 
 class ChatVoice {
   readonly speaker = new LiveSpeaker();
-  private tracker: ReplyTracker = { pending: new Map(), nextVoiced: false };
+  private tracker: ReplyTracker = { pending: new Map(), nextVoiced: false, cancelled: new Set() };
   private installed = false;
   private lastCount = 0;
 
@@ -62,6 +65,26 @@ class ChatVoice {
   /** The next question was spoken, so its reply is spoken too. */
   markNextReplyVoiced(): void {
     this.tracker.nextVoiced = true;
+  }
+
+  /** Discard any pending spoken flag if the utterance was dropped before sending. */
+  clearNextReplyVoiced(): void {
+    this.tracker.nextVoiced = false;
+  }
+
+  /** Prevent any currently streaming assistant reply from being spoken when it stops early. */
+  cancelPending(): void {
+    this.tracker.nextVoiced = false;
+    this.tracker.cancelled ??= new Set();
+    for (const id of this.tracker.pending.keys()) {
+      this.tracker.cancelled.add(id);
+    }
+    for (const m of getAssistantBridge().getSnapshot().messages) {
+      if (m.role === 'assistant' && m.streaming) {
+        this.tracker.cancelled.add(m.id);
+      }
+    }
+    this.speaker.stop();
   }
 
   stop(): void {

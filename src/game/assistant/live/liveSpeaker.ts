@@ -13,6 +13,7 @@ export class LiveSpeaker {
   private sources = new Set<AudioBufferSourceNode>();
   private playAt = 0;
   private token = 0;
+  private drainTimer = 0;
   private volume = 0.7;
   private listeners = new Set<(speaking: boolean) => void>();
   speaking = false;
@@ -41,6 +42,10 @@ export class LiveSpeaker {
 
   stop(): void {
     this.token++;
+    if (this.drainTimer) {
+      window.clearTimeout(this.drainTimer);
+      this.drainTimer = 0;
+    }
     this.conn?.close();
     this.conn = null;
     for (const s of this.sources) {
@@ -51,6 +56,7 @@ export class LiveSpeaker {
       }
     }
     this.sources.clear();
+    this.playAt = 0;
     this.setSpeaking(false);
   }
 
@@ -127,9 +133,11 @@ export class LiveSpeaker {
   }
 
   private endWhenDrained(token: number): void {
+    if (this.drainTimer) window.clearTimeout(this.drainTimer);
     const ctx = this.ctx;
     const wait = ctx ? Math.max(0, this.playAt - ctx.currentTime) * 1000 : 0;
-    window.setTimeout(() => {
+    this.drainTimer = window.setTimeout(() => {
+      this.drainTimer = 0;
       if (token === this.token) this.setSpeaking(false);
     }, wait);
   }
