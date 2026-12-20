@@ -9,6 +9,7 @@ import { useGame } from '../store';
 import {
   defineLabel,
   isFunctionTask,
+  isListTask,
   parts,
   places,
   readProgram,
@@ -34,29 +35,33 @@ const definitions = Object.entries(parts).map(([key, [label, group]]) => {
         ? [text('NAME', 'bring_scrap'), text('ARGS', '')]
         : key === 'let'
           ? [text('VAR', 'dest'), text('FN', 'pick_dest')]
-          : key === 'ret'
-            ? [dropdown(places.map((p) => [placeLabel(p), p]))]
-            : key === 'say'
-        ? [
-            dropdown([
-              ['trips', 'trips'],
-              ['Trip done!', '"Trip done!"'],
-            ]),
-          ]
-        : key === 'set' || key === 'repeat'
-          ? [
-              {
-                type: 'field_number',
-                name: 'VALUE',
-                value: key === 'set' ? 0 : 3,
-                min: 0,
-                max: key === 'set' ? 1 : 999,
-                precision: 1,
-              },
-            ]
-          : [];
+          : key === 'list'
+            ? [text('VAR', 'piles'), text('ITEMS', 'scrap pile, east scrap pile')]
+            : key === 'each'
+              ? [text('ITEM', 'pile'), text('LIST', 'piles')]
+              : key === 'ret'
+                ? [dropdown(places.map((p) => [placeLabel(p), p]))]
+                : key === 'say'
+                  ? [
+                      dropdown([
+                        ['trips', 'trips'],
+                        ['Trip done!', '"Trip done!"'],
+                      ]),
+                    ]
+                  : key === 'set' || key === 'repeat'
+                    ? [
+                        {
+                          type: 'field_number',
+                          name: 'VALUE',
+                          value: key === 'set' ? 0 : 3,
+                          min: 0,
+                          max: key === 'set' ? 1 : 999,
+                          precision: 1,
+                        },
+                      ]
+                    : [];
   const body =
-    key === 'repeat' || key === 'check'
+    key === 'repeat' || key === 'check' || key === 'each'
       ? { message1: '%1', args1: [{ type: 'input_statement', name: 'BODY' }] }
       : {};
   const otherwise =
@@ -101,11 +106,13 @@ if (!B.Blocks.cart_run) {
             const inputs = (ws?.getBlocksByType('cart_define', false) ?? []).flatMap((d) =>
               splitParams(d.getFieldValue('PARAMS')),
             );
+            const loopVars = (ws?.getBlocksByType('cart_each', false) ?? [])
+              .map((b) => String(b.getFieldValue('ITEM') ?? '').trim())
+              .filter((v) => /^[A-Za-z_]\w*$/.test(v));
             const current = this.getValue();
-            return [...new Set([...places, ...inputs, ...(current ? [current] : [])])].map((p) => [
-              places.includes(p) ? placeLabel(p) : '(' + p + ')',
-              p,
-            ]);
+            return [...new Set([...places, ...inputs, ...loopVars, ...(current ? [current] : [])])].map(
+              (p) => [places.includes(p) ? placeLabel(p) : '(' + p + ')', p],
+            );
           }),
           'VALUE',
         );
@@ -122,6 +129,7 @@ const introKey = 'cart_block_intro';
 function wrap(ws: B.WorkspaceSvg | null, task: Task) {
   if (!ws) return;
   if (isFunctionTask(task)) return wrapInFunction(ws);
+  if (isListTask(task)) return wrapInList(ws);
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
   const loop = task !== 'conditions';
   const first = loop ? run?.getNextBlock() : run?.getDescendants(false).find((b) => b.type === 'cart_drop');
@@ -163,8 +171,28 @@ function wrapInFunction(ws: B.WorkspaceSvg) {
     B.Events.setGroup(false);
   }
 }
-const definedFunctions = (ws: B.Workspace) =>
-  ws.getTopBlocks(true).filter((b) => b.type === 'cart_define');
+// Put a piles list above When Run's steps and wrap those steps in "for each pile in piles:".
+function wrapInList(ws: B.WorkspaceSvg) {
+  const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
+  const first = run?.getNextBlock();
+  if (!run || !first) return;
+  B.Events.setGroup(true);
+  try {
+    first.previousConnection?.disconnect();
+    const list = ws.newBlock('cart_list');
+    list.initSvg();
+    list.render();
+    const each = ws.newBlock('cart_each');
+    each.initSvg();
+    each.render();
+    run.nextConnection!.connect(list.previousConnection!);
+    list.nextConnection!.connect(each.previousConnection!);
+    each.getInput('BODY')!.connection!.connect(first.previousConnection!);
+  } finally {
+    B.Events.setGroup(false);
+  }
+}
+const definedFunctions = (ws: B.Workspace) => ws.getTopBlocks(true).filter((b) => b.type === 'cart_define');
 export default function BlockWorkspace({ world, program, machine, task, preview }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<B.WorkspaceSvg | null>(null);
@@ -236,7 +264,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
           ? out.source.includes('drop all') && !out.source.includes('if hub')
           : isFunctionTask(task)
             ? !defs.length && !!root.getNextBlock()
-            : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
+            : isListTask(task)
+              ? !out.source.includes('for each ') && !!root.getNextBlock()
+              : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
       );
 
       setStatus(
@@ -292,7 +322,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
               ? 'Wrap drop in If / Else'
               : isFunctionTask(task)
                 ? 'Turn route into a function'
-                : 'Wrap route in Repeat'}
+                : isListTask(task)
+                  ? 'Loop over a list of piles'
+                  : 'Wrap route in Repeat'}
           </button>
         )}
         <button onClick={() => handle.current?.undo(false)}>Undo</button>
@@ -315,7 +347,9 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
                 ? 'Cards taught Cart-1 the route. Blocks let it count each trip.'
                 : isFunctionTask(task)
                   ? 'A define block gives a job a name. Put the steps inside it, then use a "do" block under When Run to call it.'
-                  : 'Build a program by snapping the pieces together.'}
+                  : isListTask(task)
+                    ? 'A list is a shopping list of places. Use "for each" to visit every place on the list with one loop.'
+                    : 'Build a program by snapping the pieces together.'}
             </p>
             <ol>
               <li>Drag a block from the left.</li>

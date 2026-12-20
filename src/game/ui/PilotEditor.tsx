@@ -2,8 +2,19 @@ import { useState } from 'react';
 import { useGame } from '../store';
 import type { GameWorld } from '../sim/world';
 import type { Machine, Program } from '../sim/types';
-import { addInputs, addPickDest, guardDrop, repeatRoute, routeToFunction, swapSteps, type Task } from './pilot';
-import { isFunctionTask } from './blockProgram';
+import {
+  addInputs,
+  addList,
+  addPickDest,
+  addToList,
+  guardDrop,
+  repeatRoute,
+  routeToFunction,
+  swapSteps,
+  wrapInForEach,
+  type Task,
+} from './pilot';
+import { isFunctionTask, isListTask } from './blockProgram';
 import './pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
@@ -25,6 +36,32 @@ const functionLines: Record<string, string[]> = {
     'haul("scrap pile", "warehouse")',
     'go to source',
     'go to dest',
+    ...actions,
+  ],
+};
+const listLines: Record<string, string[]> = {
+  'use-lists': [
+    'set piles to ["scrap pile", "east scrap pile"]',
+    'haul(pile, "warehouse")',
+    'haul(pile, dest)',
+    'go to pile',
+    'go to warehouse',
+    ...actions,
+  ],
+  'grow-list': [
+    'set piles to ["scrap pile", "east scrap pile", "north scrap pile"]',
+    'haul(pile, "warehouse")',
+    'haul(pile, dest)',
+    'go to pile',
+    'go to north scrap pile',
+    'go to warehouse',
+    ...actions,
+  ],
+  'list-sites': [
+    'set sites to ["solar 2 site", "shelter 3 site"]',
+    'haul("north scrap pile", site)',
+    'go to north scrap pile',
+    'go to site',
     ...actions,
   ],
 };
@@ -62,19 +99,23 @@ export function PilotEditor({
   };
   const replace = (i: number, line: string) => commit(rows.map((l, j) => (i === j ? line : l)).join('\n'));
   const hasLoop = rows.some((l) => l.trim().startsWith('repeat '));
+  const hasForEach = rows.some((l) => l.trim().startsWith('for each '));
+  const hasList = rows.some((l) => /^set [A-Za-z_]\w* to \[/.test(l.trim()));
   const guard = rows.some((l) => l.trim() === 'if hub is full:');
   const fn = isFunctionTask(task);
+  const list = isListTask(task);
   const hasFunction = rows.some((l) => l.startsWith('function '));
-  const commands =
-    fn
-      ? functionLines[task]
+  const commands = fn
+    ? functionLines[task]
+    : list
+      ? listLines[task]
       : task === 'variables'
-      ? ['go to east scrap pile', ...actions, ...counters]
-      : task === 'conditions'
-        ? [...actions, 'stop', 'wait 2 seconds']
-        : task === 'order' || task === 'loop'
-          ? actions
-          : siteActions;
+        ? ['go to east scrap pile', ...actions, ...counters]
+        : task === 'conditions'
+          ? [...actions, 'stop', 'wait 2 seconds']
+          : task === 'order' || task === 'loop'
+            ? actions
+            : siteActions;
   return (
     <div className="pilot-work guided">
       <div className="pilot-tools">
@@ -87,7 +128,30 @@ export function PilotEditor({
         {task === 'func-return' && !source.includes('function pick_dest') && (
           <button onClick={() => commit(addPickDest(source))}>+ Add pick_dest()</button>
         )}
-        {task !== 'order' && !fn && !hasLoop && (
+        {task === 'use-lists' && !hasList && (
+          <button onClick={() => commit(addList(source, 'piles', ['scrap pile', 'east scrap pile']))}>
+            + Add piles list
+          </button>
+        )}
+        {task === 'use-lists' && !hasForEach && (
+          <button onClick={() => commit(wrapInForEach(source, 'pile', 'piles'))}>+ Add for each loop</button>
+        )}
+        {task === 'grow-list' && !source.includes('north scrap pile') && (
+          <button onClick={() => commit(addToList(source, 'north scrap pile'))}>
+            + Add &quot;north scrap pile&quot; to list
+          </button>
+        )}
+        {task === 'list-sites' && !source.includes('set sites to [') && (
+          <button onClick={() => commit(addList(source, 'sites', ['solar 2 site', 'shelter 3 site']))}>
+            + Add sites list
+          </button>
+        )}
+        {task === 'list-sites' && !source.includes('for each site in sites:') && (
+          <button onClick={() => commit(wrapInForEach(source, 'site', 'sites'))}>
+            + Add for each site loop
+          </button>
+        )}
+        {task !== 'order' && !fn && !list && !hasLoop && (
           <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
         )}
         {task === 'variables' && (
@@ -218,7 +282,9 @@ export function PilotEditor({
         aria-label="Add step"
         value=""
         onChange={(e) =>
-          commit(source + (source ? '\n' : '') + (hasLoop && !fn ? '    ' : '') + e.target.value)
+          commit(
+            source + (source ? '\n' : '') + ((hasLoop || hasForEach) && !fn ? '    ' : '') + e.target.value,
+          )
         }
       >
         <option value="" disabled>

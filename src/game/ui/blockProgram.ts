@@ -16,6 +16,8 @@ export const parts = {
   call: ['do %1 ( %2 )', 'function'],
   let: ['set %1 to answer of %2', 'function'],
   ret: ['return %1', 'function'],
+  list: ['set %1 to list [ %2 ]', 'list'],
+  each: ['for each %1 in %2', 'list'],
 } as const;
 /** Top-level "define" block: a named job with its own stack (Scratch's "My Blocks"). */
 export const defineLabel = ['define %1 ( %2 )', 'function'] as const;
@@ -28,9 +30,21 @@ const literals: Partial<Record<Kind, string>> = {
   count: 'set trips to trips + 1',
   check: 'if hub is full:',
 };
-export const places = ['scrap pile', 'hub', 'warehouse', 'building site', 'scraps', 'east scrap pile'];
+export const places = [
+  'scrap pile',
+  'hub',
+  'warehouse',
+  'building site',
+  'scraps',
+  'east scrap pile',
+  'north scrap pile',
+  'solar 2 site',
+  'shelter 3 site',
+];
 const FUNCTION_TASKS = new Set(['func-define', 'func-params', 'func-return']);
 export const isFunctionTask = (task: Task) => FUNCTION_TASKS.has(task);
+const LIST_TASKS = new Set(['use-lists', 'grow-list', 'list-sites']);
+export const isListTask = (task: Task) => LIST_TASKS.has(task);
 
 export function toolbox(task: Task) {
   const focus: string[] =
@@ -44,7 +58,9 @@ export function toolbox(task: Task) {
             ? ['define', 'call', 'repeat']
             : task === 'func-return'
               ? ['define', 'call', 'let', 'ret', 'check', 'repeat']
-              : ['repeat'];
+              : isListTask(task)
+                ? ['list', 'each', 'call', 'define', 'repeat']
+                : ['repeat'];
   return {
     kind: 'flyoutToolbox',
     contents: [...focus, 'drive', 'collect', 'drop'].map((k) => ({ kind: 'block', type: 'cart_' + k })),
@@ -79,6 +95,25 @@ function readArgs(raw: string) {
     })
     .join(', ');
 }
+function writeListItems(raw: unknown) {
+  return String(raw ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/^"(.*)"$/, '$1'))
+    .filter(Boolean)
+    .map((s) => '"' + s + '"')
+    .join(', ');
+}
+function readListItems(raw: string) {
+  if (!raw.trim()) return '';
+  return raw
+    .split(',')
+    .map((s) => {
+      const text = s.trim().match(/^"([^"]+)"$/)?.[1];
+      if (text === undefined) throw Error('Unsupported list item');
+      return text;
+    })
+    .join(', ');
+}
 
 function piece(line: string): Piece {
   const literal = Object.entries(literals).find(([, v]) => v === line);
@@ -92,7 +127,12 @@ function piece(line: string): Piece {
   if (line === 'say trips' || line === 'say "Trip done!"') return make('say', { VALUE: line.slice(4) });
   if ((m = line.match(/^set trips to ([01])$/))) return make('set', { VALUE: Number(m[1]) });
   if ((m = line.match(/^repeat (\d+) times:$/))) return make('repeat', { VALUE: Number(m[1]) });
-  if ((m = line.match(/^set ([A-Za-z_]\w*) to ([A-Za-z_]\w*)\(\)$/))) return make('let', { VAR: m[1], FN: m[2] });
+  if ((m = line.match(/^set ([A-Za-z_]\w*) to ([A-Za-z_]\w*)\(\)$/)))
+    return make('let', { VAR: m[1], FN: m[2] });
+  if ((m = line.match(/^set ([A-Za-z_]\w*) to \[(.*)\]$/)))
+    return make('list', { VAR: m[1], ITEMS: readListItems(m[2]) });
+  if ((m = line.match(/^for each ([A-Za-z_]\w*) in ([A-Za-z_]\w*):$/)))
+    return make('each', { ITEM: m[1], LIST: m[2] });
   if ((m = line.match(/^return "([^"]+)"$/)) && places.includes(m[1])) return make('ret', { VALUE: m[1] });
   if ((m = line.match(/^([A-Za-z_]\w*)\((.*)\)$/))) return make('call', { NAME: m[1], ARGS: readArgs(m[2]) });
   throw Error('Unsupported instruction');
@@ -221,13 +261,22 @@ export function writeProgram(root: Piece, defs: Piece[] = []) {
                 ? f.NAME + '(' + writeArgs(f.ARGS) + ')'
                 : kind === 'let'
                   ? 'set ' + f.VAR + ' to ' + f.FN + '()'
-                  : kind === 'ret'
-                    ? 'return "' + value + '"'
-                    : 'say ' + value);
-      if ((kind === 'call' && !IDENT.test(String(f.NAME ?? ''))) || (kind === 'let' && !IDENT.test(String(f.FN ?? ''))))
+                  : kind === 'list'
+                    ? 'set ' + f.VAR + ' to [' + writeListItems(f.ITEMS) + ']'
+                    : kind === 'each'
+                      ? 'for each ' + f.ITEM + ' in ' + f.LIST + ':'
+                      : kind === 'ret'
+                        ? 'return "' + value + '"'
+                        : 'say ' + value);
+      if (
+        (kind === 'call' && !IDENT.test(String(f.NAME ?? ''))) ||
+        (kind === 'let' && (!IDENT.test(String(f.VAR ?? '')) || !IDENT.test(String(f.FN ?? '')))) ||
+        (kind === 'list' && (!IDENT.test(String(f.VAR ?? '')) || !writeListItems(f.ITEMS))) ||
+        (kind === 'each' && (!IDENT.test(String(f.ITEM ?? '')) || !IDENT.test(String(f.LIST ?? ''))))
+      )
         missing = true;
       push(pad + line, b);
-      if (kind === 'repeat' || kind === 'check') {
+      if (kind === 'repeat' || kind === 'check' || kind === 'each') {
         const body = b.inputs?.BODY?.block;
         if (!body) missing = true;
         emit(body, pad + '    ');

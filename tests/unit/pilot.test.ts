@@ -22,7 +22,17 @@ import {
 import type { LearnerProfile } from '../../src/game/assistant/profile';
 import { CampaignDirector, LESSON_PROGRAMS, MISSIONS } from '../../src/game/content/missions';
 import { CART1_SHUFFLED } from '../../src/game/content/scenario';
-import { canStructure, guardDrop, lessonGoal, lessonTip, repeatRoute, swapSteps } from '../../src/game/ui/pilot';
+import {
+  addList,
+  addToList,
+  canStructure,
+  guardDrop,
+  lessonGoal,
+  lessonTip,
+  repeatRoute,
+  swapSteps,
+  wrapInForEach,
+} from '../../src/game/ui/pilot';
 import { parseProgram } from '../../src/script';
 
 const p = (
@@ -59,7 +69,7 @@ describe('Concept tagging and adaptive chapter switch', () => {
     expect(ADAPTIVE_CHAPTERS['4']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['5']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['6']).toBe(true);
-    expect(ADAPTIVE_CHAPTERS['7']).toBe(false);
+    expect(ADAPTIVE_CHAPTERS['7']).toBe(true);
     expect(ADAPTIVE_CHAPTERS['8']).toBe(false);
 
     expect(pilotTask('3', 'order')).toBe('order');
@@ -88,7 +98,9 @@ describe('Concept tagging and adaptive chapter switch', () => {
     expect(pilotTask('6', 'func-define')).toBe('func-define');
     expect(pilotTask('6', 'program-workshop')).toBeNull();
     expect(objectiveConcept('7', 'use-lists')).toBe('list');
-    expect(pilotTask('7', 'use-lists')).toBeNull();
+    expect(pilotTask('7', 'use-lists')).toBe('use-lists');
+    expect(pilotTask('7', 'grow-list')).toBe('grow-list');
+    expect(pilotTask('7', 'list-sites')).toBe('list-sites');
     expect(objectiveConcept('8', 'catch-error')).toBe('error');
     expect(pilotTask('8', 'catch-error')).toBeNull();
     expect(objectiveConcept('radio', 'decode-radio')).toBe('encoding');
@@ -148,7 +160,11 @@ describe('Rule 2 — One rung at a time (never skip)', () => {
     complete(path, 'order');
     complete(path, 'loop');
     // 0 -> 1 (Blocks)
-    expect(editorPath(teen, 'variables', path).offer).toMatchObject({ level: 1, label: 'Blocks', direction: 'up' });
+    expect(editorPath(teen, 'variables', path).offer).toMatchObject({
+      level: 1,
+      label: 'Blocks',
+      direction: 'up',
+    });
     respond(path, teen, 'variables', 'accept');
     // Never show two offers on the same objective
     expect(editorPath(teen, 'variables', path).offer).toBeUndefined();
@@ -159,7 +175,11 @@ describe('Rule 2 — One rung at a time (never skip)', () => {
 
     // Two completions at Blocks -> 1 -> 2 (Preview)
     complete(path, 'conditions');
-    expect(editorPath(teen, 'water', path).offer).toMatchObject({ level: 2, label: 'Preview', direction: 'up' });
+    expect(editorPath(teen, 'water', path).offer).toMatchObject({
+      level: 2,
+      label: 'Preview',
+      direction: 'up',
+    });
     respond(path, teen, 'water', 'accept');
 
     // Now at ceiling 2: three high scores at this rung, but all in Chapter 5 -> no offer yet.
@@ -217,7 +237,11 @@ describe('Rule 3 — New concept starts one rung easier', () => {
   it('never drops below Cards, and floors non-Cards concepts at Blocks (level 1)', () => {
     const path = newPath();
     // under_10 first_time (level 0): Cards on sequence/loop, Blocks on variable/condition
-    expect(editorPath(child, 'order', path)).toMatchObject({ effectiveLevel: 0, start: 'Cards', available: ['Cards'] });
+    expect(editorPath(child, 'order', path)).toMatchObject({
+      effectiveLevel: 0,
+      start: 'Cards',
+      available: ['Cards'],
+    });
     expect(editorPath(child, 'variables', path)).toMatchObject({
       effectiveLevel: 1,
       start: 'Blocks',
@@ -231,7 +255,11 @@ describe('Rule 3 — New concept starts one rung easier', () => {
 
     // 14+ first_time (startLevel 1) stays at Blocks on order (does not drop to Cards)
     const older = p('14_17', 'first_time');
-    expect(editorPath(older, 'order', path)).toMatchObject({ effectiveLevel: 1, start: 'Blocks', available: ['Blocks'] });
+    expect(editorPath(older, 'order', path)).toMatchObject({
+      effectiveLevel: 1,
+      start: 'Blocks',
+      available: ['Blocks'],
+    });
   });
 
   it('exempts programmers and knows_language from Rule 3', () => {
@@ -443,9 +471,11 @@ describe('Legacy save migration and persistence', () => {
 describe('Structured editor helpers and Chapter 5 routes', () => {
   it('accepts building site routes and rejects unsupported scripts', () => {
     expect(canStructure(LESSON_PROGRAMS.variables)).toBe(true);
-    expect(canStructure('repeat 4 times:\n    go to scraps\n    pick up materials\n    go to building site\n    drop all')).toBe(
-      true,
-    );
+    expect(
+      canStructure(
+        'repeat 4 times:\n    go to scraps\n    pick up materials\n    go to building site\n    drop all',
+      ),
+    ).toBe(true);
     expect(canStructure('while hub is full:\n    stop')).toBe(false);
     expect(swapSteps(LESSON_PROGRAMS.variables, 1, 2)).toBe(LESSON_PROGRAMS.variables);
     expect(swapSteps(LESSON_PROGRAMS.variables, 0, 3)).toBe(LESSON_PROGRAMS.variables);
@@ -462,10 +492,30 @@ describe('Structured editor helpers and Chapter 5 routes', () => {
     }
     expect(parseProgram(guarded).program.concepts.has('conditionals')).toBe(true);
 
-    for (const id of ['water', 'farm', 'warehouse', 'shelter', 'solar', 'workshop']) {
-      expect(lessonGoal(id, 'Cards').length).toBeGreaterThan(10);
+    for (const id of [
+      'water',
+      'farm',
+      'warehouse',
+      'shelter',
+      'solar',
+      'workshop',
+      'use-lists',
+      'grow-list',
+      'list-sites',
+    ]) {
+      expect(lessonGoal(id, 'Blocks').length).toBeGreaterThan(10);
       expect(lessonGoal(id, 'Code').length).toBeGreaterThan(10);
       expect(lessonTip(id).length).toBeGreaterThan(10);
     }
+
+    const withList = addList(route, 'piles', ['scrap pile', 'east scrap pile']);
+    const looped = wrapInForEach(withList, 'pile', 'piles');
+    const grown = addToList(looped, 'north scrap pile');
+    for (const source of [withList, looped, grown]) {
+      expect(canStructure(source)).toBe(true);
+      expect(parseProgram(source).diagnostics).toEqual([]);
+    }
+    expect(grown).toContain('set piles to ["scrap pile", "east scrap pile", "north scrap pile"]');
+    expect(grown).toContain('for each pile in piles:');
   });
 });
