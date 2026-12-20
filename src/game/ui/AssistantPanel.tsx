@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getAssistantBridge, type AssistantIntent, type ChatMessage } from '../assistant/assistantBridge';
 import { getChatVoice } from '../assistant/live/chatVoice';
+import { getHandsFreeVoice } from '../assistant/live/handsFreeVoice';
 import { LiveListener, type ListenFailure } from '../assistant/live/liveListener';
 import { getProactiveCoach, type ProactiveNudge } from '../assistant/proactiveCoach';
 import { getObjectiveSnapshot } from '../assistant/proactiveHooks';
@@ -16,6 +17,7 @@ import { play } from '../audio/sfx';
 import { useHubSpeech } from '../audio/useHubSpeech';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
+import { HubVoiceButton } from './HubVoiceButton';
 import { Badge } from './Hud';
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
@@ -175,12 +177,14 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
   const inputRef = useRef<HTMLInputElement | null>(null);
   const connected = snap.status === 'connected';
   const micEnabled = useGame((s) => s.settings.hubMic);
+  const handsFree = getHandsFreeVoice();
+  const handsFreeSnap = useSyncExternalStore(handsFree.subscribe, handsFree.getSnapshot, handsFree.getSnapshot);
   const [mic, setMic] = useState<'idle' | 'starting' | 'listening' | 'finishing'>('idle');
   const [micError, setMicError] = useState<ListenFailure | null>(null);
   const listenerRef = useRef<LiveListener | null>(null);
   const [hubTalking, setHubTalking] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const [deviceId, setDeviceId] = useState('');
+  const [deviceId, setDeviceId] = useState(() => handsFree.getSnapshot().deviceId);
   const [level, setLevel] = useState(0);
   const listening = mic === 'listening';
   const audible = level > 0.22;
@@ -214,7 +218,10 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     const off = voice.speaker.onChange(setHubTalking);
     return () => {
       off();
-      voice.stop();
+      // Keep spoken replies alive when closing chat during hands-free voice mode.
+      if (!getHandsFreeVoice().isActive()) {
+        voice.stop();
+      }
       listenerRef.current?.cancel();
     };
   }, []);
@@ -261,6 +268,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
   };
 
   const onMic = async () => {
+    if (handsFree.isActive()) return;
     if (mic === 'listening') {
       void finishTalking();
       return;
@@ -407,7 +415,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
           Mic
           <select style={{ minWidth: 0, flex: 1 }} value={deviceId} disabled={mic !== 'idle'}
-            onChange={e => { setDeviceId(e.target.value); setMicError(null); }}>
+            onChange={e => { setDeviceId(e.target.value); handsFree.setDeviceId(e.target.value); setMicError(null); }}>
             <option value="">{devices.find(d => d.deviceId === 'default')?.label || 'System default'}</option>
             {devices.filter(d => d.deviceId !== 'default').map((d, i) => (
               <option key={d.deviceId} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>
@@ -451,15 +459,28 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             className={`kit ${listening ? 'kit-rust' : 'kit-steel'} asst-send-btn asst-mic-btn`}
             data-testid="assistant-mic"
             aria-pressed={mic === 'listening'}
-            title={mic === 'listening' ? 'Done talking' : 'Talk to HUB'}
-            disabled={snap.streaming || mic === 'starting' || mic === 'finishing'}
+            title={
+              handsFreeSnap.active
+                ? 'Hands-free voice mode is active'
+                : mic === 'listening'
+                  ? 'Done talking'
+                  : 'Talk to HUB'
+            }
+            disabled={handsFreeSnap.active || snap.streaming || mic === 'starting' || mic === 'finishing'}
             onClick={() => void onMic()}
           >
             {mic === 'listening' ? 'Done' : mic === 'idle' ? 'Talk' : '…'}
           </button>
         )}
         {snap.streaming ? (
-          <button type="button" className="kit kit-rust asst-send-btn" onClick={() => bridge.cancel()}>
+          <button
+            type="button"
+            className="kit kit-rust asst-send-btn"
+            onClick={() => {
+              getChatVoice().cancelPending();
+              bridge.cancel();
+            }}
+          >
             Stop
           </button>
         ) : (
@@ -491,14 +512,20 @@ function ProactiveNudgeBubble({
   onDismiss: () => void;
 }) {
   const voiceId = voiceIdForNudge(nudge.reason);
+  const handsFree = getHandsFreeVoice();
+  const handsFreeActive = useSyncExternalStore(
+    handsFree.subscribe,
+    () => handsFree.getSnapshot().active,
+    () => handsFree.getSnapshot().active,
+  );
   const [spokenLang] = useState<'ar' | 'en'>(() => (arabic ? 'ar' : 'en'));
   useEffect(() => {
     const { settings } = useGame.getState();
-    if (voiceId && settings.hubVoice && settings.volume > 0) {
+    if (!handsFreeActive && voiceId && settings.hubVoice && settings.volume > 0) {
       getChatVoice().stop();
     }
-  }, [nudge.id, voiceId]);
-  useHubSpeech([voiceId], nudge.id, spokenLang);
+  }, [nudge.id, voiceId, handsFreeActive]);
+  useHubSpeech(handsFreeActive ? [] : [voiceId], handsFreeActive ? null : nudge.id, spokenLang);
   return (
     <aside
       className={`asst-nudge card ${inTerminal ? 'is-in-terminal' : ''}`}
@@ -546,6 +573,16 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
   useEffect(() => {
     bridge.connect();
   }, [bridge]);
+
+  // Ensure ChatVoice listens for replies even before the chat drawer ever opens,
+  // and cleanly release hands-free voice resources when leaving the game screen.
+  useEffect(() => {
+    getChatVoice().install();
+    return () => {
+      getHandsFreeVoice().stop();
+      getChatVoice().stop();
+    };
+  }, []);
 
   // Clear active nudge whenever the player opens HUB chat.
   useEffect(() => {
@@ -632,6 +669,7 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
   return (
     <>
       {nudgeEl}
+      <HubVoiceButton connected={connected} inTerminal={inTerminal} />
       {!inTerminal && (
         <>
           <button
