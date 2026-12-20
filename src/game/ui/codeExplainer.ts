@@ -1,87 +1,89 @@
+import { t } from '../i18n';
+
 /**
  * Pure helper that turns any single line of REBOOT Script into a concise,
- * beginner-friendly plain-English explanation for the Library Docs.
+ * beginner-friendly plain-language explanation for the Library Docs.
  */
 export function explainCodeLine(rawLine: string): string {
   const line = rawLine.trim();
-  if (!line) return 'Blank spacing line';
-  if (line.startsWith('#')) return 'Comment — note for humans (ignored by the machine)';
+  if (!line) return t('codeExplainer.line.blank');
+  if (line.startsWith('#')) return t('codeExplainer.line.comment');
 
   // Loops
   const repNum = line.match(/^repeat\s+(.+?)\s+times:$/i);
-  if (repNum) return `Repeats the indented lines below ${repNum[1]} times`;
-  if (/^repeat\s+forever:$/i.test(line)) return 'Loops the indented lines endlessly until stopped';
+  if (repNum) return t('codeExplainer.line.repeatNum', { count: repNum[1] });
+  if (/^repeat\s+forever:$/i.test(line)) return t('codeExplainer.line.repeatForever');
   const repWhile = line.match(/^(?:repeat\s+)?while\s+(.+):$/i);
-  if (repWhile) return `Keeps looping as long as "${repWhile[1]}" is true`;
+  if (repWhile) return t('codeExplainer.line.repeatWhile', { cond: repWhile[1] });
 
   // For-each lists
   const forEach = line.match(/^for\s+each\s+(\w+)\s+in\s+(.+):$/i);
-  if (forEach) return `Steps through every item in "${forEach[2]}", naming it "${forEach[1]}"`;
+  if (forEach) return t('codeExplainer.line.forEach', { list: forEach[2], item: forEach[1] });
 
   // Functions & return
   const fnDef = line.match(/^function\s+(\w+)\s*\((.*?)\):$/i);
   if (fnDef) {
     const params = fnDef[2].trim();
     return params
-      ? `Defines reusable function "${fnDef[1]}" taking input(s): ${params}`
-      : `Defines reusable function "${fnDef[1]}" (no inputs)`;
+      ? t('codeExplainer.line.fnDefParams', { name: fnDef[1], params })
+      : t('codeExplainer.line.fnDefNoParams', { name: fnDef[1] });
   }
   const ret = line.match(/^return\s+(.+)$/i);
-  if (ret) return `Sends ${ret[1]} back to whoever called this function`;
+  if (ret) return t('codeExplainer.line.return', { value: ret[1] });
 
   // Conditionals
   const ifStmt = line.match(/^if\s+(.+):$/i);
-  if (ifStmt) return `Checks "${ifStmt[1]}" — runs indented block only if true`;
+  if (ifStmt) return t('codeExplainer.line.if', { cond: ifStmt[1] });
   const elifStmt = line.match(/^else\s+if\s+(.+):$/i);
-  if (elifStmt) return `Otherwise checks "${elifStmt[1]}"`;
-  if (/^else:$/i.test(line)) return 'Fallback branch — runs when the "if" check above was false';
+  if (elifStmt) return t('codeExplainer.line.elif', { cond: elifStmt[1] });
+  if (/^else:$/i.test(line)) return t('codeExplainer.line.else');
 
   // Error handling
-  if (/^try:$/i.test(line)) return 'Protected block — tries running the risky lines safely';
-  if (/^on\s+error:$/i.test(line)) return 'Safety net — runs automatically if anything in "try:" fails';
+  if (/^try:$/i.test(line)) return t('codeExplainer.line.try');
+  if (/^on\s+error:$/i.test(line)) return t('codeExplainer.line.onError');
 
   // Radio messages
   const whenMsg = line.match(/^when\s+message\s+(.+):$/i);
-  if (whenMsg) return `Listens on radio and runs when ${whenMsg[1]} arrives`;
+  if (whenMsg) return t('codeExplainer.line.whenMsg', { msg: whenMsg[1] });
   const sendMsg = line.match(/^send\s+(.+)$/i);
-  if (sendMsg) return `Broadcasts ${sendMsg[1]} over radio to all machines`;
+  if (sendMsg) return t('codeExplainer.line.sendMsg', { msg: sendMsg[1] });
 
   // Variables & lists
   const setVar = line.match(/^set\s+(\w+)\s+to\s+(.+)$/i);
   if (setVar) {
     if (setVar[2].trim().startsWith('[')) {
-      return `Creates a list named "${setVar[1]}" holding ${setVar[2]}`;
+      return t('codeExplainer.line.setList', { name: setVar[1], value: setVar[2] });
     }
-    return `Stores ${setVar[2]} inside variable "${setVar[1]}"`;
+    return t('codeExplainer.line.setVar', { name: setVar[1], value: setVar[2] });
   }
 
   // Core hauler & building commands
   const goTo = line.match(/^(?:go|move)\s+to\s+(.+)$/i);
-  if (goTo) return `Drives to ${goTo[1]}`;
+  if (goTo) return t('codeExplainer.line.goTo', { target: goTo[1] });
   const pickUp = line.match(/^pick\s+up\s+(.+)$/i);
-  if (pickUp) return `Loads ${pickUp[1]} into the truck bed`;
-  if (/^drop\s+all$/i.test(line)) return 'Unloads all cargo at the current store or site';
+  if (pickUp) return t('codeExplainer.line.pickUp', { target: pickUp[1] });
+  if (/^drop\s+all$/i.test(line)) return t('codeExplainer.line.dropAll');
   const wait = line.match(/^wait\s+(.+)$/i);
-  if (wait) return `Pauses execution for ${wait[1]}`;
+  if (wait) return t('codeExplainer.line.wait', { duration: wait[1] });
   const say = line.match(/^(?:say|print)\s+(.+)$/i);
-  if (say) return `Shows speech bubble & logs ${say[1]} to Log Console (K)`;
+  if (say) return t('codeExplainer.line.say', { text: say[1] });
   const craft = line.match(/^craft\s+(.+)$/i);
-  if (craft) return `Orders this building to produce ${craft[1]}`;
+  if (craft) return t('codeExplainer.line.craft', { item: craft[1] });
   const route = line.match(/^route(?:\s+output)?\s+to\s+(.+)$/i);
-  if (route) return `Routes building output automatically to ${route[1]}`;
-  if (/^turn\s+on$/i.test(line)) return 'Switches this Floodlight ON (6 kW, lights nearby buildings at night)';
-  if (/^turn\s+off$/i.test(line)) return 'Switches this Floodlight OFF (0 kW, saves power during the day)';
-  if (/^explore(?:\s+next)?$/i.test(line)) return 'Drives to the nearest undiscovered exploration site in the outer valley';
+  if (route) return t('codeExplainer.line.route', { target: route[1] });
+  if (/^turn\s+on$/i.test(line)) return t('codeExplainer.line.turnOn');
+  if (/^turn\s+off$/i.test(line)) return t('codeExplainer.line.turnOff');
+  if (/^explore(?:\s+next)?$/i.test(line)) return t('codeExplainer.line.explore');
 
   // Function call
   const call = line.match(/^(\w+)\s*\((.*?)\)$/);
   if (call) {
     return call[2].trim()
-      ? `Calls function "${call[1]}" with input(s): ${call[2]}`
-      : `Calls function "${call[1]}"`;
+      ? t('codeExplainer.line.callParams', { name: call[1], args: call[2] })
+      : t('codeExplainer.line.callNoParams', { name: call[1] });
   }
 
-  return 'Executes this instruction';
+  return t('codeExplainer.line.default');
 }
 
 /**

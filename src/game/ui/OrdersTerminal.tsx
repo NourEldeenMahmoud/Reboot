@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import type { Diagnostic } from '../../script';
 import { assistantEnabled } from '../assistant/assistantBridge';
 import { play } from '../audio/sfx';
+import { t as translate, useI18n } from '../i18n';
 import { AssistantChatBody } from './AssistantPanel';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
@@ -14,6 +15,7 @@ import { Icon } from './Icons';
  * goes on, so results arrive later in "when nadia returns:".
  */
 export function OrdersTerminal({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   // Another code window takes over the same spot: Nadia's orders step aside.
   const open = useGame((s) => s.ordersOpen && !s.terminalMachineId && !s.terminalBuildingId);
   useGame((s) => s.version);
@@ -86,7 +88,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
       setRunMsg(null);
       play('error');
     } else {
-      setRunMsg('Orders sent. Nadia follows them now.');
+      setRunMsg(t('orders.sentMsg'));
       play('order');
     }
     useGame.getState().bump();
@@ -95,31 +97,31 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
   const showHubTab = assistantEnabled();
 
   return (
-    <aside className="terminal" aria-label="Nadia's orders">
+    <aside className="terminal" aria-label={t('orders.aria')}>
       <div className="term-head">
         <div className="term-head-top">
           <span className="term-title">
             <Icon name="target" size={24} />
             <div>
-              <strong>Orders for Nadia</strong>
+              <strong>{t('orders.title')}</strong>
               <small>
-                🔦 Scout ·{' '}
+                {t('orders.scout')}
                 {!nadia
-                  ? 'not in camp yet'
+                  ? t('orders.notInCamp')
                   : trip && site
-                    ? `${trip.phase === 'back' ? 'coming home from' : 'out at'} ${site.name}${world.scoutVehicle ? ' (driving)' : ' (on foot)'}`
-                    : 'at camp'}
+                    ? `${trip.phase === 'back' ? t('orders.comingHome', { site: site.name }) : t('orders.outAt', { site: site.name })}${world.scoutVehicle ? t('orders.driving') : t('orders.onFoot')}`
+                    : t('orders.atCamp')}
               </small>
             </div>
           </span>
-          <button className="kit-sq kit-rust" onClick={close} aria-label="Close">
+          <button className="kit-sq kit-rust" onClick={close} aria-label={t('common.close')}>
             <Icon name="close" size={18} />
           </button>
         </div>
       </div>
 
       {showHubTab && (
-        <div className="mode-tabs" role="tablist" aria-label="IDE view">
+        <div className="mode-tabs" role="tablist" aria-label={t('term.ideViewAria')}>
           <button
             type="button"
             role="tab"
@@ -130,7 +132,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
               play('click');
             }}
           >
-            <Icon name="text" size={18} /> Code
+            <Icon name="text" size={18} /> {t('term.tabCode')}
           </button>
           <button
             type="button"
@@ -142,7 +144,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
               play('click');
             }}
           >
-            <Icon name="hub" size={18} /> Ask HUB
+            <Icon name="hub" size={18} /> {t('term.tabAskHub')}
           </button>
         </div>
       )}
@@ -153,26 +155,28 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
         <>
       <div className="term-coach" aria-live="polite">
         <div className="coach-head-row">
-          <small className="coach-badge">Delegation</small>
+          <small className="coach-badge">{t('orders.badge')}</small>
         </div>
         <div className="coach-quote">
           <span className="coach-avatar">🔦</span>
           <p>
-            <b>Nadia:</b> “{ordersTip(world)}”
+            <b>{t('cast.nadia.name', undefined, 'Nadia')}:</b> “{ordersTip(world)}”
           </p>
         </div>
         <p className="orders-why">
-          <b>Why?</b> An order returns at once and Nadia works on her own. Her answer comes later, so code
-          that needs it goes under “when nadia returns:”.
+          <b>{t('orders.whyTitle')}</b> {t('orders.whyBody')}
         </p>
         <div className="orders-facts">
-          <span>
+          <span dir="ltr">
             <b>nadia.found</b> = “{world.scoutFound}”
           </span>
           <span>
-            Places: {world.explorationSites.map((p) => `"${p.code}"${p.discovered ? ' ✓' : ''}`).join(' · ')}
+            {t('orders.places')}{' '}
+            <span dir="ltr">
+              {world.explorationSites.map((p) => `"${p.code}"${p.discovered ? ' ✓' : ''}`).join(' · ')}
+            </span>
           </span>
-          <span className="orders-tip">Tip: click a glowing marker on the map to type its name.</span>
+          <span className="orders-tip">{t('orders.tip')}</span>
         </div>
       </div>
 
@@ -181,19 +185,19 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
         <div className="term-status">
           {diag ? (
             <div className="term-err-box">
-              Line {diag.line}: {diag.message}
+              {t('orders.lineError', { line: diag.line, msg: diag.message })}
             </div>
           ) : rtErr ? (
             <div className="term-err-box">
-              Stopped on line {rtErr.line}: {rtErr.message}
+              {t('term.stoppedOnLine', { line: rtErr.line, msg: rtErr.message })}
             </div>
           ) : (
-            <span className="ts-ok">{runMsg ?? 'Write orders, then press Run.'}</span>
+            <span className="ts-ok">{runMsg ?? t('orders.defaultMsg')}</span>
           )}
           {world.ordersSaid.length > 0 && (
             <div className="orders-said">
-              {world.ordersSaid.slice(-3).map((t, i) => (
-                <div key={i}>🗣️ {t}</div>
+              {world.ordersSaid.slice(-3).map((txt, i) => (
+                <div key={i}>🗣️ {txt}</div>
               ))}
             </div>
           )}
@@ -202,10 +206,10 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
 
       <div className="term-controls">
         <button className="kit kit-teal" onClick={run} disabled={!nadia}>
-          Run orders
+          {t('orders.runBtn')}
         </button>
         <button className="kit kit-cream" onClick={close}>
-          Close
+          {t('common.close')}
         </button>
       </div>
         </>
@@ -217,17 +221,11 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
 /** The next small step of Chapter 11: one new piece of code at a time. */
 function ordersTip(world: GameWorld): string {
   const f = world.flags;
-  if (!f.has('nadia_trip_done'))
-    return 'Tell me where to look: nadia.explore("rail yard"). Press Run and I set off. Your code does not wait for me.';
-  if (!f.has('nadia_brought'))
-    return 'I saw scrap but my hands were empty. Before explore, add nadia.bring("scrap").';
-  if (!f.has('nadia_when_returns'))
-    return 'Add say nadia.found after explore and run it: it says "nothing", because I am still walking! Put it under "when nadia returns:" so it runs when I am back.';
-  if (!f.has('mechanic_unlocked'))
-    return 'Someone is stuck at the old garage. Send me: nadia.explore("garage").';
-  if (!f.has('scout_vehicle'))
-    return 'The far valley is too far to walk. Build a Garage, then the Scout Truck, and I will drive.';
-  if (!f.has('discovered_poi-far-valley'))
-    return 'Same code, new place: nadia.explore("far valley"). I drive now, so it works.';
-  return 'The whole valley is mapped. Send me again any time to bring back more.';
+  if (!f.has('nadia_trip_done')) return translate('orders.tip.1');
+  if (!f.has('nadia_brought')) return translate('orders.tip.2');
+  if (!f.has('nadia_when_returns')) return translate('orders.tip.3');
+  if (!f.has('mechanic_unlocked')) return translate('orders.tip.4');
+  if (!f.has('scout_vehicle')) return translate('orders.tip.5');
+  if (!f.has('discovered_poi-far-valley')) return translate('orders.tip.6');
+  return translate('orders.tip.done');
 }

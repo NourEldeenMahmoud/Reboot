@@ -1,3 +1,4 @@
+import { t, useLocale } from '../i18n';
 import { ModelThumb, type ThumbKind } from './BuildingThumbnail';
 
 interface FlowNode {
@@ -23,129 +24,131 @@ interface VisualFlowSpec {
   };
 }
 
-const FLOWS: Record<string, VisualFlowSpec> = {
-  sequence: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: 'go to' },
-      { node: { kind: 'scrap', label: 'Scrap Pile', tag: 'pick up', tagTone: 'amber' }, arrow: 'go to' },
-      { node: { kind: 'hub', label: 'Central Hub', tag: 'drop all', tagTone: 'teal' } },
-    ],
-  },
-  commands: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'go to', tagTone: 'amber' }, arrow: '→' },
-      { node: { kind: 'scrap', label: 'Scrap', tag: 'pick up 4', tagTone: 'amber' }, arrow: '→' },
-      { node: { kind: 'warehouse', label: 'Warehouse', tag: 'drop all', tagTone: 'teal' } },
-    ],
-  },
-  loops: {
-    loopBadge: '↺ repeat 4 times',
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: 'go to' },
-      { node: { kind: 'scrap', label: 'Scrap Pile', tag: '+4', tagTone: 'amber' }, arrow: 'deliver' },
-      { node: { kind: 'hub', label: 'Central Hub', tag: 'drop all', tagTone: 'teal' }, arrow: '↺' },
-    ],
-  },
-  'infinite-loop': {
-    loopBadge: '↺ repeat forever',
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: 'go to' },
-      { node: { kind: 'scrap', label: 'Scrap Pile' }, arrow: 'deliver' },
-      { node: { kind: 'warehouse', label: 'Warehouse' }, arrow: '∞ ↺' },
-    ],
-  },
-  variables: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'trips = 0', tagTone: 'amber' }, arrow: 'trip 1' },
-      { node: { kind: 'scrap', label: 'Scrap Pile', tag: 'trips = 1', tagTone: 'amber' }, arrow: 'trip 2' },
-      { node: { kind: 'hub', label: 'Central Hub', tag: 'trips = 2', tagTone: 'teal' } },
-    ],
-  },
-  conditionals: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: 'check' },
-      { node: { kind: 'hub', label: 'Hub Full?', tag: 'if hub is full', tagTone: 'amber' } },
-    ],
-    branch: {
-      yesLabel: 'YES →',
-      yesNode: { kind: 'warehouse', label: 'Warehouse', tag: 'drop all', tagTone: 'teal' },
-      noLabel: 'NO →',
-      noNode: { kind: 'hub', label: 'Central Hub', tag: 'drop all', tagTone: 'amber' },
+function buildFlows(): Record<string, VisualFlowSpec> {
+  return {
+    sequence: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: 'go to' },
+        { node: { kind: 'scrap', label: t('diagram.scrapPile'), tag: 'pick up', tagTone: 'amber' }, arrow: 'go to' },
+        { node: { kind: 'hub', label: t('diagram.hub'), tag: 'drop all', tagTone: 'teal' } },
+      ],
     },
-  },
-  functions: {
-    loopBadge: 'haul() = 1 reusable trip',
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'haul()', tagTone: 'teal' }, arrow: '→' },
-      { node: { kind: 'scrap', label: 'Scrap Pile' }, arrow: '→' },
-      { node: { kind: 'hub', label: 'Central Hub' } },
-    ],
-  },
-  parameters: {
-    loopBadge: 'haul(pile, store)',
-    steps: [
-      { node: { kind: 'scrap', label: 'pile', tag: 'Input 1', tagTone: 'amber' }, arrow: '+' },
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'haul()', tagTone: 'teal' }, arrow: '→' },
-      { node: { kind: 'warehouse', label: 'store', tag: 'Input 2', tagTone: 'teal' } },
-    ],
-  },
-  'return-values': {
-    steps: [
-      { node: { kind: 'hub', label: 'Check Hub', tag: 'pick_store()', tagTone: 'amber' }, arrow: 'return' },
-      { node: { kind: 'warehouse', label: '"warehouse"', tag: 'Answer', tagTone: 'teal' }, arrow: 'go to' },
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'delivers', tagTone: 'teal' } },
-    ],
-  },
-  lists: {
-    loopBadge: 'for each pile in [ ... ]',
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: '1st' },
-      { node: { kind: 'scrap', label: 'Scrap #1', tag: 'Item 1', tagTone: 'amber' }, arrow: '2nd' },
-      { node: { kind: 'scrap', label: 'East Scrap', tag: 'Item 2', tagTone: 'amber' }, arrow: 'drop' },
-      { node: { kind: 'hub', label: 'Central Hub' } },
-    ],
-  },
-  errors: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1' }, arrow: 'try:' },
-      { node: { kind: 'scrap', label: 'Empty Pile', tag: '✕ Error', tagTone: 'rust' } },
-    ],
-    branch: {
-      yesLabel: 'on error: →',
-      yesNode: { kind: 'scrap', label: 'Main Scrap', tag: 'Backup ✓', tagTone: 'teal' },
-      noLabel: 'then →',
-      noNode: { kind: 'hub', label: 'Central Hub', tag: 'No crash!', tagTone: 'amber' },
+    commands: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: 'go to', tagTone: 'amber' }, arrow: '→' },
+        { node: { kind: 'scrap', label: t('diagram.scrap'), tag: 'pick up 4', tagTone: 'amber' }, arrow: '→' },
+        { node: { kind: 'warehouse', label: t('diagram.warehouse'), tag: 'drop all', tagTone: 'teal' } },
+      ],
     },
-  },
-  messages: {
-    steps: [
-      { node: { kind: 'cart', label: 'Cart-1', tag: 'send "full"', tagTone: 'amber' }, arrow: '📡' },
-      { node: { kind: 'comms', label: 'Comm Tower' }, arrow: '📡' },
-      { node: { kind: 'cart', label: 'Cart-2', tag: 'when message', tagTone: 'teal' } },
-    ],
-  },
-  'building-code': {
-    steps: [
-      { node: { kind: 'scrap', label: '2 Materials' }, arrow: '→' },
-      { node: { kind: 'workshop', label: 'Workshop', tag: 'craft kit', tagTone: 'amber' }, arrow: '→' },
-      { node: { kind: 'kit', label: 'Repair Kit', tag: 'Output', tagTone: 'teal' } },
-    ],
-  },
-  dependency: {
-    steps: [
-      { node: { kind: 'generator', label: 'Generator', tag: '⚡ Power', tagTone: 'amber' }, arrow: '→' },
-      { node: { kind: 'water', label: 'Water Pump', tag: '💧 Water', tagTone: 'teal' }, arrow: '→' },
-      { node: { kind: 'farm', label: 'Hydro Farm', tag: '🌾 Food', tagTone: 'teal' } },
-    ],
-  },
-  debugging: {
-    steps: [
-      { node: { kind: 'cart', label: 'Step 1 Line', tag: 'Step', tagTone: 'amber' }, arrow: '→' },
-      { node: { kind: 'hub', label: 'Watch State', tag: 'Rewind', tagTone: 'teal' }, arrow: '→' },
-      { node: { kind: 'warehouse', label: 'Log Console', tag: 'say "..."', tagTone: 'teal' } },
-    ],
-  },
-};
+    loops: {
+      loopBadge: '↺ repeat 4 times',
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: 'go to' },
+        { node: { kind: 'scrap', label: t('diagram.scrapPile'), tag: '+4', tagTone: 'amber' }, arrow: t('diagram.deliver') },
+        { node: { kind: 'hub', label: t('diagram.hub'), tag: 'drop all', tagTone: 'teal' }, arrow: '↺' },
+      ],
+    },
+    'infinite-loop': {
+      loopBadge: '↺ repeat forever',
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: 'go to' },
+        { node: { kind: 'scrap', label: t('diagram.scrapPile') }, arrow: t('diagram.deliver') },
+        { node: { kind: 'warehouse', label: t('diagram.warehouse') }, arrow: '∞ ↺' },
+      ],
+    },
+    variables: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: 'trips = 0', tagTone: 'amber' }, arrow: t('diagram.trip1') },
+        { node: { kind: 'scrap', label: t('diagram.scrapPile'), tag: 'trips = 1', tagTone: 'amber' }, arrow: t('diagram.trip2') },
+        { node: { kind: 'hub', label: t('diagram.hub'), tag: 'trips = 2', tagTone: 'teal' } },
+      ],
+    },
+    conditionals: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: t('diagram.check') },
+        { node: { kind: 'hub', label: t('diagram.hubFull'), tag: 'if hub is full', tagTone: 'amber' } },
+      ],
+      branch: {
+        yesLabel: t('diagram.yes'),
+        yesNode: { kind: 'warehouse', label: t('diagram.warehouse'), tag: 'drop all', tagTone: 'teal' },
+        noLabel: t('diagram.no'),
+        noNode: { kind: 'hub', label: t('diagram.hub'), tag: 'drop all', tagTone: 'amber' },
+      },
+    },
+    functions: {
+      loopBadge: t('diagram.reusableTrip'),
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: 'haul()', tagTone: 'teal' }, arrow: '→' },
+        { node: { kind: 'scrap', label: t('diagram.scrapPile') }, arrow: '→' },
+        { node: { kind: 'hub', label: t('diagram.hub') } },
+      ],
+    },
+    parameters: {
+      loopBadge: 'haul(pile, store)',
+      steps: [
+        { node: { kind: 'scrap', label: 'pile', tag: t('diagram.input1'), tagTone: 'amber' }, arrow: '+' },
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: 'haul()', tagTone: 'teal' }, arrow: '→' },
+        { node: { kind: 'warehouse', label: 'store', tag: t('diagram.input2'), tagTone: 'teal' } },
+      ],
+    },
+    'return-values': {
+      steps: [
+        { node: { kind: 'hub', label: t('diagram.checkHub'), tag: 'pick_store()', tagTone: 'amber' }, arrow: 'return' },
+        { node: { kind: 'warehouse', label: '"warehouse"', tag: t('diagram.answer'), tagTone: 'teal' }, arrow: 'go to' },
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: t('diagram.delivers'), tagTone: 'teal' } },
+      ],
+    },
+    lists: {
+      loopBadge: 'for each pile in [ ... ]',
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: t('diagram.first') },
+        { node: { kind: 'scrap', label: t('diagram.scrap1'), tag: t('diagram.item1'), tagTone: 'amber' }, arrow: t('diagram.second') },
+        { node: { kind: 'scrap', label: t('diagram.eastScrap'), tag: t('diagram.item2'), tagTone: 'amber' }, arrow: t('diagram.drop') },
+        { node: { kind: 'hub', label: t('diagram.hub') } },
+      ],
+    },
+    errors: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1') }, arrow: 'try:' },
+        { node: { kind: 'scrap', label: t('diagram.emptyPile'), tag: t('diagram.errorTag'), tagTone: 'rust' } },
+      ],
+      branch: {
+        yesLabel: 'on error: →',
+        yesNode: { kind: 'scrap', label: t('diagram.mainScrap'), tag: t('diagram.backupTag'), tagTone: 'teal' },
+        noLabel: t('diagram.then'),
+        noNode: { kind: 'hub', label: t('diagram.hub'), tag: t('diagram.noCrash'), tagTone: 'amber' },
+      },
+    },
+    messages: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.cart1'), tag: 'send "full"', tagTone: 'amber' }, arrow: '📡' },
+        { node: { kind: 'comms', label: t('diagram.comms') }, arrow: '📡' },
+        { node: { kind: 'cart', label: t('diagram.cart2'), tag: 'when message', tagTone: 'teal' } },
+      ],
+    },
+    'building-code': {
+      steps: [
+        { node: { kind: 'scrap', label: t('diagram.materials2') }, arrow: '→' },
+        { node: { kind: 'workshop', label: t('diagram.workshop'), tag: 'craft kit', tagTone: 'amber' }, arrow: '→' },
+        { node: { kind: 'kit', label: t('diagram.repairKit'), tag: t('diagram.output'), tagTone: 'teal' } },
+      ],
+    },
+    dependency: {
+      steps: [
+        { node: { kind: 'generator', label: t('diagram.generator'), tag: t('diagram.power'), tagTone: 'amber' }, arrow: '→' },
+        { node: { kind: 'water', label: t('diagram.waterPump'), tag: t('diagram.water'), tagTone: 'teal' }, arrow: '→' },
+        { node: { kind: 'farm', label: t('diagram.farm'), tag: t('diagram.food'), tagTone: 'teal' } },
+      ],
+    },
+    debugging: {
+      steps: [
+        { node: { kind: 'cart', label: t('diagram.step1Line'), tag: t('diagram.step'), tagTone: 'amber' }, arrow: '→' },
+        { node: { kind: 'hub', label: t('diagram.watchState'), tag: t('diagram.rewind'), tagTone: 'teal' }, arrow: '→' },
+        { node: { kind: 'warehouse', label: t('diagram.logConsole'), tag: 'say "..."', tagTone: 'teal' } },
+      ],
+    },
+  };
+}
 
 function FlowItem({ node }: { node: FlowNode }) {
   return (
@@ -164,11 +167,12 @@ function FlowItem({ node }: { node: FlowNode }) {
  * Shows real 3D game models connected by bold directional arrows so players grasp the flow at a glance.
  */
 export function ConceptDiagram({ id }: { id: string }) {
-  const flow = FLOWS[id];
+  useLocale();
+  const flow = buildFlows()[id];
   if (!flow) return null;
 
   return (
-    <div className={`vf-strip ${flow.loopBadge ? 'is-loop' : ''}`} aria-label={`Visual 3D flow for ${id}`}>
+    <div className={`vf-strip ${flow.loopBadge ? 'is-loop' : ''}`} aria-label={t('diagram.aria', { id })}>
       {flow.loopBadge && <div className="vf-loop-pill">{flow.loopBadge}</div>}
       <div className="vf-row">
         {flow.steps.map((s, i) => (

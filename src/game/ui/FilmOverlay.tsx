@@ -3,10 +3,26 @@ import { OPENING_FILM } from '../cinematic/opening';
 import { filmElapsed, finishOpeningFilm, openingSeen } from '../cinematic/runtime';
 import { sampleCutscene } from '../cinematic/sample';
 import type { CutsceneFrame, UiInsert } from '../cinematic/types';
+import { useI18n } from '../i18n';
 import { useGame } from '../store';
 
 /** Hold this long (Space, Esc or the button) to skip the film. */
 const HOLD_TO_SKIP_MS = 800;
+
+const CAPTION_KEYS: Record<string, string> = {
+  'This city ran on MERIDIAN.': 'film.caption.0',
+  'One network drove the trucks, made the power and pumped the water.': 'film.caption.1',
+  'Its brain: six servers in a data center up in the valley.': 'film.caption.2',
+  'One night, an update went out to every server at once.': 'film.caption.3',
+  'It passed every test. But nobody asked: what if a machine sends an empty message?': 'film.caption.4',
+  'One broken machine sent an empty message. Server 1 crashed.': 'film.caption.5',
+  'Its machines moved to Server 2 and sent the same message. Server 2 crashed. Then all of them.': 'film.caption.6',
+  'People called it the Cascade. Machines lost their servers and repeated their last orders forever.': 'film.caption.7',
+  'People left the city.': 'film.caption.8',
+  "MERIDIAN's servers are in the valley data center. If it can be fixed, it's there.": 'film.caption.9',
+  "Nobody's here. And the Hub is dark.": 'film.caption.10',
+  "...Hello? I'm still here.": 'film.caption.11',
+};
 
 /** Captions, title cards, terminal inserts, the fade and hold-to-skip for the opening film. */
 export function FilmOverlay() {
@@ -18,6 +34,7 @@ export function FilmOverlay() {
 }
 
 function FilmLayer({ started }: { started: number }) {
+  const { t: tr } = useI18n();
   const [now, setNow] = useState(() => performance.now());
   const holdFrom = useRef<number | null>(null);
   const [hold, setHold] = useState(0);
@@ -100,7 +117,7 @@ function FilmLayer({ started }: { started: number }) {
       <div className="film-black" style={{ opacity: f.black }} aria-hidden />
       {f.titleCard && (
         <div className="film-title" key={f.titleCard.text}>
-          {f.titleCard.text}
+          {f.titleCard.text === 'THREE WEEKS LATER' ? tr('film.titleCard.threeWeeks') : f.titleCard.text}
         </div>
       )}
       {f.inserts.map((ins) => (
@@ -109,8 +126,8 @@ function FilmLayer({ started }: { started: number }) {
       <div className="film-captions" aria-live="polite">
         {f.captions.map((c) => (
           <p key={c.text} className={`film-caption speaker-${c.speaker ?? 'none'}`}>
-            {c.speaker && <b>{c.speaker === 'hub' ? 'HUB' : 'You'}</b>}
-            <span>{c.text}</span>
+            {c.speaker && <b>{c.speaker === 'hub' ? 'HUB' : tr('common.you')}</b>}
+            <span>{CAPTION_KEYS[c.text] ? tr(CAPTION_KEYS[c.text], undefined, c.text) : c.text}</span>
           </p>
         ))}
       </div>
@@ -121,25 +138,26 @@ function FilmLayer({ started }: { started: number }) {
         onPointerDown={startHold}
         onPointerUp={endHold}
         onPointerLeave={endHold}
-        aria-label="Hold to skip the opening"
+        aria-label={tr('film.skipAria')}
         style={{ ['--hold' as string]: hold }}
       >
         <span className="film-skip-ring" aria-hidden />
-        Hold <kbd>Space</kbd> to skip
+        {tr('film.holdSpace')} <kbd>Space</kbd> {tr('film.toSkip')}
       </button>
     </div>
   );
 }
 
 function FilmInsert({ ins, frame }: { ins: UiInsert; frame: CutsceneFrame }) {
+  const { t: tr } = useI18n();
   const kind = ins.kind ?? 'panel';
   return (
     <div
       className={`film-insert film-insert--${ins.place ?? 'right'} film-insert--${kind}`}
       data-testid={`film-insert-${kind}`}
     >
-      <div className="film-insert-title">{ins.title}</div>
-      {kind === 'panel' && ins.lines?.map((l) => <div key={l}>{l}</div>)}
+      <div className="film-insert-title">{tr(`film.insert.title.${ins.title}`, undefined, ins.title)}</div>
+      {kind === 'panel' && ins.lines?.map((l) => <div key={l}>{tr(`film.insert.line.${l}`, undefined, l)}</div>)}
       {kind === 'code' && (
         <pre className="film-code">
           {ins.code?.map((l, i) => (
@@ -160,6 +178,7 @@ function FilmInsert({ ins, frame }: { ins: UiInsert; frame: CutsceneFrame }) {
  * and grey; the empty message { } travels from the broken pump (district 1) to its server.
  */
 function NetworkMap({ frame }: { frame: CutsceneFrame }) {
+  const { t } = useI18n();
   const n = frame.serversOk.length;
   const rowY = (i: number) => 22 + i * 26;
   const pulse = (frame.t * 40) % 24;
@@ -168,12 +187,12 @@ function NetworkMap({ frame }: { frame: CutsceneFrame }) {
     ? { x: 70 + (222 - 70) * msg.p, y: rowY(0) + (rowY(msg.server) - rowY(0)) * msg.p }
     : null;
   return (
-    <svg className="film-map" viewBox="0 0 320 180" role="img" aria-label="MERIDIAN network map">
+    <svg className="film-map" viewBox="0 0 320 180" role="img" aria-label={t('film.mapAria')}>
       <text x="8" y="10" className="film-map-label">
-        CITY
+        {t('film.mapCity')}
       </text>
       <text x="200" y="10" className="film-map-label">
-        DATA CENTER · VALLEY
+        {t('film.mapDataCenter')}
       </text>
       <rect x="194" y="12" width="120" height={n * 26 + 4} rx="5" className="film-map-dc" />
       {frame.serversOk.map((ok, i) => {
@@ -197,7 +216,7 @@ function NetworkMap({ frame }: { frame: CutsceneFrame }) {
               className={lit ? 'film-map-district' : 'film-map-district is-dark'}
             />
             <text x="35" y={rowY(i) + 4} className="film-map-text" textAnchor="middle">
-              {i === 0 ? 'PUMPS' : i === n - 1 ? 'POWER' : `DISTRICT ${i + 1}`}
+              {i === 0 ? t('film.mapPumps') : i === n - 1 ? t('film.mapPower') : t('film.mapDistrict', { n: i + 1 })}
             </text>
             <rect
               x="200"
@@ -208,7 +227,7 @@ function NetworkMap({ frame }: { frame: CutsceneFrame }) {
               className={ok ? 'film-map-server' : 'film-map-server is-down'}
             />
             <text x="254" y={rowY(i) + 4} className="film-map-text" textAnchor="middle">
-              {ok ? `SERVER ${i + 1}` : `SERVER ${i + 1} · CRASHED`}
+              {ok ? t('film.mapServer', { n: i + 1 }) : t('film.mapServerCrashed', { n: i + 1 })}
             </text>
           </g>
         );

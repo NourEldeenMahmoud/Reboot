@@ -7,6 +7,7 @@ import {
   saveStoredProfile,
   type LearnerProfile,
 } from './assistant/profile';
+import { detectInitialLocale, isValidLocale, setLocale, type Locale } from './i18n';
 import type { CampaignDirector, HighlightId } from './content/missions';
 import type { BuildingType } from './sim/defs';
 import type { DialogueLine, EntityRef } from './sim/types';
@@ -38,6 +39,7 @@ export interface Settings {
   leftDragPan: boolean;
   edgeScroll: boolean;
   dyslexicFont: boolean;
+  locale: Locale;
 }
 
 const SETTINGS_KEY = 'reboot-game-settings';
@@ -51,11 +53,24 @@ function loadSettings(): Settings {
     leftDragPan: true,
     edgeScroll: false,
     dyslexicFont: false,
+    locale: detectInitialLocale(),
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
-    return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<Settings>) } : defaults;
+    if (!raw) {
+      setLocale(defaults.locale);
+      return defaults;
+    }
+    const parsed = JSON.parse(raw) as Partial<Settings>;
+    const merged: Settings = {
+      ...defaults,
+      ...parsed,
+      locale: isValidLocale(parsed.locale) ? parsed.locale : defaults.locale,
+    };
+    setLocale(merged.locale);
+    return merged;
   } catch {
+    setLocale(defaults.locale);
     return defaults;
   }
 }
@@ -74,8 +89,9 @@ export interface ChapterCompleteNotice {
   giver: DialogueLine['speaker'];
   learn: string;
   objectives: string[];
+  objectiveIds?: string[];
   outro: DialogueLine[];
-  next?: { number: string; act: string; title: string };
+  next?: { id?: string; number: string; act: string; title: string };
   completedAt: number;
 }
 
@@ -214,6 +230,8 @@ export const useGame = create<GameStore>()((set, get) => ({
   },
   updateSettings: (patch) => {
     const next = { ...get().settings, ...patch };
+    if (!isValidLocale(next.locale)) next.locale = 'en';
+    setLocale(next.locale);
     try {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
       window.localStorage.setItem('reboot-quality-preset', next.quality);

@@ -267,6 +267,7 @@ export type SettlementTier = 'none' | 'camp' | 'outpost';
 export interface DialogueLine {
   speaker: 'hub' | 'hero' | 'mara' | 'teo' | 'ruth' | 'settler';
   text: string;
+  key?: string;
 }
 
 export interface LogEntry {

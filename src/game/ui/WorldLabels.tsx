@@ -4,6 +4,7 @@ import { labelView, projectToScreen } from '../scene/labelProjection';
 import { BUILDING_DEFS, PROFESSION_META } from '../sim/defs';
 import type { EntityRef } from '../sim/types';
 import { castName } from '../assistant/profile';
+import { useI18n } from '../i18n';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
 import { describeBuilding } from './buildingInfo';
@@ -59,6 +60,7 @@ function refPos(w: GameWorld, ref: EntityRef): { x: number; z: number } | null {
 
 /** Name pills, status dots, speech bubbles, "?" problem markers, construction progress and the objective "!". */
 export function WorldLabels({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   useGame((s) => s.version);
   const selection = useGame((s) => s.selection);
   const objectiveTarget = useGame((s) => s.objectiveTarget);
@@ -74,7 +76,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
       >
         <div className="wl-pill wl-hero">
           <span className="wl-dot" />
-          {world.rover.mounted ? `${heroLabel} · Buggy` : heroLabel}
+          {world.rover.mounted ? `${heroLabel} · ${t('wl.buggy')}` : heroLabel}
           {world.hero.carrying ? ` · ${world.hero.carrying.amount}` : ''}
         </div>
       </Anchored>
@@ -82,7 +84,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
         <Anchored key="rover-parked" get={() => world.rover} height={2.55}>
           <div className="wl-pill wl-idle">
             <span className="wl-dot" />
-            Scout Buggy (V)
+            {t('wl.scoutBuggyKey')}
           </div>
         </Anchored>
       )}
@@ -98,7 +100,9 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                   name={s.hungry ? 'food' : s.canWork ? PROFESSION_ICON[s.profession] : 'home'}
                   size={15}
                 />
-                {sel ? `${s.name} · ${s.canWork ? meta.label : 'Resident'}` : 'Hungry'}
+                {sel
+                  ? `${s.name} · ${s.canWork ? t(`profession.${s.profession}.label`, undefined, meta.label) : t('wl.resident')}`
+                  : t('wl.hungry')}
               </div>
             </Anchored>
           );
@@ -148,16 +152,17 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                     ? 'food'
                     : 'repairKits';
             const alertTone = b.state === 'damaged' || why ? 'is-urgent' : 'is-haul';
+            const bLabel = t(`building.${b.type}.label`, undefined, BUILDING_DEFS[b.type].label);
             const alertText =
               b.state === 'damaged'
                 ? b.type === 'hub'
-                  ? 'Offline'
-                  : 'Broken'
+                  ? t('wl.offline')
+                  : t('wl.broken')
                 : why
                   ? why.short
                   : waitingFood > 0
-                    ? `Haul ${waitingFood}`
-                    : `Haul ${waitingKit}`;
+                    ? t('wl.haul', { count: waitingFood })
+                    : t('wl.haul', { count: waitingKit });
             const pinHeight =
               b.type === 'comms'
                 ? 11
@@ -168,7 +173,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                     : 7.2;
             return (
               <Anchored key={b.id} get={() => b} height={pinHeight}>
-                <div className={`wl-alert-pin ${alertTone}`} title={`${BUILDING_DEFS[b.type].label}: ${alertText}`}>
+                <div className={`wl-alert-pin ${alertTone}`} title={`${bLabel}: ${alertText}`}>
                   <span className="wl-alert-ring" aria-hidden />
                   <Icon name={alertIcon} size={18} />
                   <span className="wl-alert-bang" aria-hidden>
@@ -179,31 +184,30 @@ export function WorldLabels({ world }: { world: GameWorld }) {
             );
           }
 
+          const bLabel = t(`building.${b.type}.label`, undefined, BUILDING_DEFS[b.type].label);
           return (
             <Anchored key={b.id} get={() => b} height={b.state === 'construction' ? 3 : 7}>
               <div className="wl-build">
                 <div className="wl-build-title">
-                  {b.state === 'construction'
-                    ? `${BUILDING_DEFS[b.type].label} site`
-                    : BUILDING_DEFS[b.type].label}
+                  {b.state === 'construction' ? t('wl.site', { label: bLabel }) : bLabel}
                 </div>
                 {isSelected && (
                   <div className="wl-build-sub">
-                    code: <b>{b.name}</b>
+                    {t('wl.codePrefix')} <b dir="ltr">{b.name}</b>
                   </div>
                 )}
                 {waitingFood > 0 && (
                   <div className="wl-build-sub wl-why">
-                    <Icon name="food" size={13} /> {waitingFood}/14 · needs haul
+                    <Icon name="food" size={13} /> {waitingFood}/14 · {t('wl.needsHaul')}
                   </div>
                 )}
                 {waitingKit > 0 && (
                   <div className="wl-build-sub wl-why">
-                    <Icon name="repairKits" size={13} /> {waitingKit}/14 · waiting haul
+                    <Icon name="repairKits" size={13} /> {waitingKit}/14 · {t('wl.waitingHaul')}
                   </div>
                 )}
                 {b.state === 'damaged' && (
-                  <div className="wl-build-sub wl-warn">{b.type === 'hub' ? 'Offline' : 'Broken'}</div>
+                  <div className="wl-build-sub wl-warn">{b.type === 'hub' ? t('wl.offline') : t('wl.broken')}</div>
                 )}
                 {b.state === 'construction' && (
                   <>
@@ -214,8 +218,8 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                       />
                     </div>
                     <div className="wl-build-sub">
-                      {b.delivered}/{b.required} Materials
-                      {` · ${Math.round(b.progress * 100)}% built`}
+                      {t('wl.materialsCount', { delivered: b.delivered, required: b.required })}
+                      {t('wl.builtPct', { pct: Math.round(b.progress * 100) })}
                     </div>
                   </>
                 )}

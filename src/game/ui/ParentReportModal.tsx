@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
 import { buildParentReport, type AiParentNotes, type HintBar } from '../report/parentReport';
@@ -30,6 +31,7 @@ function HintChart({ bars, emptyText }: { bars: HintBar[]; emptyText: string }) 
 }
 
 export function ParentReportModal({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const director = useGame((s) => s.director);
   const profile = useGame((s) => s.profile);
   const journal = useMemo(() => loadLearningJournal(), []);
@@ -65,10 +67,10 @@ export function ParentReportModal({ world }: { world: GameWorld }) {
     <div className="parent-report-overlay" role="dialog" aria-modal="true" aria-label={report.labels.ariaLabelAr}>
       <div className="parent-report-toolbar">
         <button type="button" onClick={() => window.print()}>
-          طباعة / حفظ PDF
+          {t('parentReport.print')}
         </button>
         <button type="button" onClick={close}>
-          إغلاق
+          {t('parentReport.close')}
         </button>
       </div>
       <article className="parent-report-sheet" dir="rtl" lang="ar">

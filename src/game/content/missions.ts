@@ -1,4 +1,5 @@
 import { parseProgram } from '../../script';
+import { t } from '../i18n';
 import { noteHintUsed } from '../report/learningJournal';
 import { BUILDING_DEFS } from '../sim/defs';
 import type { DialogueLine, EntityRef, GameEvent, Profession } from '../sim/types';
@@ -113,7 +114,7 @@ function applyLesson(w: GameWorld, l: PendingLesson): void {
       scope: prev.scope ?? 'machine',
       description: `Auto-saved before loading lesson "${l.name}"`,
     });
-    w.toast(`Saved your previous code to Script Vault as "${saved.name}".`, 'info');
+    w.toast(t('mission.toast.vaultSaved', { name: saved.name }), 'info');
   }
   if (l.fillHub) {
     // Fill the Hub to the brim so the next run really hits a full store.
@@ -248,7 +249,7 @@ export const MISSIONS: MissionDef[] = [
         ],
         onDone: (w) => {
           w.flags.add('library_open');
-          w.toast('HUB moved back into the Central Hub! Next, let’s power up the Generator.', 'good');
+          w.toast(t('mission.toast.hubMovedIn'), 'good');
         },
       },
     ],
@@ -372,7 +373,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('commands');
           const p = w.addProgram('Cart-1 program', CART1_SHUFFLED, []);
           w.assignProgram(cart1(w).id, p.id);
-          w.toast('Cart-1 is fixed, but its cards got scrambled. Open its code and press Run.', 'info');
+          w.toast(t('mission.toast.cart1Scrambled'), 'info');
         },
       },
       {
@@ -437,7 +438,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('text-code');
           w.unlock('variables');
           loadLesson(w, 'Trip counter', LESSON_PROGRAMS.variables);
-          w.toast('Ruth: Open Cart-1’s code and press Run to see how it counts trips.', 'info');
+          w.toast(t('mission.toast.ruthVariables'), 'info');
         },
       },
       {
@@ -455,7 +456,7 @@ export const MISSIONS: MissionDef[] = [
         onDone: (w) => {
           w.unlock('conditionals');
           loadLesson(w, 'Hub route', LESSON_PROGRAMS.conditions, true);
-          w.toast('HUB: My storage is almost full! Run Cart-1’s route and see what happens.', 'info');
+          w.toast(t('mission.toast.hubAlmostFull'), 'info');
         },
       },
       {
@@ -511,7 +512,7 @@ export const MISSIONS: MissionDef[] = [
         ],
         onDone: (w) => {
           w.flags.add('bp-farm');
-          w.toast('Water is flowing! Hydro Farm blueprint unlocked.', 'good');
+          w.toast(t('mission.toast.waterFlowing'), 'good');
         },
       },
       {
@@ -529,7 +530,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('dependency');
           w.unlock('guide-food');
           w.flags.add('bp-warehouse');
-          w.toast('Hydro Farm online! Warehouse blueprint (+240 storage) unlocked.', 'good');
+          w.toast(t('mission.toast.farmOnline'), 'good');
         },
       },
       {
@@ -545,7 +546,7 @@ export const MISSIONS: MissionDef[] = [
         ],
         onDone: (w) => {
           w.flags.add('bp-shelter');
-          w.toast('Warehouse online! Shelter blueprint (+3 beds) unlocked.', 'good');
+          w.toast(t('mission.toast.warehouseOnline'), 'good');
         },
       },
       {
@@ -562,7 +563,7 @@ export const MISSIONS: MissionDef[] = [
         onDone: (w) => {
           w.unlock('guide-homes');
           w.flags.add('bp-solar');
-          w.toast('Shelter built! Solar Array blueprint (+20 kW) unlocked.', 'good');
+          w.toast(t('mission.toast.shelterBuilt'), 'good');
         },
       },
       {
@@ -578,7 +579,7 @@ export const MISSIONS: MissionDef[] = [
         ],
         onDone: (w) => {
           w.flags.add('bp-workshop');
-          w.toast('Solar Array online! Workshop blueprint unlocked.', 'good');
+          w.toast(t('mission.toast.solarOnline'), 'good');
         },
       },
       {
@@ -673,7 +674,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('building-code');
           w.unlock('functions');
           w.flags.delete('func_delivery');
-          w.toast('HUB: Functions unlocked! Upgrade your Cart-1 script with a reusable function.', 'info');
+          w.toast(t('mission.toast.functionsUnlocked'), 'info');
         },
       },
       {
@@ -693,7 +694,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('parameters');
           w.flags.delete('picked_scrap_pile');
           w.flags.delete('picked_east_scrap_pile');
-          w.toast('HUB: Parameters unlocked! Upgrade your function with (source, dest) inputs.', 'info');
+          w.toast(t('mission.toast.paramsUnlocked'), 'info');
         },
       },
       {
@@ -720,10 +721,7 @@ export const MISSIONS: MissionDef[] = [
           w.unlock('return-values');
           w.flags.delete('func_delivery');
           w.flags.delete('return_delivery');
-          w.toast(
-            'HUB: Return Values unlocked! Add pick_dest() so Cart-1 chooses where to deliver automatically.',
-            'info',
-          );
+          w.toast(t('mission.toast.returnUnlocked'), 'info');
         },
       },
       {
@@ -1123,7 +1121,7 @@ const REQUESTS: RequestDef[] = [
     done: (w) => w.machines.some((m) => m.name === 'Cart-2' && m.state !== 'broken'),
     grant: (w) => {
       w.unlock('group-programs');
-      w.toast('Teo: Two haulers, one program. Try "All haulers" in the code editor.', 'good');
+      w.toast(t('mission.toast.twoHaulers'), 'good');
     },
   },
   {
@@ -1274,7 +1272,10 @@ export class CampaignDirector implements Director {
     this.s.hintLevel = 0;
     this.s.stuckSeconds = 0;
     this.s.nudged = false;
-    w.dialogue = m.intro.slice(0, 1);
+    w.dialogue = m.intro.slice(0, 1).map((line, i) => ({
+      ...line,
+      key: `mission.${m.id}.intro.${i}`,
+    }));
     w.resetMissionDialogueLog(w.dialogue);
     m.onStart?.(w, this);
     for (const r of REQUESTS)
@@ -1336,7 +1337,13 @@ export class CampaignDirector implements Director {
       if (this.s.requests[r.id] === 'open' && r.done(w, this)) {
         this.s.requests[r.id] = 'done';
         r.grant(w, this);
-        w.toast(`Request done: ${r.title}. Reward: ${r.reward}`, 'good');
+        w.toast(
+          t('mission.requestDone', {
+            title: t(`request.${r.id}.title`, undefined, r.title),
+            reward: t(`request.${r.id}.reward`, undefined, r.reward),
+          }),
+          'good',
+        );
       }
     }
     this.tickGrowth(w, dt);
@@ -1396,7 +1403,7 @@ export class CampaignDirector implements Director {
       // Opt-in hints; after a long time stuck, HUB offers a gentle nudge once.
       if (!this.s.nudged && this.s.stuckSeconds > 75 && w.flags.has('hub_powered')) {
         this.s.nudged = true;
-        w.toast('HUB: Stuck? Press H for a hint.', 'info');
+        w.toast(t('mission.stuckNudge'), 'info');
       }
     }
   }
@@ -1426,7 +1433,7 @@ export class CampaignDirector implements Director {
       w.settlers.length < 16
     ) {
       this.arrive(w, 1);
-      w.toast('A new settler heard about the valley and is on the way.', 'good');
+      w.toast(t('mission.newSettler'), 'good');
     }
   }
 
@@ -1437,7 +1444,7 @@ export class CampaignDirector implements Director {
       this.s.dayDeliveries += e.amount;
     }
     if (e.type === 'machine-error' && /is full/.test(e.message)) w.unlock('storage-full');
-    if (e.type === 'tier' && e.tier === 'camp') w.toast('Settlement tier: Camp', 'good');
+    if (e.type === 'tier' && e.tier === 'camp') w.toast(t('mission.tierCamp'), 'good');
   }
 
   view(w: GameWorld): DirectorView {
@@ -1447,29 +1454,48 @@ export class CampaignDirector implements Director {
     const requests = REQUESTS.filter((r) => this.s.requests[r.id]).map((r) => ({
       id: r.id,
       giver: r.giver,
-      title: r.title,
-      text: r.text,
-      reward: r.reward,
+      title: t(`request.${r.id}.title`, undefined, r.title),
+      text: t(`request.${r.id}.text`, undefined, r.text),
+      reward: t(`request.${r.id}.reward`, undefined, r.reward),
       done: this.s.requests[r.id] === 'done',
     }));
     const showMission = m && (this.s.phase === 'active' || this.s.phase === 'offer');
     const firstUndoneIdx = m ? m.objectives.findIndex((o) => !this.s.done.includes(o.id)) : -1;
+    const translatedBrief = m
+      ? {
+          problem: t(`mission.${m.id}.brief.problem`, undefined, m.brief.problem),
+          goal: t(`mission.${m.id}.brief.goal`, undefined, m.brief.goal),
+          learn: t(`mission.${m.id}.brief.learn`, undefined, m.brief.learn),
+        }
+      : null;
+    const firstHints =
+      m && first
+        ? first.hints.map((h, hi) => t(`mission.${m.id}.obj.${first.id}.hint.${hi}`, undefined, h))
+        : [];
     return {
       mission:
-        showMission && this.s.phase === 'active'
-          ? { number: m.number, act: m.act, title: m.title, brief: m.brief }
+        showMission && this.s.phase === 'active' && m && translatedBrief
+          ? {
+              number: m.number,
+              act: t(`mission.${m.id}.act`, undefined, m.act),
+              title: t(`mission.${m.id}.title`, undefined, m.title),
+              brief: translatedBrief,
+            }
           : null,
       objectives:
         this.s.phase === 'active' && m
           ? m.objectives.map((o, i) => {
               const done = this.s.done.includes(o.id);
               const current = !done && (m.parallel ? i === firstUndoneIdx : i === this.s.objectiveIndex);
+              const hints = o.hints.map((h, hi) => t(`mission.${m.id}.obj.${o.id}.hint.${hi}`, undefined, h));
               return {
                 id: o.id,
-                text: o.text,
+                text: t(`mission.${m.id}.obj.${o.id}.text`, undefined, o.text),
                 done,
                 current,
-                howTo: o.howTo ?? o.hints[0] ?? '',
+                howTo: o.howTo
+                  ? t(`mission.${m.id}.obj.${o.id}.howTo`, undefined, o.howTo)
+                  : hints[0] ?? '',
                 target: o.target?.(w) ?? null,
                 progress: o.progress?.(w, this.s.counters),
                 action: o.action,
@@ -1479,18 +1505,18 @@ export class CampaignDirector implements Director {
             })
           : [],
       offer:
-        this.s.phase === 'offer' && m
+        this.s.phase === 'offer' && m && translatedBrief
           ? {
               missionId: m.id,
               number: m.number,
-              act: m.act,
-              title: m.title,
+              act: t(`mission.${m.id}.act`, undefined, m.act),
+              title: t(`mission.${m.id}.title`, undefined, m.title),
               giver: m.giver,
-              pitch: m.pitch,
-              brief: m.brief,
+              pitch: t(`mission.${m.id}.pitch`, undefined, m.pitch),
+              brief: translatedBrief,
             }
           : null,
-      hints: first ? first.hints.slice(0, this.s.hintLevel) : [],
+      hints: first ? firstHints.slice(0, this.s.hintLevel) : [],
       hasMoreHints: first ? this.s.hintLevel < first.hints.length : false,
       target: first?.target?.(w) ?? null,
       requests,

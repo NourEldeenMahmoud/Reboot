@@ -8,6 +8,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'rea
 import { getAssistantBridge, type AssistantIntent, type ChatMessage } from '../assistant/assistantBridge';
 import { captureEvalSnapshot } from '../assistant/toolHandlers';
 import { play } from '../audio/sfx';
+import { useI18n } from '../i18n';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
 import { Badge } from './Hud';
@@ -113,6 +114,7 @@ function downloadEvalSnapshot(world: GameWorld): void {
 
 /** Reusable chat body for both the floating AI drawer and the embedded IDE "Ask HUB" tab. */
 export function AssistantChatBody({ world, embedded = false }: { world: GameWorld; embedded?: boolean }) {
+  const { t } = useI18n();
   const bridge = getAssistantBridge();
   const snap = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
   const [input, setInput] = useState('');
@@ -151,15 +153,15 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     const st = useGame.getState();
     st.director?.requestHint();
     st.bump();
-    send('Can you explain more?', 'explain_more');
+    send(t('assistant.explainMorePrompt'), 'explain_more');
   };
 
   if (!connected) {
     return (
       <div className={`asst-embedded-offline ${embedded ? 'is-embedded' : ''}`}>
         <Badge speaker="hub" />
-        <strong>HUB Assistant is offline</strong>
-        <p className="muted">Start the local AI server to chat with HUB directly inside the IDE.</p>
+        <strong>{t('assistant.offlineTitle')}</strong>
+        <p className="muted">{t('assistant.offlineDesc')}</p>
       </div>
     );
   }
@@ -168,28 +170,28 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     <div className={embedded ? 'asst-embedded' : 'asst-body-wrap'}>
       {embedded && import.meta.env.DEV && (
         <div className="asst-embedded-bar">
-          <small className="muted">Ask in English or العربية</small>
+          <small className="muted">{t('assistant.langHint')}</small>
           <button
             type="button"
             className="kit kit-steel asst-head-btn"
             data-testid="assistant-snapshot"
-            title="Export eval snapshot JSON (dev only)"
+            title={t('assistant.snapTitle')}
             onClick={() => downloadEvalSnapshot(world)}
           >
-            Snap
+            {t('assistant.snap')}
           </button>
         </div>
       )}
 
-      <div className="asst-quick" role="group" aria-label="Quick questions">
+      <div className="asst-quick" role="group" aria-label={t('assistant.quickAria')}>
         <button
           type="button"
           className="kit kit-cream asst-quick-btn"
           data-testid="assistant-quick-what-now"
           disabled={snap.streaming}
-          onClick={() => send('What should I do right now?', 'what_now')}
+          onClick={() => send(t('assistant.whatNowPrompt'), 'what_now')}
         >
-          What now?
+          {t('assistant.whatNow')}
         </button>
         <button
           type="button"
@@ -198,25 +200,21 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           disabled={snap.streaming}
           onClick={onQuickExplainMore}
         >
-          Explain more
+          {t('assistant.explainMore')}
         </button>
         <button
           type="button"
           className="kit kit-cream asst-quick-btn"
           data-testid="assistant-quick-concept"
           disabled={snap.streaming}
-          onClick={() => send('Explain the programming concept here.', 'explain_concept')}
+          onClick={() => send(t('assistant.explainConceptPrompt'), 'explain_concept')}
         >
-          Explain concept
+          {t('assistant.explainConcept')}
         </button>
       </div>
 
       <div className="asst-messages" ref={listRef} data-testid="assistant-messages">
-        {snap.messages.length === 0 && (
-          <p className="asst-empty muted">
-            Ask HUB what to do next, why a machine stopped, or how a coding concept works.
-          </p>
-        )}
+        {snap.messages.length === 0 && <p className="asst-empty muted">{t('assistant.empty')}</p>}
         {snap.messages.map((m) => (
           <MessageBody key={m.id} message={m} />
         ))}
@@ -235,7 +233,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           className="asst-input"
           data-testid="assistant-input"
           dir="auto"
-          placeholder="Ask HUB… / اسأل HUB…"
+          placeholder={t('assistant.placeholder')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={snap.streaming}
@@ -243,7 +241,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
         />
         {snap.streaming ? (
           <button type="button" className="kit kit-rust asst-send-btn" onClick={() => bridge.cancel()}>
-            Stop
+            {t('assistant.stop')}
           </button>
         ) : (
           <button
@@ -252,7 +250,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             data-testid="assistant-send"
             disabled={!input.trim()}
           >
-            Send
+            {t('assistant.send')}
           </button>
         )}
       </form>
@@ -261,6 +259,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
 }
 
 export function AssistantPanel({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const bridge = getAssistantBridge();
   const snap = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
   const open = useGame((s) => s.assistantOpen);
@@ -312,41 +311,41 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
         data-testid="assistant-toggle"
         disabled={!connected}
         aria-expanded={open}
-        aria-label={connected ? 'Ask HUB (?)' : 'HUB Assistant offline'}
-        title={connected ? 'Ask HUB (?)' : 'Assistant offline — start local ai-server to chat'}
+        aria-label={connected ? t('assistant.askHubKey') : t('assistant.offlineAria')}
+        title={connected ? t('assistant.askHubKey') : t('assistant.offlineTooltip')}
         onClick={() => {
           useGame.setState((s) => ({ assistantOpen: !s.assistantOpen }));
           play('click');
         }}
       >
         <Badge speaker="hub" small />
-        <span className="asst-fab-label">{connected ? 'Ask HUB' : 'HUB Offline'}</span>
+        <span className="asst-fab-label">{connected ? t('assistant.askHub') : t('assistant.offlineShort')}</span>
         {connected && <kbd>?</kbd>}
       </button>
 
       {open && connected && (
-        <section className="asst-panel card" data-testid="assistant-panel" aria-label="HUB Assistant">
+        <section className="asst-panel card" data-testid="assistant-panel" aria-label={t('assistant.title')}>
           <header className="asst-head">
             <Badge speaker="hub" small />
             <div className="asst-head-title">
-              <strong>HUB Assistant</strong>
-              <small className="muted">Ask in English or العربية</small>
+              <strong>{t('assistant.title')}</strong>
+              <small className="muted">{t('assistant.langHint')}</small>
             </div>
             {import.meta.env.DEV && (
               <button
                 type="button"
                 className="kit kit-steel asst-head-btn"
                 data-testid="assistant-snapshot"
-                title="Export eval snapshot JSON (dev only)"
+                title={t('assistant.snapTitle')}
                 onClick={() => downloadEvalSnapshot(world)}
               >
-                Snap
+                {t('assistant.snap')}
               </button>
             )}
             <button
               type="button"
               className="kit kit-steel asst-head-btn"
-              aria-label="Close assistant"
+              aria-label={t('assistant.closeAria')}
               onClick={() => {
                 useGame.setState({ assistantOpen: false });
                 play('click');

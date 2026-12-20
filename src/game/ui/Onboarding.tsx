@@ -14,12 +14,14 @@ import {
   type Experience,
 } from '../assistant/profile';
 import { play } from '../audio/sfx';
+import { useI18n } from '../i18n';
 import { useGame } from '../store';
 import { Badge } from './Hud';
 
 type Step = 0 | 1 | 2;
 
 export function Onboarding() {
+  const { t } = useI18n();
   const open = useGame((s) => s.onboardingOpen);
   const cinematic = useGame((s) => s.cinematic);
   const existing = useGame((s) => s.profile);
@@ -49,12 +51,12 @@ export function Onboarding() {
 
   return (
     <div className="chapter-scrim onboarding-scrim" data-testid="onboarding-modal">
-      <section className="card onboarding-card" role="dialog" aria-modal="true" aria-label="Meet HUB">
+      <section className="card onboarding-card" role="dialog" aria-modal="true" aria-label={t('onboarding.aria')}>
         <header className="onboarding-head">
           <Badge speaker="hub" />
           <div>
             <strong>HUB</strong>
-            <small className="muted">Settlement Helper · Step {step + 1} of 3</small>
+            <small className="muted">{t('onboarding.subtitle', { step: step + 1 })}</small>
           </div>
           <button
             type="button"
@@ -62,7 +64,7 @@ export function Onboarding() {
             data-testid="onboarding-skip-all"
             onClick={skipAll}
           >
-            Skip all
+            {t('onboarding.skipAll')}
           </button>
         </header>
 
@@ -75,10 +77,7 @@ export function Onboarding() {
               setStep(1);
             }}
           >
-            <p className="onboarding-prompt">
-              Signal locked! I’m HUB, the camp’s maintenance helper. I’m running on your wrist terminal until
-              the Central Hub has power again. What should I call you?
-            </p>
+            <p className="onboarding-prompt">{t('onboarding.step0Prompt')}</p>
             <input
               type="text"
               className="onboarding-input"
@@ -86,7 +85,7 @@ export function Onboarding() {
               dir="auto"
               autoFocus
               maxLength={MAX_PLAYER_NAME_LENGTH}
-              placeholder="Your name (optional, max 20 chars)…"
+              placeholder={t('onboarding.namePlaceholder')}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
             />
@@ -101,10 +100,10 @@ export function Onboarding() {
                   setStep(1);
                 }}
               >
-                Skip
+                {t('common.skip')}
               </button>
               <button type="submit" className="kit kit-amber" data-testid="onboarding-next">
-                Next
+                {t('onboarding.next')}
               </button>
             </div>
           </form>
@@ -114,8 +113,8 @@ export function Onboarding() {
           <div className="onboarding-body">
             <p className="onboarding-prompt">
               {sanitizePlayerName(nameInput)
-                ? `Good to meet you, ${sanitizePlayerName(nameInput)}! How old are you? This helps me match my explanations.`
-                : 'How old are you? This helps me match my explanations.'}
+                ? t('onboarding.step1PromptNamed', { name: sanitizePlayerName(nameInput) })
+                : t('onboarding.step1PromptAnon')}
             </p>
             <div className="onboarding-choices">
               {AGE_BAND_OPTIONS.map((opt) => (
@@ -130,7 +129,7 @@ export function Onboarding() {
                     setStep(2);
                   }}
                 >
-                  {opt.label}
+                  {t(`profile.age.${opt.value}`, undefined, opt.label)}
                 </button>
               ))}
             </div>
@@ -145,7 +144,7 @@ export function Onboarding() {
                   setStep(2);
                 }}
               >
-                Skip
+                {t('common.skip')}
               </button>
             </div>
           </div>
@@ -153,7 +152,7 @@ export function Onboarding() {
 
         {step === 2 && (
           <div className="onboarding-body">
-            <p className="onboarding-prompt">Last question — have you written code before?</p>
+            <p className="onboarding-prompt">{t('onboarding.step2Prompt')}</p>
             <div className="onboarding-choices">
               {EXPERIENCE_OPTIONS.map((opt) => (
                 <button
@@ -163,7 +162,7 @@ export function Onboarding() {
                   data-testid={`onboarding-exp-${opt.value}`}
                   onClick={() => finish(opt.value)}
                 >
-                  {opt.label}
+                  {t(`profile.exp.${opt.value}`, undefined, opt.label)}
                 </button>
               ))}
             </div>
@@ -174,7 +173,7 @@ export function Onboarding() {
                 data-testid="onboarding-skip"
                 onClick={() => finish(null)}
               >
-                Skip
+                {t('common.skip')}
               </button>
             </div>
           </div>

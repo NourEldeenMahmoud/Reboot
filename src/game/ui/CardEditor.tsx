@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { play } from '../audio/sfx';
+import { useI18n } from '../i18n';
 import type { Machine, Program } from '../sim/types';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
@@ -44,6 +45,7 @@ export function CardEditor({
   initial: CardProgram;
   coach?: CardCoach | null;
 }) {
+  const { t } = useI18n();
   useGame((s) => s.version);
   const [cp, setCp] = useState<CardProgram>(initial);
   const places = world.placeNames();
@@ -96,15 +98,15 @@ export function CardEditor({
           className={`repeat-bar ${repeatOn ? 'is-on' : ''} ${!repeatOn && !world.flags.has('used_loops') ? 'is-new' : ''} ${coach?.focus === 'repeat' ? 'is-coach' : ''}`}
         >
           <Icon name="repeat" size={26} />
-          <b>Repeat</b>
-          <div className="seg" role="radiogroup" aria-label="Repeat">
+          <b>{t('cardEditor.repeat')}</b>
+          <div className="seg" role="radiogroup" aria-label={t('cardEditor.repeat')}>
             <button
               className={cp.repeat === 'off' ? 'on' : ''}
               onClick={() => update({ ...cp, repeat: 'off' })}
               role="radio"
               aria-checked={cp.repeat === 'off'}
             >
-              Off
+              {t('cardEditor.off')}
             </button>
             <button
               className={cp.repeat === 'times' ? 'on' : ''}
@@ -112,7 +114,7 @@ export function CardEditor({
               role="radio"
               aria-checked={cp.repeat === 'times'}
             >
-              Times
+              {t('cardEditor.times')}
             </button>
             {canForever && (
               <button
@@ -121,24 +123,24 @@ export function CardEditor({
                 role="radio"
                 aria-checked={cp.repeat === 'forever'}
               >
-                Forever
+                {t('cardEditor.forever')}
               </button>
             )}
           </div>
           {cp.repeat === 'times' && (
             <span className="stepper">
-              <button onClick={() => update({ ...cp, times: Math.max(1, cp.times - 1) })} aria-label="Fewer">
+              <button onClick={() => update({ ...cp, times: Math.max(1, cp.times - 1) })} aria-label={t('cardEditor.fewer')}>
                 −
               </button>
               <b>{cp.times}</b>
-              <button onClick={() => update({ ...cp, times: Math.min(99, cp.times + 1) })} aria-label="More">
+              <button onClick={() => update({ ...cp, times: Math.min(99, cp.times + 1) })} aria-label={t('cardEditor.more')}>
                 +
               </button>
             </span>
           )}
         </div>
       )}
-      <ol className={`card-list ${repeatOn ? 'is-looped' : ''}`} aria-label="Steps">
+      <ol className={`card-list ${repeatOn ? 'is-looped' : ''}`} aria-label={t('cardEditor.stepsAria')}>
         {cp.steps.map((s, i) => (
           <li
             key={i}
@@ -156,12 +158,12 @@ export function CardEditor({
             <span className="step-icon">
               <Icon name={VERB_ICON[s.verb]} size={26} />
             </span>
-            <b className="step-verb">{VERB_LABEL[s.verb]}</b>
+            <b className="step-verb">{t(`cardEditor.verb.${s.verb}`, undefined, VERB_LABEL[s.verb])}</b>
             {s.verb === 'go' && (
               <select
                 value={s.place}
                 onChange={(e) => setStep(i, { place: e.target.value })}
-                aria-label="Place"
+                aria-label={t('cardEditor.placeAria')}
               >
                 {!places.includes(s.place ?? '') && <option value={s.place}>{s.place}</option>}
                 {places.map((p) => (
@@ -175,21 +177,21 @@ export function CardEditor({
               <select
                 value={s.resource}
                 onChange={(e) => setStep(i, { resource: e.target.value as CardStep['resource'] })}
-                aria-label="What"
+                aria-label={t('cardEditor.whatAria')}
               >
-                <option value="materials">Materials</option>
-                <option value="supplies">Food</option>
+                <option value="materials">{t('resource.materials', undefined, 'Materials')}</option>
+                <option value="supplies">{t('resource.supplies', undefined, 'Food')}</option>
               </select>
             )}
             {s.verb === 'wait' && (
               <select
                 value={s.seconds}
                 onChange={(e) => setStep(i, { seconds: Number(e.target.value) })}
-                aria-label="Seconds"
+                aria-label={t('cardEditor.secondsAria')}
               >
                 {[1, 2, 3, 5, 10].map((n) => (
                   <option key={n} value={n}>
-                    {n} s
+                    {t('cardEditor.secondsUnit', { n })}
                   </option>
                 ))}
               </select>
@@ -199,7 +201,7 @@ export function CardEditor({
                 value={s.text}
                 maxLength={30}
                 onChange={(e) => setStep(i, { text: e.target.value })}
-                aria-label="Words"
+                aria-label={t('cardEditor.wordsAria')}
               />
             )}
             <span className="step-tools">
@@ -207,8 +209,8 @@ export function CardEditor({
                 onClick={() => move(i, -1)}
                 disabled={i === 0}
                 className={nudgeCard === i && nudge === -1 ? 'is-coach' : ''}
-                aria-label="Move up"
-                title="Move up"
+                aria-label={t('cardEditor.moveUp')}
+                title={t('cardEditor.moveUp')}
               >
                 <Icon name="up" size={16} />
               </button>
@@ -216,34 +218,34 @@ export function CardEditor({
                 onClick={() => move(i, 1)}
                 disabled={i === cp.steps.length - 1}
                 className={nudgeCard === i && nudge === 1 ? 'is-coach' : ''}
-                aria-label="Move down"
-                title="Move down"
+                aria-label={t('cardEditor.moveDown')}
+                title={t('cardEditor.moveDown')}
               >
                 <Icon name="down" size={16} />
               </button>
-              <button onClick={() => remove(i)} aria-label="Remove" title="Remove">
+              <button onClick={() => remove(i)} aria-label={t('cardEditor.remove')} title={t('cardEditor.remove')}>
                 <Icon name="trash" size={16} />
               </button>
             </span>
             {check && check.bad === i && <span className="step-why">{check.reason}</span>}
           </li>
         ))}
-        {cp.steps.length === 0 && <li className="step step-empty">Add steps from below.</li>}
+        {cp.steps.length === 0 && <li className="step step-empty">{t('cardEditor.empty')}</li>}
       </ol>
-      <div className="palette" aria-label="Add a step">
+      <div className="palette" aria-label={t('cardEditor.addStepAria')}>
         {verbs.map((v) => (
           <button key={v} className="kit kit-cream kit-sm" onClick={() => add(v)}>
             <Icon name="plus" size={14} />
             <Icon name={VERB_ICON[v]} size={20} />
-            {VERB_LABEL[v]}
+            {t(`cardEditor.verb.${v}`, undefined, VERB_LABEL[v])}
           </button>
         ))}
       </div>
       <details className="code-peek">
         <summary>
-          <Icon name="text" size={18} /> See it as code
+          <Icon name="text" size={18} /> {t('cardEditor.seeAsCode')}
         </summary>
-        <pre>
+        <pre dir="ltr">
           {codeLines.map((l, i) => (
             <span key={i} className={live && rt.currentLine === i + 1 ? 'is-on' : ''}>
               {l}

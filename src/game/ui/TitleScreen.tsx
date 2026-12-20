@@ -1,27 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { play } from '../audio/sfx';
+import { castName } from '../assistant/profile';
 import { filmRuntime } from '../cinematic/runtime';
+import { t as translate, tp, useI18n } from '../i18n';
 import { loadGame, newGame, saveInfo } from '../session';
 import { ChapterSelectPanel, SettingsPanel } from './Panels';
 import pkg from '../../../package.json';
 
 type Sub = 'none' | 'settings' | 'chapters' | 'credits' | 'confirm-new';
 
-const TIPS = [
-  'Every machine in the valley still runs MERIDIAN code. Read it before you rewrite it.',
-  'Right-click to gather and deliver by hand. Code comes when the Hub wakes up.',
-  'Night is dark and cold. Lamps, food and power decide who stays.',
-  'A bug is just a question the code never asked. Add the check.',
-];
+const TIP_KEYS = ['title.tip.1', 'title.tip.2', 'title.tip.3', 'title.tip.4'];
 
 /** "3 min ago" style label for the save slot. */
 function ago(ts: number): string {
   const s = Math.max(0, (Date.now() - ts) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
+  if (s < 60) return translate('common.justNow');
+  if (s < 3600) return tp('common.minAgo', Math.round(s / 60));
+  if (s < 86400) return tp('common.hourAgo', Math.round(s / 3600));
+  return tp('common.dayAgo', Math.round(s / 86400));
 }
 
 /** One main-menu entry: the label and a one-line hint. */
@@ -67,7 +64,8 @@ const BAR_CAP = 97;
  */
 function LoadingVeil() {
   const { active, loaded, total } = useProgress();
-  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
+  const { t } = useI18n();
+  const [tipKey] = useState(() => TIP_KEYS[Math.floor(Math.random() * TIP_KEYS.length)]);
   const [shown, setShown] = useState(0);
   const [done, setDone] = useState(false);
   // Latest loader state, read by the animation loop below.
@@ -122,13 +120,13 @@ function LoadingVeil() {
   return (
     <div className={`title-loading ${full ? 'is-out' : ''}`} role="status">
       <div className="title-logo title-logo-lg">
-        REBOOT<span>Home Valley</span>
+        REBOOT<span>{t('title.subtitle')}</span>
       </div>
-      <div className="title-loadbar" aria-label={`Loading ${pct}%`}>
+      <div className="title-loadbar" aria-label={t('title.loadingAria', { pct })}>
         <i style={{ width: `${shown}%` }} />
       </div>
-      <small>Waking the valley… {pct}%</small>
-      <p className="title-loading-tip">{tip}</p>
+      <small>{t('title.wakingValley', { pct })}</small>
+      <p className="title-loading-tip">{t(tipKey)}</p>
     </div>
   );
 }
@@ -151,7 +149,137 @@ function TitleCutVeil() {
   return <div ref={ref} className="title-cut-veil" aria-hidden />;
 }
 
+function MovieCredits({ onClose }: { onClose: () => void }) {
+  const { t, isRtl } = useI18n();
+  const [paused, setPaused] = useState(false);
+  const [isHandheld] = useState(() => {
+    const hasTouch =
+      typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    const isMobileUA =
+      typeof navigator !== 'undefined' &&
+      /Mobi|Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent);
+    return Boolean(hasTouch && isMobileUA);
+  });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        e.stopPropagation();
+        setPaused((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
+
+  const castCredits = [
+    { name: castName('hub'), subtitle: t('title.credits.cast.hub') },
+    { name: castName('ruth'), subtitle: t('title.credits.cast.ruth') },
+    { name: castName('teo'), subtitle: t('title.credits.cast.teo') },
+    { name: t('cast.nadia.name', undefined, 'Nadia'), subtitle: t('title.credits.cast.nadia') },
+    { name: t('cast.jules.name', undefined, 'Jules'), subtitle: t('title.credits.cast.jules') },
+    { name: 'Cart-1', subtitle: t('title.credits.cast.cart1') },
+    { name: 'Cart-2', subtitle: t('title.credits.cast.cart2') },
+  ];
+
+  return (
+    <div
+      className={`credits-screen ${paused ? 'is-paused' : ''} ${isHandheld ? 'is-handheld' : ''}`}
+      data-testid="movie-credits"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="credits-title"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
+      <button
+        type="button"
+        className="credits-close"
+        data-testid="credits-close"
+        onClick={onClose}
+        aria-label={t('title.credits.close')}
+      >
+        <span aria-hidden="true">✕</span>
+        <span>{t('title.credits.close')}</span>
+      </button>
+
+      <div
+        className="credits-stage"
+        onPointerDown={() => setPaused(true)}
+        onPointerUp={() => setPaused(false)}
+        onPointerLeave={() => setPaused(false)}
+        onPointerCancel={() => setPaused(false)}
+      >
+        <div className="credits-roll">
+          <p className="cr-kicker">{t('title.credits.kicker')}</p>
+          <h2 id="credits-title" className="cr-title">
+            REBOOT
+          </h2>
+          <p className="cr-tag">{t('title.credits.tag')}</p>
+          <span className="cr-diamond" aria-hidden="true" />
+
+          <div className="cr-block cr-team">
+            <span className="cr-role">{t('title.credits.creatorsRole')}</span>
+            <h3 className="cr-name">Nour Eldeen Mahmoud</h3>
+            <h3 className="cr-name">Omar Abo Elkheir Ramadan</h3>
+            <h3 className="cr-name">Moamen Mohsen Mosaad</h3>
+            <p className="cr-line">{t('title.teamRole')}</p>
+          </div>
+
+          <div className="cr-block cr-providers">
+            <span className="cr-role">{t('title.thirdParty')}</span>
+            <div className="cr-provider-item">
+              <h3 className="cr-provider-name">{t('title.credits3d')}</h3>
+              <p className="cr-provider-desc">{t('title.credits3dDesc')}</p>
+            </div>
+            <div className="cr-provider-item">
+              <h3 className="cr-provider-name">{t('title.creditsUi')}</h3>
+              <p className="cr-provider-desc">{t('title.creditsUiDesc')}</p>
+            </div>
+            <div className="cr-provider-item">
+              <h3 className="cr-provider-name">{t('title.creditsFonts')}</h3>
+              <p className="cr-provider-desc">{t('title.creditsFontsDesc')}</p>
+            </div>
+          </div>
+
+          <div className="cr-block cr-memory">
+            <span className="cr-role">{t('title.credits.castRole')}</span>
+            <div className="cr-crafts-grid">
+              {castCredits.map((member) => (
+                <div key={member.name} className="cr-craft-card">
+                  <h4 className="cr-craft-title">{member.name}</h4>
+                  <p className="cr-craft-sub">{member.subtitle}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="cr-block">
+            <span className="cr-role">{t('title.credits.specialThanksRole')}</span>
+            <p className="cr-thanks">{t('title.credits.specialThanksMsg')}</p>
+          </div>
+
+          <p className="cr-end">{t('title.credits.endLine')}</p>
+        </div>
+      </div>
+
+      <div className="credits-foot">
+        {paused && <span className="credits-paused-pill">{t('title.credits.paused')}</span>}
+        <p className="credits-prompt" onClick={onClose}>
+          <span className="cp-key">{t('title.credits.promptKey')}</span>
+          <span className="cp-touch">{t('title.credits.promptTouch')}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function TitleScreen() {
+  const { t } = useI18n();
   const [sub, setSub] = useState<Sub>('none');
   const [leaving, setLeaving] = useState(false);
   const info = saveInfo();
@@ -211,7 +339,7 @@ export function TitleScreen() {
   }
 
   return (
-    <div className={`title-screen ${leaving ? 'is-leaving' : ''}`}>
+    <div className={`title-screen ${leaving ? 'is-leaving' : ''} ${sub === 'credits' ? 'credits-open' : ''}`}>
       <LoadingVeil />
       <TitleCutVeil />
       <div className="title-vignette" aria-hidden />
@@ -219,34 +347,34 @@ export function TitleScreen() {
         <h1 className="title-logo title-logo-main" data-text="REBOOT">
           REBOOT
           <i className="title-cursor" aria-hidden />
-          <span>Home Valley</span>
+          <span>{t('title.subtitle')}</span>
         </h1>
-        <nav className="title-nav" ref={navRef} aria-label="Main menu">
+        <nav className="title-nav" ref={navRef} aria-label={t('title.mainMenuAria')}>
           {info && (
             <MenuButton
               primary
-              label="Continue"
-              hint={`${info.label} · saved ${ago(info.savedAt)}`}
+              label={t('title.continue')}
+              hint={t('title.continueHint', { label: info.label, ago: ago(info.savedAt) })}
               onClick={() => go(() => loadGame())}
             />
           )}
           <MenuButton
             primary={!info}
-            label="New game"
-            hint="Wake the valley, one machine at a time"
+            label={t('title.newGame')}
+            hint={t('title.newGameHint')}
             onClick={startNew}
           />
           <MenuButton
-            label="Chapter select"
-            hint="Jump into any chapter, camp ready"
+            label={t('title.chapterSelect')}
+            hint={t('title.chapterSelectHint')}
             onClick={() => (play('click'), setSub('chapters'))}
           />
           <MenuButton
-            label="Settings"
-            hint="Text, sound, graphics, accessibility"
+            label={t('title.settings')}
+            hint={t('title.settingsHint')}
             onClick={() => (play('click'), setSub('settings'))}
           />
-          <MenuButton label="Credits" onClick={() => (play('click'), setSub('credits'))} />
+          <MenuButton label={t('title.credits')} onClick={() => (play('click'), setSub('credits'))} />
         </nav>
       </aside>
 
@@ -262,60 +390,21 @@ export function TitleScreen() {
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>Start a new game?</h2>
-            <p>
-              Your saved game (<b>{info?.label}</b>) will be replaced the first time the new game saves.
-            </p>
+            <h2>{t('title.confirmNewTitle')}</h2>
+            <p>{t('title.confirmNewBody', { label: info?.label ?? '' })}</p>
             <div className="title-confirm-actions">
               <button className="kit kit-cream" onClick={() => setSub('none')}>
-                Keep my save
+                {t('title.keepSave')}
               </button>
               <button className="kit kit-amber" onClick={() => go(newGame)}>
-                Start new game
+                {t('title.startNewGame')}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {sub === 'credits' && (
-        <div className="title-modal" onClick={() => setSub('none')}>
-          <div
-            className="title-credits card"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2>Credits</h2>
-            <div className="credits-team">
-              <span className="credits-team-kicker">Created by</span>
-              <ul className="credits-names">
-                <li>Nour Eldeen Mahmoud</li>
-                <li>Omar Abo Elkheir Ramadan</li>
-                <li>Moamen Mohsen Mosaad</li>
-              </ul>
-              <small className="credits-team-role">Design · Engineering · AI · Narrative</small>
-            </div>
-            <div className="credits-ack">
-              <span className="credits-ack-head">Third-Party Assets &amp; Tools</span>
-              <dl>
-                <dt>3D &amp; environment</dt>
-                <dd>
-                  Kiln · Kenney City Kit Industrial, Factory &amp; Car Kits · Quaternius Downtown City,
-                  Modular Characters, Survival, Nature &amp; Animation Library (CC0)
-                </dd>
-                <dt>UI, VFX &amp; audio</dt>
-                <dd>Kenney UI &amp; Particle Packs · Stylized VFX · CC0 SFX &amp; Ambience</dd>
-                <dt>Fonts</dt>
-                <dd>Fredoka &amp; Nunito (SIL Open Font License)</dd>
-              </dl>
-            </div>
-            <button className="kit kit-cream" onClick={() => setSub('none')}>
-              Back
-            </button>
-          </div>
-        </div>
-      )}
+      {sub === 'credits' && <MovieCredits onClose={() => (play('click'), setSub('none'))} />}
 
       <div className="title-fade" aria-hidden />
     </div>

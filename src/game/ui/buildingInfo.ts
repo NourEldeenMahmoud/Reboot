@@ -4,6 +4,7 @@
  * Pure: reads the world, never changes it.
  */
 import { BUILDING_DOES, BUILDING_IF_STOPPED } from '../content/campPages';
+import { t, tp } from '../i18n';
 import { BALANCE, BUILDING_DEFS, BUILDING_PROFESSION, PROFESSION_META, type BuildingType } from '../sim/defs';
 import type { Building, SettlerJob } from '../sim/types';
 import type { GameWorld } from '../sim/world';
@@ -50,43 +51,47 @@ function storageFull(world: GameWorld): boolean {
 
 export function describeBuilding(world: GameWorld, b: Building): BuildingInfo {
   const def = BUILDING_DEFS[b.type];
-  const base = { does: BUILDING_DOES[b.type], ifStopped: BUILDING_IF_STOPPED[b.type] };
+  const base = {
+    does: t(`library.camp-${b.type}.summary`, undefined, BUILDING_DOES[b.type]),
+    ifStopped: t(`campPage.${b.type}.ifStopped`, undefined, BUILDING_IF_STOPPED[b.type]),
+  };
   if (b.state === 'construction')
-    return { ...base, status: 'building', statusLabel: 'Being built', needs: [], makes: [] };
+    return { ...base, status: 'building', statusLabel: t('binfo.status.building'), needs: [], makes: [] };
   if (b.state === 'damaged')
-    return { ...base, status: 'damaged', statusLabel: 'Broken', needs: [], makes: [] };
+    return { ...base, status: 'damaged', statusLabel: t('binfo.status.damaged'), needs: [], makes: [] };
 
   const needs: Need[] = [];
   const { produced, demand } = world.power;
   if (b.type === 'workshop')
     needs.push({
       icon: 'text',
-      label: 'An order (code)',
+      label: t('binfo.need.order.label'),
       ok: world.workshopHasOrder(b),
-      short: 'No orders',
+      short: t('binfo.need.order.short'),
       recipe: 'Your order',
-      fix: 'No orders. Tell it what to make: craft repair kit.',
+      fix: t('binfo.need.order.fix'),
       action: 'program',
     });
   if (def.powerKw > 0)
     needs.push({
       icon: 'power',
-      label: `Power ${def.powerKw} kW`,
+      label: t('binfo.need.power.label', { kw: def.powerKw }),
       ok: b.powered,
-      short: 'No power',
+      short: t('binfo.need.power.short'),
       recipe: 'Power',
-      fix: `Not enough power (${produced} kW made, ${demand} kW wanted). Build a Solar Array.`,
+      fix: t('binfo.need.power.fix', { produced, demand }),
       action: world.flags.has('bp-solar') ? 'build-solar' : undefined,
     });
   if (def.dependsOn) {
     const dep = BUILDING_DEFS[def.dependsOn];
+    const depLabel = t(`building.${def.dependsOn}.label`, undefined, dep.label);
     needs.push({
       icon: 'water',
-      label: dep.label === 'Water Pump' ? 'Water' : dep.label,
+      label: dep.label === 'Water Pump' ? t('binfo.need.water.label') : depLabel,
       ok: world.dependencyMet(b),
-      short: 'No water',
+      short: t('binfo.need.water.short'),
       recipe: 'Water',
-      fix: `No water. Build a ${dep.label} and make sure it has power.`,
+      fix: t('binfo.need.water.fix', { dep: depLabel }),
       action: world.flags.has('bp-water') ? 'build-water' : undefined,
     });
   }
@@ -94,49 +99,54 @@ export function describeBuilding(world: GameWorld, b: Building): BuildingInfo {
   if (def.jobs > 0 && job) {
     const reqProf = BUILDING_PROFESSION[b.type];
     const profInfo = reqProf ? PROFESSION_META[reqProf] : null;
+    const profLabel = reqProf ? t(`profession.${reqProf}.label`, undefined, profInfo?.label) : '';
     needs.push({
       icon: reqProf ? PROFESSION_ICON[reqProf] : 'people',
-      label: profInfo ? `${profInfo.label} ${b.workers.length}/${def.jobs}` : `Workers ${b.workers.length}/${def.jobs}`,
+      label: profInfo
+        ? t('binfo.need.worker.labelProf', { prof: profLabel, have: b.workers.length, need: def.jobs })
+        : t('binfo.need.worker.labelGen', { have: b.workers.length, need: def.jobs }),
       ok: b.workers.length > 0,
-      short: profInfo ? `No ${profInfo.label}` : 'No worker',
+      short: profInfo ? t('binfo.need.worker.shortProf', { prof: profLabel }) : t('binfo.need.worker.shortGen'),
       recipe: 'Workers',
-      fix: profInfo ? `Needs a ${profInfo.label} (${profInfo.emoji}) to operate.` : 'Nobody works here yet. Give a settler this job.',
+      fix: profInfo
+        ? t('binfo.need.worker.fixProf', { prof: profLabel, emoji: profInfo.emoji })
+        : t('binfo.need.worker.fixGen'),
       action: 'assign-worker',
     });
   }
   if (world.logisticsEnabled() && (b.type === 'farm' || b.type === 'workshop') && !world.isBuildingLit(b)) {
     needs.push({
       icon: 'solar',
-      label: 'Night lighting (50% speed in dark)',
+      label: t('binfo.need.light.label'),
       ok: false,
-      short: '🌙 Dark (50%)',
-      fix: 'Build a Floodlight nearby so workers keep 100% speed at night.',
+      short: t('binfo.need.light.short'),
+      fix: t('binfo.need.light.fix'),
     });
   }
   if (b.type === 'workshop')
     needs.push({
       icon: 'materials',
-      label: '2 Materials per kit',
+      label: t('binfo.need.mats.label'),
       ok: world.totalStock('materials') >= 2,
-      short: 'No Materials',
+      short: t('binfo.need.mats.short'),
       recipe: 'Materials',
-      fix: 'Needs at least 2 Materials in storage. Gather or haul some scrap.',
+      fix: t('binfo.need.mats.fix'),
     });
   if (b.type === 'shelter')
     needs.push({
       icon: 'food',
-      label: 'Food for residents',
+      label: t('binfo.need.food.label'),
       ok: world.totalStock('supplies') > 0,
-      short: 'No Food',
-      fix: 'No Food in storage. Residents will go hungry.',
+      short: t('binfo.need.food.short'),
+      fix: t('binfo.need.food.fix'),
     });
   if (b.type === 'farm' || b.type === 'workshop')
     needs.push({
       icon: 'storage',
-      label: 'Room to store output',
+      label: t('binfo.need.storage.label'),
       ok: !storageFull(world),
-      short: 'Storage full',
-      fix: 'All storage is full. Build a Warehouse or use some stock.',
+      short: t('binfo.need.storage.short'),
+      fix: t('binfo.need.storage.fix'),
       action: world.flags.has('bp-warehouse') ? 'build-warehouse' : undefined,
     });
 
@@ -146,52 +156,54 @@ export function describeBuilding(world: GameWorld, b: Building): BuildingInfo {
   switch (b.type) {
     case 'generator':
     case 'solar':
-      makes.push(`${-def.powerKw} kW of power`);
+      makes.push(t('binfo.makes.power', { kw: -def.powerKw }));
       break;
     case 'substation': {
       const pct =
         world.power.batteryCap > 0 ? Math.round((world.power.batteryStored / world.power.batteryCap) * 100) : 0;
       makes.push(
-        `Stores ${BALANCE.batteryCapacityPerBank} kWh · Grid battery ${pct}% (${BALANCE.batteryRateKwPerBank} kW max)`,
+        t('binfo.makes.battery', {
+          cap: BALANCE.batteryCapacityPerBank,
+          pct,
+          rate: BALANCE.batteryRateKwPerBank,
+        }),
       );
       break;
     }
     case 'farm': {
       const perDay = Math.round(b.workers.length * BALANCE.waterSuppliesPerWorkerPerDay);
-      makes.push(working ? `Food, about ${perDay} a day` : 'Food (stopped)');
+      makes.push(working ? t('binfo.makes.farmOn', { perDay }) : t('binfo.makes.farmOff'));
       break;
     }
     case 'workshop': {
       const perDay = b.workers.length * BALANCE.workshopKitsPerWorkerPerDay;
-      makes.push(working ? `Repair Kits, about ${perDay} a day` : 'Repair Kits (stopped)');
+      makes.push(working ? t('binfo.makes.workshopOn', { perDay }) : t('binfo.makes.workshopOff'));
       break;
     }
     case 'water': {
       const farms = world.buildings.filter((x) => x.type === 'farm' && x.state === 'operational').length;
-      makes.push(
-        farms > 0 ? `Water for ${farms} Hydro Farm${farms > 1 ? 's' : ''}` : 'Water (no farm uses it yet)',
-      );
+      makes.push(farms > 0 ? tp('binfo.makes.waterOn', farms) : t('binfo.makes.waterOff'));
       break;
     }
     case 'shelter': {
       const living = world.settlers.filter((s) => s.homeId === b.id).length;
-      makes.push(`Beds: ${living}/${def.housing} used`);
+      makes.push(t('binfo.makes.beds', { used: living, total: def.housing }));
       break;
     }
     case 'hub':
     case 'warehouse': {
       const used = Object.values(b.stock).reduce((a, n) => a + n, 0);
-      makes.push(`Storage: ${used}/${def.storage} used`);
+      makes.push(t('binfo.makes.storage', { used, total: def.storage }));
       break;
     }
     case 'comms':
-      makes.push('Radio messages between machines');
+      makes.push(t('binfo.makes.comms'));
       break;
     case 'lamp':
-      makes.push(b.switchedOff ? 'Switched OFF by code (0 kW)' : 'Wide warm floodlight (100% night speed nearby)');
+      makes.push(b.switchedOff ? t('binfo.makes.lampOff') : t('binfo.makes.lampOn'));
       break;
     case 'garage':
-      makes.push('Scout Buggy upgrades (Turbo, Trunk, Lights)');
+      makes.push(t('binfo.makes.garage'));
       break;
   }
 
@@ -203,16 +215,26 @@ export function describeBuilding(world: GameWorld, b: Building): BuildingInfo {
       (x) => x.type === 'farm' && x.state === 'operational' && x.powered && x.workers.length > 0 && pumpOn,
     );
     chain = [
-      { label: 'Power', icon: 'power', ok: gen && produced >= 0, here: false },
-      { label: 'Water Pump', icon: 'water', ok: pumpOn, here: b.type === 'water' },
-      { label: 'Hydro Farm', icon: 'food', ok: farmOn, here: b.type === 'farm' },
+      { label: t('binfo.chain.power'), icon: 'power', ok: gen && produced >= 0, here: false },
+      {
+        label: t('building.water.label', undefined, 'Water Pump'),
+        icon: 'water',
+        ok: pumpOn,
+        here: b.type === 'water',
+      },
+      {
+        label: t('building.farm.label', undefined, 'Hydro Farm'),
+        icon: 'food',
+        ok: farmOn,
+        here: b.type === 'farm',
+      },
     ];
   }
 
   return {
     ...base,
     status: why ? 'stopped' : 'working',
-    statusLabel: why ? 'Stopped' : 'Working',
+    statusLabel: why ? t('binfo.status.stopped') : t('binfo.status.working'),
     needs,
     makes,
     why,

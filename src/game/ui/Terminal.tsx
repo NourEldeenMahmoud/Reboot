@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { formatValue, hasErrors, type Diagnostic } from '../../script';
 import { play } from '../audio/sfx';
+import { t as translate, tp, useI18n } from '../i18n';
 import { RESOURCE_LABEL } from '../sim/defs';
 import type { Machine, Program } from '../sim/types';
 import type { GameWorld } from '../sim/world';
@@ -157,13 +158,10 @@ const CODING_LESSONS: Record<string, CodingLesson> = {
 
 function explainRuntimeError(message: string): string {
   const m = message.toLowerCase();
-  if (m.includes('full'))
-    return 'Why: The Hub’s storage is full. Fix: Add "if hub is not full:" before "drop all", or build a Warehouse.';
-  if (m.includes('empty') || m.includes('carrying') || m.includes('nothing'))
-    return 'Why: Cart-1 tried to unload or pick up when nothing was there. Fix: Check the order (go to scrap pile → pick up → go to hub → drop all).';
-  if (m.includes('place') || m.includes('where'))
-    return 'Why: That place name was not found. Fix: Use an exact name like "scrap pile", "east scrap pile", or "hub".';
-  return 'Tip: Check the highlighted red line above, fix it, then press Run again.';
+  if (m.includes('full')) return translate('term.err.full');
+  if (m.includes('empty') || m.includes('carrying') || m.includes('nothing')) return translate('term.err.empty');
+  if (m.includes('place') || m.includes('where')) return translate('term.err.place');
+  return translate('term.err.default');
 }
 
 /** The Library page that explains a runtime error, if the player has it. */
@@ -247,6 +245,7 @@ function learnedCompletions(world: GameWorld) {
 }
 
 export function Terminal({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const machineId = useGame((s) => s.terminalMachineId);
   const version = useGame((s) => s.version);
   const rewindIndex = useGame((s) => s.rewindIndex);
@@ -284,9 +283,7 @@ export function Terminal({ world }: { world: GameWorld }) {
       : null;
   const switchMode = (toText: boolean) => {
     if (!toText && program && !sourceToCards(program.source)) {
-      useGame
-        .getState()
-        .toast('This code uses words the cards can’t show yet. Keep editing it as text.', 'info');
+      useGame.getState().toast(t('term.cardsCantShow'), 'info');
       return;
     }
     useGame.setState({ codeTextMode: toText });
@@ -297,7 +294,7 @@ export function Terminal({ world }: { world: GameWorld }) {
       {toolboxOpen && textMode && program && !program.readOnly && (
         <Toolbox world={world} context="machine" onInsert={editorInsert} />
       )}
-      <aside className="terminal" aria-label={`${machine.name} code`}>
+      <aside className="terminal" aria-label={t('term.aria', { name: machine.name })}>
         <TerminalHeader world={world} machine={machine} program={program} />
         {program && !program.readOnly && (
           <LessonCoach
@@ -316,7 +313,7 @@ export function Terminal({ world }: { world: GameWorld }) {
           />
         )}
         {showModeTabs && (
-          <div className="mode-tabs" role="tablist" aria-label="IDE view">
+          <div className="mode-tabs" role="tablist" aria-label={t('term.ideViewAria')}>
             {showCardsTab && (
               <button
                 type="button"
@@ -328,7 +325,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                   switchMode(false);
                 }}
               >
-                <Icon name="programs" size={18} /> Cards
+                <Icon name="programs" size={18} /> {t('term.tabCards')}
               </button>
             )}
             <button
@@ -342,7 +339,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                 else play('click');
               }}
             >
-              <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
+              <Icon name="text" size={18} /> {showCardsTab ? t('term.tabEditText') : t('term.tabCode')}
             </button>
             {showHubTab && (
               <button
@@ -355,7 +352,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                   play('click');
                 }}
               >
-                <Icon name="hub" size={18} /> Ask HUB
+                <Icon name="hub" size={18} /> {t('term.tabAskHub')}
               </button>
             )}
           </div>
@@ -388,7 +385,7 @@ export function Terminal({ world }: { world: GameWorld }) {
           </>
         ) : (
           <div className="term-empty">
-            <p>{machine.name} has no program yet.</p>
+            <p>{t('term.noProgramYet', { name: machine.name })}</p>
             <ProgramPicker world={world} machine={machine} />
           </div>
         )}
@@ -406,6 +403,7 @@ function TerminalHeader({
   machine: Machine;
   program?: Program;
 }) {
+  const { t } = useI18n();
   const close = () => {
     closeTerminal();
     play('click');
@@ -421,13 +419,13 @@ function TerminalHeader({
       scope: 'machine',
       isTemplate: false,
     });
-    useGame.getState().toast(`Saved "${program.name}" to Script Vault.`, 'good');
+    useGame.getState().toast(t('term.savedToVault', { name: program.name }), 'good');
     useGame.getState().bump();
     play('click');
   };
   const saveAs = () => {
     if (!program || program.readOnly) return;
-    const name = window.prompt('Save script as:', `${program.name} copy`);
+    const name = window.prompt(t('term.saveScriptPrompt'), `${program.name} copy`);
     if (!name || !name.trim()) return;
     program.name = name.trim();
     program.isTemplate = false;
@@ -437,7 +435,7 @@ function TerminalHeader({
       scope: 'machine',
       isTemplate: false,
     });
-    useGame.getState().toast(`Saved "${program.name}" to Script Vault.`, 'good');
+    useGame.getState().toast(t('term.savedToVault', { name: program.name }), 'good');
     useGame.getState().bump();
     play('click');
   };
@@ -448,10 +446,10 @@ function TerminalHeader({
           <span className={`state-dot sd-${machine.state}`} />
           <div>
             <strong>{machine.name}</strong>
-            <small>{STATE_LABEL[machine.state]}</small>
+            <small>{t(`sim.machineState.${machine.state}`, undefined, STATE_LABEL[machine.state])}</small>
           </div>
         </div>
-        <button className="kit-sq kit-rust" onClick={close} aria-label="Close code panel" title="Close (Esc)">
+        <button className="kit-sq kit-rust" onClick={close} aria-label={t('term.closeCodeAria')} title={t('panel.closeEsc')}>
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -460,13 +458,13 @@ function TerminalHeader({
           <ProgramPicker world={world} machine={machine} />
           <div className="term-save-bar">
             <span className={`save-pill ${saved ? 'is-saved' : 'is-unsaved'}`}>
-              {saved ? 'Saved' : 'Unsaved'}
+              {saved ? t('term.saved') : t('term.unsaved')}
             </span>
             <button type="button" className="kit kit-cream kit-sm" onClick={saveNow}>
-              Save
+              {t('term.save')}
             </button>
             <button type="button" className="kit kit-cream kit-sm" onClick={saveAs}>
-              Save As
+              {t('term.saveAs')}
             </button>
           </div>
         </div>
@@ -476,6 +474,7 @@ function TerminalHeader({
 }
 
 function ProgramPicker({ world, machine }: { world: GameWorld; machine: Machine }) {
+  const { t } = useI18n();
   const programs = world.programs.filter((p) => !p.readOnly);
   const haulers = world.machines.filter((m) => m.state !== 'broken' && m.state !== 'malfunction');
   const groupUnlocked = world.library.has('group-programs');
@@ -483,7 +482,7 @@ function ProgramPicker({ world, machine }: { world: GameWorld; machine: Machine 
   const onChange = (value: string) => {
     if (value === '__new') {
       const p = world.addProgram(
-        `Program ${world.programs.length + 1}`,
+        t('term.newProgramName', { n: world.programs.length + 1 }),
         'go to scrap pile\npick up materials\ngo to hub\ndrop all\n',
         [],
       );
@@ -499,28 +498,28 @@ function ProgramPicker({ world, machine }: { world: GameWorld; machine: Machine 
     for (const m of haulers)
       if (m.programId !== machine.programId) world.assignProgram(m.id, machine.programId);
     world.flags.add('group_program');
-    useGame.getState().toast(`All ${haulers.length} haulers now share this program.`, 'good');
+    useGame.getState().toast(t('term.allHaulersToast', { count: haulers.length }), 'good');
     useGame.getState().bump();
   };
   return (
     <div className="term-program">
-      <select value={current} onChange={(e) => onChange(e.target.value)} aria-label="Program">
-        {!current && <option value="">Choose a program…</option>}
+      <select value={current} onChange={(e) => onChange(e.target.value)} aria-label={t('term.programAria')}>
+        {!current && <option value="">{t('term.chooseProgram')}</option>}
         {programs.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
-            {p.machineIds.length > 1 ? ` (${p.machineIds.length} machines)` : ''}
+            {p.machineIds.length > 1 ? t('term.machinesCount', { count: p.machineIds.length }) : ''}
           </option>
         ))}
-        <option value="__new">+ New program</option>
+        <option value="__new">{t('term.newProgramOpt')}</option>
       </select>
       {groupUnlocked && haulers.length > 1 && machine.programId && (
         <button
           className="kit kit-cream kit-sm"
           onClick={assignAll}
-          title="Every working hauler runs this program"
+          title={t('term.allHaulersTitle')}
         >
-          All haulers
+          {t('term.allHaulersBtn')}
         </button>
       )}
     </div>
@@ -551,6 +550,7 @@ function LessonCoach({
   coach: CardCoach | null;
   onInsertHint: (hintLine: string) => void;
 }) {
+  const { t } = useI18n();
   const director = useGame((s) => s.director);
   const [whyOpen, setWhyOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -574,7 +574,7 @@ function LessonCoach({
       }}
       aria-expanded={whyOpen}
     >
-      Why?
+      {t('term.whyBtn')}
     </button>
   );
 
@@ -589,7 +589,7 @@ function LessonCoach({
         }}
       >
         <Icon name="library" size={16} />
-        <span>Docs &amp; Examples</span>
+        <span>{t('term.docsExamples')}</span>
       </button>
     ) : null;
 
@@ -602,22 +602,20 @@ function LessonCoach({
         onClick={() => {
           if (nextHintIdx !== -1) onInsertHint(hints[nextHintIdx]);
         }}
-        title={
-          nextHintIdx === -1
-            ? 'All hints added to your code'
-            : 'Insert a helpful # comment hint into your code'
-        }
+        title={nextHintIdx === -1 ? t('term.allHintsAddedTitle') : t('term.insertHintTitle')}
       >
         <Icon name="hint" size={16} />
         <span>
           {nextHintIdx === -1
-            ? `All hints added (${hints.length}/${hints.length})`
+            ? t('term.allHintsAdded', { total: hints.length })
             : hintsUsed === 0
-              ? 'Hint'
-              : `Next Hint (${hintsUsed}/${hints.length})`}
+              ? t('term.hintBtn')
+              : t('term.nextHintBtn', { used: hintsUsed, total: hints.length })}
         </span>
       </button>
     ) : null;
+
+  const badgeText = objId ? t(`codingLesson.${objId}.badge`, undefined, lesson?.badge ?? 'COACH') : 'COACH';
 
   if (coach) {
     return (
@@ -626,14 +624,14 @@ function LessonCoach({
         aria-live="polite"
       >
         <div className="coach-head-row">
-          <small className="coach-badge">{lesson?.badge ?? 'COACH'}</small>
+          <small className="coach-badge">{badgeText}</small>
           <button
             type="button"
             className="coach-collapse-btn"
             onClick={() => setCollapsed((c) => !c)}
             aria-expanded={!collapsed}
           >
-            {collapsed ? 'Show tip ▾' : 'Hide tip ▴'}
+            {collapsed ? t('term.showTip') : t('term.hideTip')}
           </button>
         </div>
         {!collapsed && (
@@ -669,31 +667,31 @@ function LessonCoach({
     );
   }
 
-  if (!lesson) return null;
+  if (!lesson || !objId) return null;
   return (
     <div className={`term-coach ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="coach-head-row">
-        <small className="coach-badge">{lesson.badge}</small>
+        <small className="coach-badge">{t(`codingLesson.${objId}.badge`, undefined, lesson.badge)}</small>
         <button
           type="button"
           className="coach-collapse-btn"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
         >
-          {collapsed ? 'Show tip ▾' : 'Hide tip ▴'}
+          {collapsed ? t('term.showTip') : t('term.hideTip')}
         </button>
       </div>
       {!collapsed && (
         <>
           <div className="coach-line">
-            <p>{lesson.goal}</p>
+            <p>{t(`codingLesson.${objId}.goal`, undefined, lesson.goal)}</p>
             {whyButton}
           </div>
           {whyOpen && (
             <div className="coach-why-text">
-              <p>{lesson.problem}</p>
-              <p>{lesson.concept}</p>
-              <p className="coach-syntax">{lesson.syntaxTip}</p>
+              <p>{t(`codingLesson.${objId}.problem`, undefined, lesson.problem)}</p>
+              <p>{t(`codingLesson.${objId}.concept`, undefined, lesson.concept)}</p>
+              <p className="coach-syntax">{t(`codingLesson.${objId}.syntaxTip`, undefined, lesson.syntaxTip)}</p>
             </div>
           )}
           {(docsButton || hintButton) && (
@@ -721,6 +719,7 @@ function CodePane({
   version: number;
   rewindIndex: number | null;
 }) {
+  const { t } = useI18n();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const assistantLine = useGame((s) => s.assistantHighlightLine);
@@ -873,12 +872,13 @@ function CodePane({
     <div className="term-code">
       {program.readOnly && (
         <div className="term-note term-legacy">
-          <strong>Old MERIDIAN code</strong> · read only
+          <strong>{t('term.legacyCode')}</strong>
+          {t('term.readOnlyTag')}
         </div>
       )}
       {!program.readOnly && (
-        <div className="term-snippets" aria-label="Quick code snippets">
-          <span className="snip-label">Learned:</span>
+        <div className="term-snippets" aria-label={t('term.snippetsAria')}>
+          <span className="snip-label">{t('term.learnedLabel')}</span>
           {snippets.map((s) => (
             <button
               key={s.label}
@@ -894,35 +894,33 @@ function CodePane({
               useGame.setState({ toolboxOpen: !useGame.getState().toolboxOpen });
               play('click');
             }}
-            title="Every command and code word you can use"
+            title={t('term.toolboxTitle')}
           >
-            Toolbox
+            {t('term.toolbox')}
           </button>
         </div>
       )}
       <div className="term-editor" ref={host} />
       <div className="term-status">
         {program.readOnly ? (
-          <span className="ts-warn">Read only: this is the program the hauler is still following.</span>
+          <span className="ts-warn">{t('term.readOnlyMsg')}</span>
         ) : diagInfo.firstError ? (
           <div className="term-err-box">
             <strong>
-              Syntax error on line {diagInfo.firstError.line}: {diagInfo.firstError.message}
+              {t('term.syntaxError', { line: diagInfo.firstError.line, msg: diagInfo.firstError.message })}
             </strong>
             <div className="term-err-actions">
               {diagInfo.firstError.fix && (
                 <button className="kit kit-amber kit-sm" onClick={() => applyQuickFix(diagInfo.firstError!)}>
-                  Fix: {diagInfo.firstError.fix.label}
+                  {t('term.fixPrefix', { label: diagInfo.firstError.fix.label })}
                 </button>
               )}
-              {diagInfo.errors > 1 && <small>+{diagInfo.errors - 1} more issue(s) to fix.</small>}
+              {diagInfo.errors > 1 && <small>{t('term.moreIssues', { count: diagInfo.errors - 1 })}</small>}
             </div>
           </div>
         ) : err ? (
           <div className="term-err-box">
-            <strong>
-              Stopped on line {err.line}: {err.message}
-            </strong>
+            <strong>{t('term.stoppedOnLine', { line: err.line, msg: err.message })}</strong>
             <small>{explainRuntimeError(err.message)}</small>
             {pageForError(world, err.message) && (
               <button
@@ -932,18 +930,16 @@ function CodePane({
                   play('click');
                 }}
               >
-                <Icon name="library" size={16} /> Learn why
+                <Icon name="library" size={16} /> {t('term.learnWhy')}
               </button>
             )}
           </div>
         ) : stale ? (
-          <span className="ts-warn">You changed the code. Press Run to use the new version.</span>
+          <span className="ts-warn">{t('term.changedCodeWarn')}</span>
         ) : diagInfo.warnings > 0 ? (
-          <span className="ts-warn">
-            Ready to run, with {diagInfo.warnings} suggestion{diagInfo.warnings > 1 ? 's' : ''}.
-          </span>
+          <span className="ts-warn">{tp('term.readyWithWarnings', diagInfo.warnings)}</span>
         ) : (
-          <span className="ts-ok">Ready to run.</span>
+          <span className="ts-ok">{t('term.readyToRun')}</span>
         )}
       </div>
     </div>
@@ -961,6 +957,7 @@ function Controls({
   program: Program;
   pulseRun?: boolean;
 }) {
+  const { t } = useI18n();
   const rt = machine.runtime;
   const running = machine.state === 'running' && rt && !rt.finished;
   const canRun = !program.readOnly && machine.state !== 'broken' && machine.state !== 'malfunction';
@@ -970,12 +967,7 @@ function Controls({
     if (!res.ok) {
       useGame
         .getState()
-        .toast(
-          hasErrors(res.diagnostics)
-            ? 'Fix the highlighted lines first.'
-            : 'This machine cannot run right now.',
-          'warn',
-        );
+        .toast(hasErrors(res.diagnostics) ? t('term.fixHighlightedToast') : t('term.cannotRunToast'), 'warn');
       play('error');
       return;
     }
@@ -1015,27 +1007,27 @@ function Controls({
     play('click');
   };
   return (
-    <div className="term-controls" role="toolbar" aria-label="Program controls">
+    <div className="term-controls" role="toolbar" aria-label={t('term.controlsAria')}>
       <button
         className={`kit kit-teal run-btn ${pulseRun && !running ? 'is-coach' : ''}`}
         onClick={run}
         disabled={!canRun}
-        title="Run from the first line"
+        title={t('term.runTitle')}
       >
         <Icon name={running ? 'repeat' : 'play'} size={20} />
-        {running ? 'Restart' : 'Run'}
+        {running ? t('term.restart') : t('term.run')}
       </button>
-      <button className="kit kit-cream" onClick={togglePause} title="Pause or resume the world (Space)">
+      <button className="kit kit-cream" onClick={togglePause} title={t('term.pauseTitle')}>
         <Icon name={paused ? 'play' : 'pause'} size={18} />
-        {paused ? 'Resume' : 'Pause'}
+        {paused ? t('term.resume') : t('term.pause')}
       </button>
-      <button className="kit kit-cream" onClick={step} disabled={!canRun} title="Run one line, then pause">
+      <button className="kit kit-cream" onClick={step} disabled={!canRun} title={t('term.stepTitle')}>
         <Icon name="step" size={18} />
-        Step
+        {t('term.step')}
       </button>
-      <button className="kit kit-cream" onClick={stop} disabled={!rt} title="Stop this machine">
+      <button className="kit kit-cream" onClick={stop} disabled={!rt} title={t('term.stopTitle')}>
         <Icon name="stop" size={18} />
-        Stop
+        {t('term.stop')}
       </button>
     </div>
   );
@@ -1050,6 +1042,7 @@ function Watch({
   machine: Machine;
   rewindIndex: number | null;
 }) {
+  const { t } = useI18n();
   const rt = machine.runtime;
   const history = rt?.history ?? [];
   const entry = rewindIndex !== null ? history[rewindIndex] : undefined;
@@ -1074,31 +1067,32 @@ function Watch({
   };
 
   return (
-    <section className="term-watch" aria-label="Watch">
+    <section className="term-watch" aria-label={t('term.watch.aria')}>
       <div className="watch-grid">
         <div>
-          <label>Line</label>
+          <label>{t('term.watch.line')}</label>
           <b>{entry ? entry.line : rt?.currentLine || '–'}</b>
         </div>
         <div>
-          <label>Cargo</label>
+          <label>{t('term.watch.cargo')}</label>
           <b>
-            {cargo}/{machine.capacity} {cargoKind ? RESOURCE_LABEL[cargoKind] : ''}
+            {cargo}/{machine.capacity}{' '}
+            {cargoKind ? t(`resource.${cargoKind}`, undefined, RESOURCE_LABEL[cargoKind]) : ''}
           </b>
         </div>
         <div>
-          <label>Heading to</label>
+          <label>{t('term.watch.headingTo')}</label>
           <b>{target ?? '–'}</b>
         </div>
         <div>
-          <label>Trips</label>
+          <label>{t('term.watch.trips')}</label>
           <b>{machine.stats.trips}</b>
         </div>
       </div>
       {vars.length > 0 && (
         <div className="watch-vars">
           {vars.map(([k, v]) => (
-            <span key={k} className="var-chip">
+            <span key={k} className="var-chip" dir="ltr">
               {k} = <b>{v}</b>
             </span>
           ))}
@@ -1107,7 +1101,9 @@ function Watch({
       {history.length > 1 && (
         <div className="rewind">
           <label htmlFor="rewind-slider">
-            Rewind {entry ? `· step ${rewindIndex! + 1} of ${history.length}` : '· live'}
+            {entry
+              ? t('term.watch.rewindStep', { step: rewindIndex! + 1, total: history.length })
+              : t('term.watch.rewindLive')}
           </label>
           <input
             id="rewind-slider"
@@ -1119,15 +1115,15 @@ function Watch({
           />
         </div>
       )}
-      <ol className="history" ref={listRef} aria-label="Recent lines">
+      <ol className="history" ref={listRef} aria-label={t('term.watch.recentAria')}>
         {(entry ? [entry] : recent).map((h) => (
           <li key={h.seq}>
             <span className="h-line">{h.line}</span>
-            <code className="h-code">{sourceLines[h.line - 1]?.trim() ?? ''}</code>
+            <code className="h-code" dir="ltr">{sourceLines[h.line - 1]?.trim() ?? ''}</code>
             {h.result !== 'done' && <span className="h-result">{h.result}</span>}
           </li>
         ))}
-        {history.length === 0 && <li className="muted">Run or Step the program to see each line here.</li>}
+        {history.length === 0 && <li className="muted">{t('term.watch.empty')}</li>}
       </ol>
     </section>
   );

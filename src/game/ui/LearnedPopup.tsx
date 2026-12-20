@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { play } from '../audio/sfx';
 import { libraryEntry, pageOpen } from '../content/library';
+import { useI18n } from '../i18n';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
 import { openLibrary } from './actions';
@@ -29,6 +30,7 @@ const LEARNED_PAGE: Record<string, string> = {
  * fixed-corner notification. Never shows two discovery/unlock overlays at once.
  */
 export function DiscoveryToast({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   useGame((s) => s.version);
   const cinematic = useGame((s) => s.cinematic);
   const minigame = useGame((s) => s.minigame);
@@ -67,16 +69,18 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
 
   if (mode === 'learned' && learnedKey) {
     const l = LEARNED[learnedKey];
+    const word = t(`learned.${learnedKey}.word`, undefined, l.word);
+    const text = t(`learned.${learnedKey}.text`, undefined, l.text);
     const page = LEARNED_PAGE[learnedKey];
     return (
-      <div className="learned-backdrop" role="dialog" aria-modal="true" aria-label={`New concept: ${l.word}`}>
+      <div className="learned-backdrop" role="dialog" aria-modal="true" aria-label={t('learned.aria', { word })}>
         <div className="learned-pop card">
           <span className="learned-star">
             <Icon name="star" size={32} />
           </span>
-          <small>New Concept Learned</small>
-          <h2>{l.word}</h2>
-          <p>{l.text}</p>
+          <small>{t('learned.kicker')}</small>
+          <h2>{word}</h2>
+          <p>{text}</p>
           <div className="learned-actions">
             {page && pageOpen(world, page) && (
               <button
@@ -86,11 +90,11 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
                   openLibrary(page, true);
                 }}
               >
-                Open in Library
+                {t('learned.openLibrary')}
               </button>
             )}
             <button className="kit kit-teal" onClick={dismiss}>
-              Got it
+              {t('learned.gotIt')}
             </button>
           </div>
         </div>
@@ -99,14 +103,15 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
   }
 
   if (mode === 'unlock' && unlockEntry) {
+    const title = t(`library.${unlockEntry.id}.title`, undefined, unlockEntry.title);
     return (
-      <aside className="discovery-toast card" role="status" aria-label={`Unlocked: ${unlockEntry.title}`}>
+      <aside className="discovery-toast card" role="status" aria-label={t('learned.unlockAria', { title })}>
         <span className="discovery-icon">
           <Icon name="library" size={28} />
         </span>
         <div className="discovery-body">
-          <small className="label">New in your Library</small>
-          <b>{unlockEntry.title}</b>
+          <small className="label">{t('learned.newInLibrary')}</small>
+          <b>{title}</b>
         </div>
         <div className="discovery-actions">
           <button
@@ -116,10 +121,10 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
               openLibrary(unlockEntry.id);
             }}
           >
-            Open
+            {t('learned.open')}
           </button>
-          <button className="kit kit-teal" onClick={dismiss} aria-label="Dismiss">
-            Got it
+          <button className="kit kit-teal" onClick={dismiss} aria-label={t('learned.dismiss')}>
+            {t('learned.gotIt')}
           </button>
         </div>
       </aside>

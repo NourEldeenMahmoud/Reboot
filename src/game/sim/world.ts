@@ -13,6 +13,7 @@ import {
   type Value,
 } from '../../script';
 import { GridPathfinder, type WalkableGridData } from '../../sim/pathfinding';
+import { t } from '../i18n';
 import { noteCodeAttempt, noteRuntimeError } from '../report/learningJournal';
 import { BALANCE, BUILDING_DEFS, RESOURCES, type BuildingType } from './defs';
 import type {
@@ -707,12 +708,12 @@ export class GameWorld {
     if (this.roverUpgrades[kind]) return false;
     const cost = 12;
     if (this.totalStock('materials') < cost) {
-      this.toast(`Need ${cost} Materials for this upgrade.`, 'warn');
+      this.toast(t('world.toast.upgradeNeedMaterials', { cost }), 'warn');
       return false;
     }
     this.withdraw('materials', cost);
     this.roverUpgrades[kind] = true;
-    this.toast(`Scout Buggy upgraded: ${kind.toUpperCase()}!`, 'good');
+    this.toast(t('world.toast.buggyUpgraded', { kind: kind.toUpperCase() }), 'good');
     this.addLog('Garage', 'building', `Installed Scout Buggy ${kind} upgrade.`, 'info');
     return true;
   }
@@ -848,7 +849,7 @@ export class GameWorld {
   placeConstruction(type: BuildingType, x: number, z: number, rotDeg: number): Building | null {
     if (!this.canPlace(type, x, z, rotDeg).ok) return null;
     const b = this.addBuilding(type, x, z, rotDeg, 'construction');
-    this.toast(`${BUILDING_DEFS[type].label} site placed: needs ${b.required} Materials.`, 'info');
+    this.toast(t('world.toast.sitePlaced', { label: t(`building.${type}.label`, undefined, BUILDING_DEFS[type].label), required: b.required }), 'info');
     return b;
   }
 
@@ -883,7 +884,7 @@ export class GameWorld {
       }
     }
     this.emit({ type: 'repaired', x: b.x, z: b.z, label: def.label });
-    this.toast(`Moved ${def.label}.`, 'good');
+    this.toast(t('world.toast.moved', { label: t(`building.${b.type}.label`, undefined, def.label) }), 'good');
     return { ok: true };
   }
 
@@ -1714,7 +1715,7 @@ export class GameWorld {
       b.state = 'operational';
       b.progress = 1;
       this.emit({ type: 'construction-done', buildingId: b.id });
-      this.toast(`${def.label} complete!`, 'good');
+      this.toast(t('world.toast.complete', { label: t(`building.${b.type}.label`, undefined, def.label) }), 'good');
       this.assignHomes();
       this.updatePower();
     }
@@ -3213,7 +3214,7 @@ export class GameWorld {
         } else {
           if (!s.hungry && buffered) {
             this.skipInterrupt = 'Stopped: Food ran out!';
-            this.toast('Hungry! Haul Food from Hydro Farm or build another Farm.', 'warn');
+            this.toast(t('world.toast.hungry'), 'warn');
             this.addLog('Camp', 'system', 'Food empty in storage — settlers are hungry!', 'warn');
           }
           s.hungry = true;
@@ -3238,7 +3239,7 @@ export class GameWorld {
     // A radio signal is waiting tonight: say so once (and stop fast-forward so the player can decode it).
     if (this.radioSignalReady() && this.radioAnnounced !== this.nightId()) {
       this.radioAnnounced = this.nightId();
-      this.toast('📻 A radio signal is coming in! Open the Comm Tower to decode it.', 'good');
+      this.toast(t('world.toast.radioSignal'), 'good');
       this.skipInterrupt ??= 'Stopped: a radio signal is coming in.';
     }
 
@@ -3272,7 +3273,7 @@ export class GameWorld {
               reason: 'Left due to food shortage',
             });
             this.addLog('Camp', 'system', `${leaver.name} (${leaver.profession}) left — no Food!`, 'warn');
-            this.toast(`${leaver.name} left because Food ran out!`, 'warn');
+            this.toast(t('world.toast.leftFood', { name: leaver.name }), 'warn');
             this.skipInterrupt = `Stopped: ${leaver.name} left the camp.`;
           }
         }
@@ -3348,8 +3349,8 @@ export class GameWorld {
       this.searchHinted.add(poi.id);
       this.toast(
         this.scout()
-          ? `Only Nadia can search here. Order her: nadia.explore("${poi.code}")`
-          : 'Something is out here… a scout could search it.',
+          ? t('world.toast.onlyNadia', { code: poi.code })
+          : t('world.toast.scoutCouldSearch'),
         'info',
       );
     }
@@ -3489,7 +3490,7 @@ export class GameWorld {
           const text = req.text ?? '';
           world.ordersSaid.push(text);
           if (world.ordersSaid.length > 8) world.ordersSaid.shift();
-          world.toast(`🗣️ ${text}`, 'info');
+          world.toast(t('world.toast.say', { text }), 'info');
           world.addLog('Nadia orders', 'system', text, 'info');
           return { ok: true };
         }
@@ -3566,8 +3567,8 @@ export class GameWorld {
     s.status = `Exploring: ${site.name}${this.scoutVehicle ? ' (driving)' : ''}`;
     this.toast(
       this.scoutVehicle
-        ? `🚙 Same order: Nadia took the Scout Truck to the ${site.name}.`
-        : `🔦 Nadia set off on foot to the ${site.name}.`,
+        ? t('world.toast.nadiaDriving', { name: site.name })
+        : t('world.toast.nadiaFoot', { name: site.name }),
       'info',
     );
     return { ok: true, value: '' };
@@ -3622,9 +3623,9 @@ export class GameWorld {
     if (trip.bring && trip.carry > 0) {
       this.depositAnywhere(trip.bring, trip.carry);
       this.flags.add('nadia_brought');
-      this.toast(`🔦 Nadia is back with ${trip.carry} ${trip.bring === 'materials' ? 'Materials' : 'Food'}.`, 'good');
+      this.toast(t('world.toast.nadiaBackCargo', { carry: trip.carry, resource: t(trip.bring === 'materials' ? 'res.materials' : 'res.food') }), 'good');
     } else {
-      this.toast(`🔦 Nadia is back. Found: ${this.scoutFound}.`, 'info');
+      this.toast(t('world.toast.nadiaBackFound', { found: this.scoutFound }), 'info');
     }
     s.carrying = null;
     this.scoutTrip = null;
@@ -3661,7 +3662,7 @@ export class GameWorld {
     this.withdraw('repairKits', repairKits);
     this.scoutVehicle = true;
     this.flags.add('scout_vehicle');
-    this.toast('🚙 Scout Truck built! Nadia drives now: 3x faster, and she can reach the far valley.', 'good');
+    this.toast(t('world.toast.scoutTruckBuilt'), 'good');
     return { ok: true };
   }
 
@@ -3675,17 +3676,17 @@ export class GameWorld {
       this.flags.add('mechanic_unlocked');
       this.addSettler('Jules', 'settler', 'p3-mechanic-punk', poi.x, poi.z, true, 'mechanic');
       this.addLog('Exploration', 'system', `Discovered ${poi.name}! Mechanic Jules joined & Garage unlocked!`, 'info');
-      this.toast(`Discovered ${poi.name}! Mechanic Jules joined & Garage unlocked!`, 'good');
+      this.toast(t('world.toast.discoveredGarage', { name: poi.name }), 'good');
     } else if (poi.reward === 'scrap-large') {
       const n = this.addNode(poi.name.toLowerCase(), 'materials', poi.x, poi.z, 48, 0);
       n.size = 'large';
       this.addLog('Exploration', 'system', `Discovered ${poi.name}: 48 Materials to haul.`, 'info');
-      this.toast(`Discovered ${poi.name} (48 Materials)!`, 'good');
+      this.toast(t('world.toast.discoveredMaterials', { name: poi.name }), 'good');
     } else {
       const amount = poi.needsVehicle ? 80 : 36;
       this.addNode(poi.name.toLowerCase(), 'supplies', poi.x, poi.z, amount, 0);
       this.addLog('Exploration', 'system', `Discovered ${poi.name}: ${amount} Food to haul.`, 'info');
-      this.toast(`Discovered ${poi.name} (${amount} Food)!`, 'good');
+      this.toast(t('world.toast.discoveredFood', { name: poi.name, amount }), 'good');
     }
   }
 
@@ -3753,7 +3754,7 @@ export class GameWorld {
     }
     this.dawnArrivals.push(spec);
     this.addLog('Radio Tower', 'system', `Signal decoded: ${spec.name} (${sig.profession}) walks in at dawn.`, 'info');
-    this.toast(`📻 ${spec.name} the ${sig.profession} heard you. Arrives at dawn!`, 'good');
+    this.toast(t('world.toast.radioArrives', { name: spec.name, profession: t(`profession.${sig.profession}`, undefined, sig.profession) }), 'good');
     return { newcomerName: spec.name, profession: sig.profession, firstTime };
   }
 

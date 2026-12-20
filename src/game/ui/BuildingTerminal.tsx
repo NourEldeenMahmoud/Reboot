@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import type { Diagnostic } from '../../script';
 import { assistantEnabled } from '../assistant/assistantBridge';
 import { play } from '../audio/sfx';
+import { t, useI18n } from '../i18n';
 import { AssistantChatBody } from './AssistantPanel';
 import { BUILDING_DEFS, type BuildingType } from '../sim/defs';
 import type { Building } from '../sim/types';
@@ -83,6 +84,7 @@ function asksToCraft(doc: string): boolean {
 
 /** Unified code terminal for programmable buildings (Workshop, Hydro Farm, Floodlight, Water Pump). */
 export function BuildingTerminal({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const buildingId = useGame((s) => s.terminalBuildingId);
   useGame((s) => s.version);
   const assistantLine = useGame((s) => s.assistantHighlightLine);
@@ -241,66 +243,72 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
   const saveNow = () => {
     saveToVault({ id: `bld-${b.id}`, name: bScriptName, source: doc, scope: 'building', isTemplate: false });
-    useGame.getState().toast(`Saved "${bScriptName}" to Script Vault.`, 'good');
+    useGame.getState().toast(t('term.savedToVault', { name: bScriptName }), 'good');
     useGame.getState().bump();
     play('click');
   };
   const saveAs = () => {
-    const name = window.prompt('Save building script as:', `${b.name} custom`);
+    const name = window.prompt(t('bterm.savePrompt'), `${b.name} custom`);
     if (!name || !name.trim()) return;
     saveToVault({ name: name.trim(), source: doc, scope: 'building', isTemplate: false });
-    useGame.getState().toast(`Saved "${name.trim()}" to Script Vault.`, 'good');
+    useGame.getState().toast(t('term.savedToVault', { name: name.trim() }), 'good');
     useGame.getState().bump();
     play('click');
   };
+
+  const bLabel = t(`building.${b.type}.label`, undefined, def.label);
+  const specBadge = t(`bterm.lesson.${b.type}.badge`, undefined, spec.badge);
+  const specQuote = t(`bterm.lesson.${b.type}.quote`, undefined, spec.quote);
+  const specGoal = t(`bterm.lesson.${b.type}.goal`, undefined, spec.goal);
+  const specWhy = t(`bterm.lesson.${b.type}.why`, undefined, spec.why);
 
   const c2 = world.machines.find((m) => m.name === 'Cart-2');
   const kits = world.totalStock('repairKits');
   const quoteText =
     b.type === 'workshop' && c2 && c2.state === 'broken' && c2.repairKits > 0
       ? kits >= c2.repairKits
-        ? `Repair Kit ready (${kits}/${c2.repairKits})! Send the Hero to repair Cart-2.`
-        : `Cart-2 is broken (needs ${c2.repairKits} Repair Kit, you have ${kits}). ${spec.quote}`
+        ? t('bterm.kitReady', { kits, need: c2.repairKits })
+        : t('bterm.kitNeeded', { need: c2.repairKits, kits, quote: specQuote })
       : info.why
         ? info.why.fix
-        : spec.quote;
+        : specQuote;
 
   const showHubTab = assistantEnabled();
 
   return (
     <>
       {toolboxOpen && !assistantOpen && <Toolbox world={world} context="building" onInsert={insertSnippet} />}
-      <aside className="terminal" aria-label={`${def.label} code`}>
+      <aside className="terminal" aria-label={t('bterm.aria', { label: bLabel })}>
         <div className="term-head">
           <div className="term-head-top">
             <span className="term-title">
               <Icon name={BUILDING_ICON[b.type] ?? 'build'} size={24} />
               <div>
-                <strong>{def.label}</strong>
-                <small>Building code · {info.statusLabel}</small>
+                <strong>{bLabel}</strong>
+                <small>{t('bterm.sub', { status: info.statusLabel })}</small>
               </div>
             </span>
-            <button className="kit-sq kit-rust" onClick={close} aria-label="Close">
+            <button className="kit-sq kit-rust" onClick={close} aria-label={t('common.close')}>
               <Icon name="close" size={18} />
             </button>
           </div>
           <div className="term-head-tools">
             <div className="term-save-bar">
               <span className={`save-pill ${saved ? 'is-saved' : 'is-unsaved'}`}>
-                {saved ? 'Saved' : 'Unsaved'}
+                {saved ? t('term.saved') : t('term.unsaved')}
               </span>
               <button type="button" className="kit kit-cream kit-sm" onClick={saveNow}>
-                Save
+                {t('term.save')}
               </button>
               <button type="button" className="kit kit-cream kit-sm" onClick={saveAs}>
-                Save As
+                {t('term.saveAs')}
               </button>
             </div>
           </div>
         </div>
 
         {showHubTab && (
-          <div className="mode-tabs" role="tablist" aria-label="IDE view">
+          <div className="mode-tabs" role="tablist" aria-label={t('term.ideViewAria')}>
             <button
               type="button"
               role="tab"
@@ -311,7 +319,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              <Icon name="text" size={18} /> Code
+              <Icon name="text" size={18} /> {t('term.tabCode')}
             </button>
             <button
               type="button"
@@ -323,7 +331,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              <Icon name="hub" size={18} /> Ask HUB
+              <Icon name="hub" size={18} /> {t('term.tabAskHub')}
             </button>
           </div>
         )}
@@ -335,14 +343,14 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
         {/* Unified Coach Card — exact same clean layout as Machine Terminal */}
         <div className={`term-coach ${!coachOpen ? 'is-collapsed' : ''}`} aria-live="polite">
           <div className="coach-head-row">
-            <small className="coach-badge">{spec.badge}</small>
+            <small className="coach-badge">{specBadge}</small>
             <button
               type="button"
               className="coach-collapse-btn"
               onClick={() => setCoachOpen((o) => !o)}
               aria-expanded={coachOpen}
             >
-              {coachOpen ? 'Hide tip ▴' : 'Show tip ▾'}
+              {coachOpen ? t('term.hideTip') : t('term.showTip')}
             </button>
           </div>
           {coachOpen && (
@@ -352,11 +360,11 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   <Icon name={BUILDING_ICON[b.type] ?? 'build'} size={24} />
                 </span>
                 <p>
-                  <b>{def.label}:</b> “{quoteText}”
+                  <b>{bLabel}:</b> “{quoteText}”
                 </p>
               </div>
               <div className="coach-line">
-                <p>{coach ? coach.text : spec.goal}</p>
+                <p>{coach ? coach.text : specGoal}</p>
                 <button
                   type="button"
                   className={`coach-why ${whyOpen ? 'on' : ''}`}
@@ -366,12 +374,12 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   }}
                   aria-expanded={whyOpen}
                 >
-                  Why?
+                  {t('term.whyBtn')}
                 </button>
               </div>
               {whyOpen && (
                 <div className="coach-why-text">
-                  <p>{spec.why}</p>
+                  <p>{specWhy}</p>
                 </div>
               )}
               <div className="term-coach-ex coach-actions-row">
@@ -384,7 +392,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   }}
                 >
                   <Icon name="library" size={16} />
-                  <span>Docs &amp; Examples</span>
+                  <span>{t('term.docsExamples')}</span>
                 </button>
                 <button
                   type="button"
@@ -393,19 +401,15 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   onClick={() => {
                     if (nextHintIdx !== -1) appendLine(spec.hints[nextHintIdx]);
                   }}
-                  title={
-                    nextHintIdx === -1
-                      ? 'All hints added to your code'
-                      : 'Insert a helpful # comment hint into your code'
-                  }
+                  title={nextHintIdx === -1 ? t('term.allHintsAddedTitle') : t('term.insertHintTitle')}
                 >
                   <Icon name="hint" size={16} />
                   <span>
                     {nextHintIdx === -1
-                      ? `All hints added (${spec.hints.length}/${spec.hints.length})`
+                      ? t('term.allHintsAdded', { total: spec.hints.length })
                       : hintsUsed === 0
-                        ? 'Hint'
-                        : `Next Hint (${hintsUsed}/${spec.hints.length})`}
+                        ? t('term.hintBtn')
+                        : t('term.nextHintBtn', { used: hintsUsed, total: spec.hints.length })}
                   </span>
                 </button>
                 {coach?.kind === 'repair' && c2 && (
@@ -422,7 +426,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       play('order');
                     }}
                   >
-                    <Icon name="repairKits" size={16} /> Repair Cart-2
+                    <Icon name="repairKits" size={16} /> {t('bterm.repairCart2')}
                   </button>
                 )}
               </div>
@@ -431,7 +435,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
         </div>
 
         <div className="term-snippets">
-          <span className="snip-label">Insert:</span>
+          <span className="snip-label">{t('term.insertLabel')}</span>
           {snippets.map((s) => (
             <button key={s.label} className="snip-btn" onClick={() => insertSnippet(s.code)}>
               + {s.label}
@@ -443,9 +447,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
               useGame.setState({ toolboxOpen: !useGame.getState().toolboxOpen });
               play('click');
             }}
-            title="Every command and code word you can use"
+            title={t('term.toolboxTitle')}
           >
-            Toolbox
+            {t('term.toolbox')}
           </button>
         </div>
 
@@ -454,23 +458,21 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
           <div className="term-status">
             {diag ? (
               <div className="term-err-box">
-                <strong>
-                  Syntax error on line {diag.line}: {diag.message}
-                </strong>
+                <strong>{t('term.syntaxError', { line: diag.line, msg: diag.message })}</strong>
               </div>
             ) : unsent ? (
-              <span className="ts-ok">Not running yet: press Run.</span>
+              <span className="ts-ok">{t('bterm.notRunning')}</span>
             ) : runMsg ? (
               <span className="ts-ok">{runMsg}</span>
             ) : (
-              <span className="ts-ok">Ready to run.</span>
+              <span className="ts-ok">{t('term.readyToRun')}</span>
             )}
           </div>
         </div>
 
         <div className="term-controls">
           <button className={`kit kit-teal ${coach?.kind === 'run' ? 'bt-pulse' : ''}`} onClick={runCode}>
-            ▶ Run
+            {t('term.runBtn')}
           </button>
           <button
             className="kit kit-cream"
@@ -481,7 +483,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
               play('click');
             }}
           >
-            Reset
+            {t('term.resetBtn')}
           </button>
         </div>
           </>
@@ -512,20 +514,23 @@ function lampStep(world: GameWorld, b: Building, doc: string, unsent: boolean): 
     return {
       kind: 'add',
       tone: 'go',
-      text: 'Step 1: press "+ if is_night" (the light should only be ON when it is dark).',
+      text: t('bterm.lamp.step1'),
     };
-  if (!on) return { kind: 'add', tone: 'go', text: 'Step 2: under the "if", press "+ turn on".' };
+  if (!on) return { kind: 'add', tone: 'go', text: t('bterm.lamp.step2') };
   if (!off)
     return {
       kind: 'add',
       tone: 'go',
-      text: 'Step 3: press "+ else", then "+ turn off" (daytime: save 6 kW).',
+      text: t('bterm.lamp.step3'),
     };
-  if (unsent) return { kind: 'run', tone: 'go', text: 'Rule written! Press ▶ Run so the light follows it.' };
+  if (unsent) return { kind: 'run', tone: 'go', text: t('bterm.lamp.unsent') };
   return {
     kind: 'done',
     tone: 'ok',
-    text: `✓ The light switches itself. Now: ${b.switchedOff ? 'OFF · 0 kW' : 'ON · 6 kW'} (${world.clockHours < 6 || world.clockHours >= 18 ? 'night' : 'day'}).`,
+    text: t('bterm.lamp.done', {
+      power: b.switchedOff ? t('bterm.lamp.offPower') : t('bterm.lamp.onPower'),
+      time: world.clockHours < 6 || world.clockHours >= 18 ? t('bterm.lamp.night') : t('bterm.lamp.day'),
+    }),
   };
 }
 
@@ -535,21 +540,21 @@ function workshopStep(world: GameWorld, b: Building, doc: string, unsent: boolea
   const c2Broken = c2?.state === 'broken' && c2.repairKits > 0;
   const kits = world.totalStock('repairKits');
   if (c2Broken && c2 && kits >= c2.repairKits)
-    return { kind: 'repair', tone: 'ok', text: '✓ Kit made! Click Repair Cart-2 to send the Hero.' };
+    return { kind: 'repair', tone: 'ok', text: t('bterm.workshop.repairCart2') };
   if (!asksToCraft(doc))
     return {
       kind: 'add',
       tone: 'go',
-      text: 'Write "craft repair kit" in the editor below, then press ▶ Run.',
+      text: t('bterm.workshop.writeCraft'),
     };
-  if (unsent) return { kind: 'run', tone: 'go', text: 'Order written! Press ▶ Run below to activate it.' };
+  if (unsent) return { kind: 'run', tone: 'go', text: t('bterm.workshop.unsent') };
   if (world.totalStock('materials') < 2)
     return {
       kind: 'wait',
       tone: 'warn',
-      text: 'Order active, but Workshop needs 2 Materials. Haul some scrap.',
+      text: t('bterm.workshop.needMaterials'),
     };
   if (!world.workshopHasOrder(b))
-    return { kind: 'wait', tone: 'warn', text: 'Your "if" condition is false right now, so it is waiting.' };
-  return { kind: 'done', tone: 'ok', text: '✓ Order running. Workers keep making Repair Kits.' };
+    return { kind: 'wait', tone: 'warn', text: t('bterm.workshop.condFalse') };
+  return { kind: 'done', tone: 'ok', text: t('bterm.workshop.done') };
 }

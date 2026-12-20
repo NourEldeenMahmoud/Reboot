@@ -36,6 +36,7 @@ import {
 import { BUILDING_DEFS, BUILDING_PROFESSION, PROFESSION_META, type BuildingType } from '../sim/defs';
 import type { Profession } from '../sim/types';
 import type { GameWorld } from '../sim/world';
+import { LOCALE_OPTIONS, useI18n, type Locale } from '../i18n';
 import { useGame } from '../store';
 import { focusOn, openCode, openLibrary } from './actions';
 import { describeBuilding } from './buildingInfo';
@@ -61,13 +62,14 @@ function PanelFrame({
   wide?: boolean;
   onClose?: () => void;
 }) {
+  const { t } = useI18n();
   const close = onClose ?? (() => useGame.setState({ panel: null, buildHighlight: null }));
   return (
     <section className={`sheet card ${wide ? 'sheet-wide' : ''}`} role="dialog" aria-label={title}>
       <header className="sheet-head">
         {icon && <Icon name={icon} size={34} />}
         <h2>{title}</h2>
-        <button className="kit-sq kit-rust" onClick={close} aria-label="Close" title="Close (Esc)">
+        <button className="kit-sq kit-rust" onClick={close} aria-label={t('common.close')} title={t('panel.closeEsc')}>
           <Icon name="close" size={18} />
         </button>
       </header>
@@ -117,6 +119,7 @@ const ROLE_THUMB: Record<Profession, `role_${Profession}`> = {
 };
 
 export function BuildMenu({ world }: { world: GameWorld }) {
+  const { t: tr } = useI18n();
   useGame((s) => s.version);
   const [tab, setTab] = useState<ShopMainTab>('buildings');
   const [cat, setCat] = useState<BuildCategory>('all');
@@ -136,8 +139,12 @@ export function BuildMenu({ world }: { world: GameWorld }) {
   const highlight = useGame((s) => s.buildHighlight);
   const choose = (type: BuildingType) => {
     if (!isUnlocked(type)) {
-      const hint = UNLOCK_HINT[type] ?? 'Keep progressing through the campaign to unlock.';
-      useGame.getState().toast(`${BUILDING_DEFS[type].label} is locked — ${hint}`, 'info');
+      const hint =
+        type in UNLOCK_HINT
+          ? tr(`buildMenu.unlockHint.${type}`, undefined, UNLOCK_HINT[type])
+          : tr('buildMenu.lockedFallback');
+      const label = tr(`building.${type}.label`, undefined, BUILDING_DEFS[type].label);
+      useGame.getState().toast(tr('buildMenu.lockedToast', { label, hint }), 'info');
       play('error');
       return;
     }
@@ -150,9 +157,9 @@ export function BuildMenu({ world }: { world: GameWorld }) {
   };
 
   return (
-    <PanelFrame title="Camp Shop" icon="shop" wide>
+    <PanelFrame title={tr('buildMenu.title')} icon="shop" wide>
       {/* Primary 2-tab switcher: Buildings | People */}
-      <div className="bstore-main-tabs" role="tablist" aria-label="Camp Shop sections">
+      <div className="bstore-main-tabs" role="tablist" aria-label={tr('buildMenu.sectionsAria')}>
         <button
           type="button"
           role="tab"
@@ -164,7 +171,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
           }}
         >
           <Icon name="build" size={20} />
-          <span>Buildings</span>
+          <span>{tr('buildMenu.buildings')}</span>
           <small>{allBuildable.length}</small>
         </button>
         <button
@@ -178,11 +185,12 @@ export function BuildMenu({ world }: { world: GameWorld }) {
           }}
         >
           <Icon name="people" size={20} />
-          <span>People</span>
+          <span>{tr('buildMenu.people')}</span>
           <small>{ROLE_ORDER.length}</small>
         </button>
         <span className="bstore-stock">
-          <Icon name="materials" size={18} /> <b>{materials}</b> Materials available
+          <Icon name="materials" size={18} /> <b>{materials}</b>{' '}
+          {tr('buildMenu.materialsAvail', { count: materials }).replace(String(materials), '').trim()}
         </span>
       </div>
 
@@ -190,6 +198,8 @@ export function BuildMenu({ world }: { world: GameWorld }) {
         <div className="bstore-roles-grid">
           {ROLE_ORDER.map((role) => {
             const meta = PROFESSION_META[role];
+            const roleLabel = tr(`profession.${role}.label`, undefined, meta.label);
+            const roleDesc = tr(`profession.${role}.desc`, undefined, meta.roleDesc);
             const count = world.settlers.filter((s) => s.profession === role).length;
             const roleUnlocked =
               freePlay ||
@@ -198,19 +208,19 @@ export function BuildMenu({ world }: { world: GameWorld }) {
               (role === 'mechanic' && world.flags.has('mechanic_unlocked'));
             const how =
               role === 'scout'
-                ? 'Unlock: Decode Night Radio in Chapter 10'
+                ? tr('buildMenu.roleHow.scout')
                 : role === 'mechanic'
-                  ? 'Unlock: Discover Jules at Old Roadside Garage (Ch 11)'
-                  : 'Arrives via Shelters & Radio signals';
+                  ? tr('buildMenu.roleHow.mechanic')
+                  : tr('buildMenu.roleHow.default');
             return (
               <div key={role} className={`bstore-role-card ${!roleUnlocked ? 'is-locked' : ''}`}>
                 <div className="bstore-role-stage">
                   {roleUnlocked ? (
                     <span className="bstore-count">×{count}</span>
                   ) : (
-                    <span className="bstore-lock-badge">Locked</span>
+                    <span className="bstore-lock-badge">{tr('buildMenu.locked')}</span>
                   )}
-                  <ModelThumb kind={ROLE_THUMB[role]} label={meta.label} className="bstore-role-img" />
+                  <ModelThumb kind={ROLE_THUMB[role]} label={roleLabel} className="bstore-role-img" />
                 </div>
                 <div className="bstore-role-body">
                   <div className="bstore-role-head">
@@ -218,15 +228,15 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                       <Icon name={PROFESSION_ICON[role]} size={20} />
                     </span>
                     <div>
-                      <b>{meta.label}</b>
-                      <small>{roleUnlocked ? `${count} in camp` : 'Locked role'}</small>
+                      <b>{roleLabel}</b>
+                      <small>{roleUnlocked ? tr('buildMenu.inCamp', { count }) : tr('buildMenu.lockedRole')}</small>
                     </div>
                   </div>
-                  <p className="bstore-role-desc">{meta.roleDesc}</p>
+                  <p className="bstore-role-desc">{roleDesc}</p>
                   <div className="bstore-chips">
-                    {ROLE_DUTIES[role].map((duty) => (
+                    {ROLE_DUTIES[role].map((duty, idx) => (
                       <span key={duty} className="bstore-chip">
-                        {duty}
+                        {tr(`profession.${role}.duty${idx + 1}`, undefined, duty)}
                       </span>
                     ))}
                   </div>
@@ -239,13 +249,13 @@ export function BuildMenu({ world }: { world: GameWorld }) {
       ) : (
         <>
           <div className="bstore-bar">
-            <div className="bstore-cats" role="tablist" aria-label="Building categories">
+            <div className="bstore-cats" role="tablist" aria-label={tr('buildMenu.catAria')}>
               {(
                 [
-                  ['all', 'All Buildings'],
-                  ['survival', 'Food, Water & Shelter'],
-                  ['power', 'Power & Lights'],
-                  ['industry', 'Storage & Tech'],
+                  ['all', tr('buildMenu.cat.all')],
+                  ['survival', tr('buildMenu.cat.survival')],
+                  ['power', tr('buildMenu.cat.power')],
+                  ['industry', tr('buildMenu.cat.industry')],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -267,6 +277,11 @@ export function BuildMenu({ world }: { world: GameWorld }) {
           <div className="bstore-grid">
             {types.map((t) => {
               const d = BUILDING_DEFS[t];
+              const bLabel = tr(`building.${t}.label`, undefined, d.label);
+              const bInputs = d.io.inputs ? tr(`building.${t}.io.inputs`, undefined, d.io.inputs) : tr('buildMenu.none');
+              const bProcess = tr(`building.${t}.io.process`, undefined, d.io.process);
+              const bOutputs = tr(`building.${t}.io.outputs`, undefined, d.io.outputs);
+              const bRouteTo = tr(`building.${t}.io.routeTo`, undefined, d.io.routeTo);
               const locked = !isUnlocked(t);
               const short = !locked && materials < d.cost;
               const isFlipped = Boolean(flipped[t]);
@@ -301,55 +316,63 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                           e.stopPropagation();
                           toggleFlip(t);
                         }}
-                        title="Inspect building details"
-                        aria-label={`Details for ${d.label}`}
+                        title={tr('buildMenu.inspectTitle')}
+                        aria-label={tr('buildMenu.inspectAria', { label: bLabel })}
                       >
                         !
                       </button>
                       {locked ? (
-                        <span className="bstore-lock-badge">Locked</span>
+                        <span className="bstore-lock-badge">{tr('buildMenu.locked')}</span>
                       ) : (
                         builtCount > 0 && <span className="bstore-count">×{builtCount}</span>
                       )}
                       <div className="bstore-thumb-wrap">
-                        <ModelThumb kind={t} label={d.label} className="bstore-img" />
+                        <ModelThumb kind={t} label={bLabel} className="bstore-img" />
                       </div>
                       <div className="bstore-front-info">
                         <div className="bstore-title-row">
-                          <b>{d.label}</b>
+                          <b>{bLabel}</b>
                           <span className={`cost ${short ? 'is-short' : ''}`}>
                             <Icon name="materials" size={14} /> {d.cost}
                           </span>
                         </div>
                         {locked ? (
-                          <div className="bstore-lock-hint">{UNLOCK_HINT[t] ?? 'Locked blueprint'}</div>
+                          <div className="bstore-lock-hint">
+                            {t in UNLOCK_HINT
+                              ? tr(`buildMenu.unlockHint.${t}`, undefined, UNLOCK_HINT[t])
+                              : tr('buildMenu.lockedBlueprint')}
+                          </div>
                         ) : (
                           <div className="bstore-io-box">
                             <span className="bstore-io-in">
-                              <small>IN</small> {d.io.inputs || 'None'}
+                              <small>{tr('buildMenu.in')}</small> {bInputs}
                             </span>
                             <span className="bstore-io-arrow">→</span>
                             <span className="bstore-io-out">
-                              <small>OUT</small> {d.io.outputs}
+                              <small>{tr('buildMenu.out')}</small> {bOutputs}
                             </span>
                           </div>
                         )}
                         <div className="bstore-chips">
                           {d.powerKw !== 0 && (
                             <span className={`bstore-chip ${d.powerKw < 0 ? 'is-good' : ''}`}>
-                              ⚡ {d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}
+                              ⚡ <span className="num-ltr">{d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}</span>
                             </span>
                           )}
-                          {d.storage > 0 && <span className="bstore-chip is-good">+{d.storage} Cap</span>}
-                          {d.housing > 0 && <span className="bstore-chip is-good">+{d.housing} Beds</span>}
+                          {d.storage > 0 && (
+                            <span className="bstore-chip is-good">{tr('buildMenu.cap', { n: d.storage })}</span>
+                          )}
+                          {d.housing > 0 && (
+                            <span className="bstore-chip is-good">{tr('buildMenu.beds', { n: d.housing })}</span>
+                          )}
                           {reqProf && (
                             <span className="bstore-chip">
                               <Icon name={PROFESSION_ICON[reqProf]} size={13} />{' '}
-                              {PROFESSION_META[reqProf].label}
+                              {tr(`profession.${reqProf}.label`, undefined, PROFESSION_META[reqProf].label)}
                             </span>
                           )}
-                          {d.programmable && <span className="bstore-chip is-code">&lt;/&gt; Code</span>}
-                          <span className="bstore-chip is-dim">
+                          {d.programmable && <span className="bstore-chip is-code">{tr('buildMenu.codeChip')}</span>}
+                          <span className="bstore-chip is-dim num-ltr">
                             {d.padW}×{d.padD}m
                           </span>
                         </div>
@@ -359,41 +382,42 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                     {/* BACK FACE: Full Docs-style specs, I/O, footprint, If it stops & Build/Docs actions */}
                     <div className="bstore-face bstore-back">
                       <div className="bstore-back-head">
-                        <b>{d.label}</b>
+                        <b>{bLabel}</b>
                         <button
                           type="button"
                           className="bstore-info-btn is-back"
                           onClick={() => toggleFlip(t)}
-                          title="Back to preview"
-                          aria-label={`Back to ${d.label} preview`}
+                          title={tr('buildMenu.backPreview')}
+                          aria-label={tr('buildMenu.backPreviewAria', { label: bLabel })}
                         >
                           ↩
                         </button>
                       </div>
-                      <p className="bstore-back-desc">{d.io.process}</p>
+                      <p className="bstore-back-desc">{bProcess}</p>
                       <div className="bstore-back-specs">
                         <div>
-                          <span>Inputs</span>
-                          <b>{d.io.inputs || 'None'}</b>
+                          <span>{tr('buildMenu.inputs')}</span>
+                          <b>{bInputs}</b>
                         </div>
                         <div>
-                          <span>Output</span>
-                          <b>{d.io.outputs}</b>
+                          <span>{tr('buildMenu.output')}</span>
+                          <b>{bOutputs}</b>
                         </div>
                         <div>
-                          <span>Routes to</span>
-                          <b>{d.io.routeTo}</b>
+                          <span>{tr('buildMenu.routesTo')}</span>
+                          <b>{bRouteTo}</b>
                         </div>
                         <div>
-                          <span>Size / Power</span>
-                          <b>
+                          <span>{tr('buildMenu.sizePower')}</span>
+                          <b className="num-ltr">
                             {d.padW}×{d.padD}m · {d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}
                           </b>
                         </div>
                       </div>
                       {BUILDING_IF_STOPPED[t] && (
                         <p className="bstore-back-warn">
-                          <b>If it stops:</b> {BUILDING_IF_STOPPED[t]}
+                          <b>{tr('buildMenu.ifStops')}</b>{' '}
+                          {tr(`campPage.${t}.ifStopped`, undefined, BUILDING_IF_STOPPED[t])}
                         </p>
                       )}
                       <div className="bstore-back-actions">
@@ -403,7 +427,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                           disabled={locked}
                           onClick={() => choose(t)}
                         >
-                          {locked ? 'Locked' : `Build (${d.cost} Mat)`}
+                          {locked ? tr('buildMenu.locked') : tr('buildMenu.buildCost', { cost: d.cost })}
                         </button>
                         {docPage && (
                           <button
@@ -414,7 +438,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                               play('click');
                             }}
                           >
-                            Docs
+                            {tr('buildMenu.docs')}
                           </button>
                         )}
                       </div>
@@ -424,9 +448,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
               );
             })}
           </div>
-          <p className="tip">
-            Click any unlocked building to place it · Click <b>!</b> on any card to flip it for full specs.
-          </p>
+          <p className="tip">{tr('buildMenu.tip')}</p>
         </>
       )}
     </PanelFrame>
@@ -438,6 +460,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
 const PROGRAMMABLE_BUILDINGS: BuildingType[] = ['workshop', 'farm', 'water'];
 
 export function ProgramsPanel({ world }: { world: GameWorld }) {
+  const { t, locale } = useI18n();
   useGame((s) => s.version);
   const [tab, setTab] = useState<'scripts' | 'devices'>('devices');
   const [filter, setFilter] = useState<'all' | ScriptScope>('all');
@@ -469,7 +492,9 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
         isTemplate: false,
       });
       world.assignProgram(id, p.id);
-      useGame.getState().toast(`Assigned "${script.name}" to ${world.machine(id)?.name ?? id}`, 'good');
+      useGame
+        .getState()
+        .toast(t('programs.assignedToast', { name: script.name, target: world.machine(id)?.name ?? id }), 'good');
       useGame.getState().bump();
       play('click');
     } else if (kind === 'building') {
@@ -479,7 +504,10 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
         const res = world.runBuildingCode(b.id, script.source);
         useGame
           .getState()
-          .toast(res.ok ? `Assigned "${script.name}" to ${b.name}` : res.status, res.ok ? 'good' : 'warn');
+          .toast(
+            res.ok ? t('programs.assignedToast', { name: script.name, target: b.name }) : res.status,
+            res.ok ? 'good' : 'warn',
+          );
         useGame.getState().bump();
         play(res.ok ? 'click' : 'error');
       }
@@ -489,7 +517,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
   const createNewScript = () => {
     const scope: ScriptScope = filter === 'building' ? 'building' : 'machine';
     const created = saveToVault({
-      name: `New ${scope} script`,
+      name: t('programs.newScriptName', { scope: t(`programs.scope.${scope}`) }),
       source:
         scope === 'building'
           ? 'craft repair kit\n'
@@ -503,7 +531,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
   };
 
   return (
-    <PanelFrame title="Code Repository" icon="programs" wide>
+    <PanelFrame title={t('programs.title')} icon="programs" wide>
       <div className="manual-tabs" role="tablist">
         <button
           role="tab"
@@ -514,7 +542,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Saved Scripts <small>{loadVault().length}</small>
+          {t('programs.savedScripts')} <small>{loadVault().length}</small>
         </button>
         <button
           role="tab"
@@ -525,14 +553,14 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Active Devices <small>{world.machines.length + programmableBuildings.length}</small>
+          {t('programs.activeDevices')} <small>{world.machines.length + programmableBuildings.length}</small>
         </button>
       </div>
 
       {tab === 'scripts' ? (
         <div className="repo-body">
           <div className="repo-toolbar">
-            <div className="repo-filters" role="group" aria-label="Filter scripts">
+            <div className="repo-filters" role="group" aria-label={t('programs.filterAria')}>
               {(['all', 'machine', 'building'] as const).map((f) => (
                 <button
                   key={f}
@@ -540,28 +568,25 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                   className={`kit kit-sm ${filter === f ? 'kit-amber' : 'kit-cream'}`}
                   onClick={() => setFilter(f)}
                 >
-                  {f === 'all' ? 'All' : f === 'machine' ? 'Machines' : 'Buildings'}
+                  {t(`programs.filter.${f}`)}
                 </button>
               ))}
             </div>
             <input
               type="search"
               className="repo-search"
-              placeholder="Search scripts..."
+              placeholder={t('programs.searchPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search saved scripts"
+              aria-label={t('programs.searchAria')}
             />
             <button type="button" className="kit kit-teal kit-sm" onClick={createNewScript}>
-              + New
+              {t('programs.newBtn')}
             </button>
           </div>
 
           {scripts.length === 0 ? (
-            <p className="repo-empty">
-              No saved scripts yet. Click <b>Save</b> in any terminal or <b>+ New</b> above to store scripts
-              across chapters.
-            </p>
+            <p className="repo-empty">{t('programs.emptyVault')}</p>
           ) : (
             <ul className="list repo-list">
               {scripts.map((s) => (
@@ -584,7 +609,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                           autoFocus
                         />
                         <button type="submit" className="kit kit-teal kit-sm">
-                          OK
+                          {t('programs.ok')}
                         </button>
                       </form>
                     ) : (
@@ -594,8 +619,8 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                           {s.name}
                         </b>
                         <small>
-                          {s.scope === 'building' ? 'Building' : 'Machine'} ·{' '}
-                          {new Date(s.updatedAt).toLocaleTimeString([], {
+                          {t(`programs.scope.${s.scope}`)} ·{' '}
+                          {new Date(s.updatedAt).toLocaleTimeString(locale === 'en' ? 'en-US' : locale, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
@@ -609,9 +634,9 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         togglePinVaultScript(s.id);
                         setVaultVersion((v) => v + 1);
                       }}
-                      title={s.pinned ? 'Unpin' : 'Pin'}
+                      title={s.pinned ? t('programs.unpin') : t('programs.pin')}
                     >
-                      {s.pinned ? 'Unpin' : 'Pin'}
+                      {s.pinned ? t('programs.unpin') : t('programs.pin')}
                     </button>
                     <button
                       type="button"
@@ -621,7 +646,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         setRenameText(s.name);
                       }}
                     >
-                      Rename
+                      {t('programs.rename')}
                     </button>
                     <button
                       type="button"
@@ -632,7 +657,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         play('click');
                       }}
                     >
-                      Duplicate
+                      {t('programs.duplicate')}
                     </button>
                     <button
                       type="button"
@@ -643,13 +668,13 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         play('click');
                       }}
                     >
-                      Delete
+                      {t('programs.delete')}
                     </button>
                   </div>
                   <pre className="repo-preview">{s.source.split('\n').slice(0, 4).join('\n')}</pre>
                   <div className="repo-assign">
                     <label>
-                      <span>Assign to:</span>
+                      <span>{t('programs.assignTo')}</span>
                       <select
                         defaultValue=""
                         onChange={(e) => {
@@ -658,7 +683,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         }}
                       >
                         <option value="" disabled>
-                          Choose device…
+                          {t('programs.chooseDevice')}
                         </option>
                         {s.scope === 'machine' &&
                           world.machines
@@ -692,15 +717,16 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                 <div className="grow">
                   <b>{m.name}</b>
                   <small>
-                    Machine · {p ? p.name : 'No program'} · {m.state}
-                    {m.stats.trips > 0 ? ` · ${m.stats.delivered} delivered` : ''}
+                    {t('programs.scope.machine')} · {p ? p.name : t('programs.noProgram')} ·{' '}
+                    {t(`sim.machineState.${m.state}`, undefined, m.state)}
+                    {m.stats.trips > 0 ? ` · ${t('programs.delivered', { count: m.stats.delivered })}` : ''}
                   </small>
                 </div>
                 <button
                   className="kit kit-cream kit-sm"
                   onClick={() => focusOn(world, { kind: 'machine', id: m.id })}
                 >
-                  Find
+                  {t('programs.find')}
                 </button>
                 {m.state !== 'broken' && m.state !== 'malfunction' && (
                   <button
@@ -710,7 +736,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                       openCode(world, m.id);
                     }}
                   >
-                    Code
+                    {t('programs.code')}
                   </button>
                 )}
               </li>
@@ -722,15 +748,16 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
               <div className="grow">
                 <b>{b.name}</b>
                 <small>
-                  Building · {b.codeSource ? 'Custom script' : 'Default'} ·{' '}
-                  {b.codeStatus ?? (b.powered ? 'Online' : 'No power')}
+                  {t('programs.scope.building')} ·{' '}
+                  {b.codeSource ? t('programs.customScript') : t('programs.defaultScript')} ·{' '}
+                  {b.codeStatus ?? (b.powered ? t('programs.online') : t('programs.noPower'))}
                 </small>
               </div>
               <button
                 className="kit kit-cream kit-sm"
                 onClick={() => focusOn(world, { kind: 'building', id: b.id })}
               >
-                Find
+                {t('programs.find')}
               </button>
               <button
                 className="kit kit-cream kit-sm"
@@ -744,7 +771,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                   play('click');
                 }}
               >
-                Code
+                {t('programs.code')}
               </button>
             </li>
           ))}
@@ -762,11 +789,11 @@ const TAB_CATS: Record<ManualTab, LibraryCategory[]> = {
   code: ['concept', 'commands'],
   finds: ['insight', 'blueprint'],
 };
-const TAB_LABEL: Record<ManualTab, string> = { camp: 'Camp', code: 'Code', finds: 'Finds' };
 const tabOf = (cat: LibraryCategory): ManualTab =>
   (Object.keys(TAB_CATS) as ManualTab[]).find((t) => TAB_CATS[t].includes(cat)) ?? 'code';
 
 export function LibraryPanel({ world }: { world: GameWorld }) {
+  const { t: tr } = useI18n();
   const selected = useGame((s) => s.libraryEntry);
   const insert = useGame((s) => s.editorInsert);
   const pages = allPages();
@@ -781,7 +808,7 @@ export function LibraryPanel({ world }: { world: GameWorld }) {
     play('click');
   };
   return (
-    <PanelFrame title="Library" icon="library" wide>
+    <PanelFrame title={tr('libraryPanel.title')} icon="library" wide>
       <div className="manual-tabs" role="tablist">
         {(Object.keys(TAB_CATS) as ManualTab[]).map((t) => (
           <button
@@ -794,13 +821,13 @@ export function LibraryPanel({ world }: { world: GameWorld }) {
               play('click');
             }}
           >
-            {TAB_LABEL[t]}
+            {tr(`libraryPanel.tab.${t}`)}
             <small>{open.filter((e) => TAB_CATS[t].includes(e.category)).length}</small>
           </button>
         ))}
       </div>
       <div className="library">
-        <nav className="lib-index" aria-label="Pages">
+        <nav className="lib-index" aria-label={tr('libraryPanel.pagesAria')}>
           {inTab.map((e) => {
             const bt = campPageType(e.id);
             return (
@@ -814,16 +841,16 @@ export function LibraryPanel({ world }: { world: GameWorld }) {
                 ) : (
                   e.replay && <Icon name="replay" size={18} />
                 )}
-                {e.title}
+                {tr(`library.${e.id}.title`, undefined, e.title)}
               </button>
             );
           })}
-          {lockedInTab > 0 && <p className="muted lib-locked">{lockedInTab} more to find.</p>}
+          {lockedInTab > 0 && <p className="muted lib-locked">{tr('libraryPanel.moreToFind', { count: lockedInTab })}</p>}
         </nav>
         {shown ? (
           <ManualPage world={world} entry={shown} insert={insert} key={shown.id} />
         ) : (
-          <p className="muted">Nothing here yet. Keep playing: the valley will teach you.</p>
+          <p className="muted">{tr('libraryPanel.empty')}</p>
         )}
       </div>
     </PanelFrame>
@@ -840,54 +867,61 @@ function ManualPage({
   entry: LibraryEntry;
   insert: ((t: string) => void) | null;
 }) {
+  const { t: tr, tp } = useI18n();
   const bt = campPageType(entry.id);
   const def = bt ? BUILDING_DEFS[bt] : null;
   const built = bt ? world.buildings.filter((b) => b.type === bt && b.state === 'operational') : [];
   const stopped = bt ? built.filter((b) => describeBuilding(world, b).why).length : 0;
   const hasMore = entry.more && world.flags.has(entry.more.unlockFlag);
+  const entryTitle = tr(`library.${entry.id}.title`, undefined, entry.title);
+  const entrySummary = tr(`library.${entry.id}.summary`, undefined, entry.summary);
+  const entryWhen = entry.when ? tr(`library.${entry.id}.when`, undefined, entry.when) : undefined;
+  const entrySource = tr(`library.${entry.id}.source`, undefined, entry.source);
 
   if (bt && def) {
+    const bLabel = tr(`building.${bt}.label`, undefined, def.label);
     return (
       <article className="lib-entry lib-bld-page">
         <div className="lib-bld-hero">
-          <BuildingThumbnail type={bt} label={def.label} />
+          <BuildingThumbnail type={bt} label={bLabel} />
           <div className="lib-bld-meta">
             <div className="lib-bld-title-row">
-              <h3>{entry.title}</h3>
+              <h3>{entryTitle}</h3>
               <span className="lib-camp-badge">
-                In camp: <b>{built.length}</b>
-                {stopped > 0 && <em> · {stopped} stopped</em>}
+                {tr('libraryPanel.inCamp')} <b>{built.length}</b>
+                {stopped > 0 && <em>{tr('libraryPanel.stoppedCount', { count: stopped })}</em>}
               </span>
             </div>
-            <p className="lib-summary">{entry.summary}</p>
+            <p className="lib-summary">{entrySummary}</p>
             <div className="lib-stats">
               {def.cost > 0 && (
                 <span className="lib-stat">
-                  <Icon name="materials" size={14} /> {def.cost} Materials
+                  <Icon name="materials" size={14} /> {tr('libraryPanel.materials', { count: def.cost })}
                 </span>
               )}
               {def.powerKw !== 0 && (
                 <span className={`lib-stat ${def.powerKw < 0 ? 'is-good' : ''}`}>
                   <Icon name="power" size={14} />{' '}
-                  {def.powerKw < 0 ? `+${-def.powerKw} kW` : `${def.powerKw} kW`}
+                  <span className="num-ltr">{def.powerKw < 0 ? `+${-def.powerKw} kW` : `${def.powerKw} kW`}</span>
                 </span>
               )}
               {def.storage > 0 && (
                 <span className="lib-stat is-good">
-                  <Icon name="storage" size={14} /> +{def.storage} Storage
+                  <Icon name="storage" size={14} /> {tr('libraryPanel.storage', { count: def.storage })}
                 </span>
               )}
               {def.housing > 0 && (
                 <span className="lib-stat is-good">
-                  <Icon name={BUILDING_ICON.shelter ?? 'build'} size={14} /> +{def.housing} Beds
+                  <Icon name={BUILDING_ICON.shelter ?? 'build'} size={14} />{' '}
+                  {tr('libraryPanel.beds', { count: def.housing })}
                 </span>
               )}
               {def.jobs > 0 && (
                 <span className="lib-stat">
-                  <Icon name="people" size={14} /> {def.jobs} {def.jobs === 1 ? 'Worker' : 'Workers'}
+                  <Icon name="people" size={14} /> {tp('libraryPanel.workers', def.jobs)}
                 </span>
               )}
-              <span className="lib-stat">
+              <span className="lib-stat num-ltr">
                 {def.padW}×{def.padD}m
               </span>
             </div>
@@ -900,7 +934,7 @@ function ManualPage({
                   play('click');
                 }}
               >
-                Show on Map
+                {tr('hud.showOnMap')}
               </button>
             )}
           </div>
@@ -908,50 +942,68 @@ function ManualPage({
 
         <div className="lib-flow-box">
           <div className="lib-flow-head">
-            <span>How it works</span>
-            <small>Routes to: {def.io.routeTo}</small>
+            <span>{tr('libraryPanel.howItWorks')}</span>
+            <small>
+              {tr('libraryPanel.routesTo', {
+                target: tr(`building.${bt}.io.routeTo`, undefined, def.io.routeTo),
+              })}
+            </small>
           </div>
           <RecipeStrip type={bt} size="md" showTag={false} />
         </div>
 
         <div className="lib-callouts">
-          {entry.when && (
+          {entryWhen && (
             <div className="lib-callout is-when">
-              <b>When to build</b>
-              <p>{entry.when}</p>
+              <b>{tr('libraryPanel.whenToBuild')}</b>
+              <p>{entryWhen}</p>
             </div>
           )}
           <div className="lib-callout is-warn">
-            <b>If it stops</b>
-            <p>{BUILDING_IF_STOPPED[bt]}</p>
+            <b>{tr('libraryPanel.ifItStops')}</b>
+            <p>{tr(`campPage.${bt}.ifStopped`, undefined, BUILDING_IF_STOPPED[bt])}</p>
           </div>
         </div>
 
-        {entry.examples.map((ex) => (
-          <Example key={ex.label} label={ex.label} code={ex.code} insert={insert} />
+        {entry.examples.map((ex, i) => (
+          <Example
+            key={ex.label}
+            label={tr(`library.${entry.id}.ex.${i}`, undefined, ex.label)}
+            code={ex.code}
+            insert={insert}
+          />
         ))}
       </article>
     );
   }
 
   const primaryExample = entry.examples[0] ?? null;
+  const primaryLabel = primaryExample ? tr(`library.${entry.id}.ex.0`, undefined, primaryExample.label) : '';
   const buildOn = BUILD_ON_EXAMPLES[entry.id] ?? null;
   const secondaryExamples =
     entry.examples.length > 1
-      ? entry.examples.slice(1)
+      ? entry.examples.slice(1).map((ex, i) => ({
+          label: tr(`library.${entry.id}.ex.${i + 1}`, undefined, ex.label),
+          code: ex.code,
+        }))
       : SECOND_EXAMPLES[entry.id]
-        ? [SECOND_EXAMPLES[entry.id]]
+        ? [
+            {
+              label: tr(`codeExplainer.second.${entry.id}.label`, undefined, SECOND_EXAMPLES[entry.id].label),
+              code: SECOND_EXAMPLES[entry.id].code,
+            },
+          ]
         : [];
   const isCodeDoc = entry.category === 'concept' || entry.category === 'commands';
   const offset = buildOn ? 1 : 0;
 
   return (
     <article className="lib-entry">
-      <h3>{entry.title}</h3>
-      <p className="lib-summary">{entry.summary}</p>
-      {entry.when && (
+      <h3>{entryTitle}</h3>
+      <p className="lib-summary">{entrySummary}</p>
+      {entryWhen && (
         <p className="lib-when">
-          <b>Build one:</b> {entry.when}
+          <b>{tr('libraryPanel.buildOne')}</b> {entryWhen}
         </p>
       )}
       {entry.replay && (
@@ -963,10 +1015,10 @@ function ManualPage({
         <section className="doc-sec">
           {isCodeDoc && (
             <div className="doc-sec-head">
-              <span>1</span> Full Code
+              <span>1</span> {tr('libraryPanel.fullCode')}
             </div>
           )}
-          <Example label={primaryExample.label} code={primaryExample.code} insert={insert} />
+          <Example label={primaryLabel} code={primaryExample.code} insert={insert} />
         </section>
       )}
 
@@ -974,9 +1026,9 @@ function ManualPage({
       {buildOn && isCodeDoc && (
         <section className="doc-sec">
           <div className="doc-sec-head">
-            <span>2</span> Adding to Previous Code
+            <span>2</span> {tr('libraryPanel.addingPrev')}
           </div>
-          <BuildOnDiff guide={buildOn} insert={insert} />
+          <BuildOnDiff id={entry.id} guide={buildOn} insert={insert} />
         </section>
       )}
 
@@ -984,7 +1036,7 @@ function ManualPage({
       {isCodeDoc && (
         <section className="doc-sec">
           <div className="doc-sec-head">
-            <span>{2 + offset}</span> Step-by-Step in the Valley
+            <span>{2 + offset}</span> {tr('libraryPanel.stepByStep')}
           </div>
           <ConceptDiagram id={entry.id} />
         </section>
@@ -994,9 +1046,9 @@ function ManualPage({
       {primaryExample && isCodeDoc && (
         <section className="doc-sec">
           <div className="doc-sec-head">
-            <span>{3 + offset}</span> Code Breakdown (Line by Line)
+            <span>{3 + offset}</span> {tr('libraryPanel.codeBreakdown')}
           </div>
-          <CodeBreakdown code={primaryExample.code} label={primaryExample.label} />
+          <CodeBreakdown code={primaryExample.code} label={primaryLabel} />
         </section>
       )}
 
@@ -1005,7 +1057,7 @@ function ManualPage({
         <section className="doc-sec">
           {isCodeDoc && (
             <div className="doc-sec-head">
-              <span>{4 + offset}</span> Another Example
+              <span>{4 + offset}</span> {tr('libraryPanel.anotherExample')}
             </div>
           )}
           {secondaryExamples.map((ex) => (
@@ -1016,45 +1068,57 @@ function ManualPage({
 
       {entry.mistakes && (
         <div className="lib-mistakes">
-          <b>Watch out</b>
+          <b>{tr('libraryPanel.watchOut')}</b>
           <ul>
-            {entry.mistakes.map((m) => (
-              <li key={m}>{m}</li>
+            {entry.mistakes.map((m, i) => (
+              <li key={m}>{tr(`library.${entry.id}.mistake.${i}`, undefined, m)}</li>
             ))}
           </ul>
         </div>
       )}
       {(entry.body.length > 0 || hasMore) && (
         <details className="lib-details">
-          <summary>Read more</summary>
+          <summary>{tr('libraryPanel.readMore')}</summary>
           {entry.body.map((p, i) => (
-            <p key={i}>{p}</p>
+            <p key={i}>{tr(`library.${entry.id}.body.${i}`, undefined, p)}</p>
           ))}
           {hasMore && entry.more && (
             <div className="lib-more">
-              <h4>More: {entry.more.title}</h4>
+              <h4>
+                {tr('libraryPanel.moreTitle', {
+                  title: tr(`library.${entry.id}.more.title`, undefined, entry.more.title),
+                })}
+              </h4>
               {entry.more.body.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>{tr(`library.${entry.id}.more.body.${i}`, undefined, p)}</p>
               ))}
-              {entry.more.examples.map((ex) => (
-                <Example key={ex.label} label={ex.label} code={ex.code} insert={insert} />
+              {entry.more.examples.map((ex, i) => (
+                <Example
+                  key={ex.label}
+                  label={tr(`library.${entry.id}.more.ex.${i}`, undefined, ex.label)}
+                  code={ex.code}
+                  insert={insert}
+                />
               ))}
             </div>
           )}
         </details>
       )}
-      <small className="lib-source">Found: {entry.source}</small>
+      <small className="lib-source">{tr('libraryPanel.found', { source: entrySource })}</small>
     </article>
   );
 }
 
 function BuildOnDiff({
+  id,
   guide,
   insert,
 }: {
+  id: string;
   guide: BuildOnExample;
   insert: ((t: string) => void) | null;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const afterCode = guide.after.map((l) => l.code).join('\n');
   const copyAfter = () => {
@@ -1065,11 +1129,12 @@ function BuildOnDiff({
   };
   return (
     <div className="doc-buildon">
-      <div className="doc-buildon-title">{guide.fromLabel}</div>
+      <div className="doc-buildon-title">{t(`codeExplainer.buildOn.${id}.fromLabel`, undefined, guide.fromLabel)}</div>
       <div className="doc-buildon-col">
         <div className="doc-buildon-col-head is-after">
           <span>
-            Full upgraded code <em className="doc-diff-legend">(+ green = added)</em>
+            {t('libraryPanel.fullUpgradedCode')}{' '}
+            <em className="doc-diff-legend">{t('libraryPanel.addedLegend')}</em>
           </span>
           <span className="doc-buildon-actions">
             {insert && (
@@ -1081,11 +1146,11 @@ function BuildOnDiff({
                   play('click');
                 }}
               >
-                Insert
+                {t('libraryPanel.insert')}
               </button>
             )}
             <button type="button" className="doc-diff-btn" onClick={copyAfter}>
-              {copied ? 'Copied!' : 'Copy'}
+              {copied ? t('libraryPanel.copied') : t('libraryPanel.copy')}
             </button>
           </span>
         </div>
@@ -1101,11 +1166,13 @@ function BuildOnDiff({
         </pre>
       </div>
       <p className="doc-buildon-tip">
-        <b>Where it goes:</b> {guide.tip}
+        <b>{t('libraryPanel.whereItGoes')}</b>{' '}
+        {t(`codeExplainer.buildOn.${id}.tip`, undefined, guide.tip)}
       </p>
       {guide.watchOut && (
         <p className="doc-buildon-warn">
-          <b>Watch out:</b> {guide.watchOut}
+          <b>{t('libraryPanel.watchOutColon')}</b>{' '}
+          {t(`codeExplainer.buildOn.${id}.watchOut`, undefined, guide.watchOut)}
         </p>
       )}
     </div>
@@ -1113,8 +1180,9 @@ function BuildOnDiff({
 }
 
 function CodeBreakdown({ code, label }: { code: string; label: string }) {
+  const { t } = useI18n();
   return (
-    <ol className="ex-lines" aria-label={`Line-by-line breakdown of ${label}`}>
+    <ol className="ex-lines" aria-label={t('libraryPanel.breakdownAria', { label })}>
       {code.split('\n').map((raw, idx) => {
         const leadingSpaces = raw.match(/^\s*/)?.[0].length ?? 0;
         const depth = Math.min(2, Math.floor(leadingSpaces / 4));
@@ -1146,6 +1214,7 @@ function Example({
   code: string;
   insert: ((t: string) => void) | null;
 }) {
+  const { t } = useI18n();
   return (
     <figure className="example">
       <figcaption>
@@ -1158,17 +1227,17 @@ function Example({
               play('click');
             }}
           >
-            Use it
+            {t('libraryPanel.useIt')}
           </button>
         ) : (
           <button
             className="kit kit-cream kit-sm"
             onClick={() => {
               void navigator.clipboard?.writeText(code);
-              useGame.getState().toast('Example copied. Open a machine’s code to paste it.', 'info');
+              useGame.getState().toast(t('libraryPanel.exampleCopied'), 'info');
             }}
           >
-            Copy
+            {t('libraryPanel.copy')}
           </button>
         )}
       </figcaption>
@@ -1180,6 +1249,7 @@ function Example({
 // ───────────────────────────── Settings ─────────────────────────────
 
 export function SettingsPanel({ onClose }: { onClose?: () => void }) {
+  const { t, locale, formatPercent } = useI18n();
   const settings = useGame((s) => s.settings);
   const update = useGame((s) => s.updateSettings);
   const profile = useGame((s) => s.profile);
@@ -1195,10 +1265,24 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
     getAssistantBridge().sendHello();
   };
   return (
-    <PanelFrame title="Settings" icon="gear" onClose={onClose}>
+    <PanelFrame title={t('settings.title')} icon="gear" onClose={onClose}>
       <div className="form">
         <label className="field">
-          <span>Text size</span>
+          <span>{t('settings.language')}</span>
+          <select
+            data-testid="settings-language"
+            value={settings.locale}
+            onChange={(e) => update({ locale: e.target.value as Locale })}
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('settings.textSize')}</span>
           <input
             type="range"
             min={0.85}
@@ -1207,10 +1291,10 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             value={settings.textScale}
             onChange={(e) => update({ textScale: Number(e.target.value) })}
           />
-          <em>{Math.round(settings.textScale * 100)}%</em>
+          <em className="num-ltr">{formatPercent(settings.textScale)}</em>
         </label>
         <label className="field">
-          <span>Volume</span>
+          <span>{t('settings.volume')}</span>
           <input
             type="range"
             min={0}
@@ -1223,17 +1307,17 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
               setVolume(v);
             }}
           />
-          <em>{Math.round(settings.volume * 100)}%</em>
+          <em className="num-ltr">{formatPercent(settings.volume)}</em>
         </label>
         <label className="field">
-          <span>Graphics</span>
+          <span>{t('settings.graphics')}</span>
           <select
             value={settings.quality}
             onChange={(e) => update({ quality: e.target.value as GraphicsQualityPreset })}
           >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
+            <option value="low">{t('settings.quality.low')}</option>
+            <option value="medium">{t('settings.quality.medium')}</option>
+            <option value="high">{t('settings.quality.high')}</option>
           </select>
         </label>
         <label className="toggle">
@@ -1242,7 +1326,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             checked={settings.reducedMotion}
             onChange={(e) => update({ reducedMotion: e.target.checked })}
           />
-          <span>Reduce motion (fewer particles, no camera swoops)</span>
+          <span>{t('settings.reducedMotion')}</span>
         </label>
         <label className="toggle">
           <input
@@ -1250,7 +1334,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             checked={settings.leftDragPan}
             onChange={(e) => update({ leftDragPan: e.target.checked })}
           />
-          <span>Left-drag to pan camera</span>
+          <span>{t('settings.leftDragPan')}</span>
         </label>
         <label className="toggle">
           <input
@@ -1258,7 +1342,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             checked={settings.edgeScroll}
             onChange={(e) => update({ edgeScroll: e.target.checked })}
           />
-          <span>Move the camera at screen edges</span>
+          <span>{t('settings.edgeScroll')}</span>
         </label>
         <label className="toggle">
           <input
@@ -1266,24 +1350,24 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             checked={settings.dyslexicFont}
             onChange={(e) => update({ dyslexicFont: e.target.checked })}
           />
-          <span>Easier-to-read text (wider spacing)</span>
+          <span>{t('settings.dyslexicFont')}</span>
         </label>
         <div className="profile-section" data-testid="settings-profile">
-          <h4>Player Profile (HUB Assistant)</h4>
+          <h4>{t('settings.profileTitle')}</h4>
           <label className="field">
-            <span>Hero name</span>
+            <span>{t('settings.heroName')}</span>
             <input
               type="text"
               dir="auto"
               maxLength={MAX_PLAYER_NAME_LENGTH}
-              placeholder="You"
+              placeholder={t('settings.heroPlaceholder')}
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => commitProfile({ name: nameDraft })}
             />
           </label>
           <label className="field">
-            <span>Age group</span>
+            <span>{t('settings.ageGroup')}</span>
             <select
               value={profile.age_band ?? ''}
               onChange={(e) =>
@@ -1292,16 +1376,16 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
                 })
               }
             >
-              <option value="">Skipped</option>
+              <option value="">{t('common.skipped')}</option>
               {AGE_BAND_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {t(`profile.age.${o.value}`, undefined, o.label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Coding level</span>
+            <span>{t('settings.codingLevel')}</span>
             <select
               value={profile.experience ?? ''}
               onChange={(e) =>
@@ -1310,18 +1394,15 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
                 })
               }
             >
-              <option value="">Skipped</option>
+              <option value="">{t('common.skipped')}</option>
               {EXPERIENCE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {t(`profile.exp.${o.value}`, undefined, o.label)}
                 </option>
               ))}
             </select>
           </label>
-          <p className="muted profile-memory-note">
-            HUB remembers a short summary of how you play across sessions, so it can pick up your pace next
-            time. This is not a transcript of your chat or your code.
-          </p>
+          <p className="muted profile-memory-note">{t('settings.memoryNote')}</p>
           <button
             type="button"
             className="kit kit-cream"
@@ -1329,16 +1410,16 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             disabled={assistant.status !== 'connected'}
             title={
               assistant.status === 'connected'
-                ? 'Erase the summary HUB saved about how you play'
-                : 'Assistant is offline'
+                ? t('settings.clearMemoryHint')
+                : t('settings.assistantOffline')
             }
             onClick={() => bridge.forgetMe()}
           >
-            Clear Assistant Memory
+            {t('settings.clearMemory')}
           </button>
           {assistant.memoryClearedAt !== null && (
             <p className="profile-memory-cleared" role="status" data-testid="settings-memory-cleared">
-              Assistant memory cleared.
+              {t('settings.memoryCleared')}
             </p>
           )}
           <button
@@ -1348,7 +1429,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
           >
             {(() => {
               const labels = reportLabelsForAudience(reportAudienceForAge(profile.age_band));
-              return `${labels.buttonAr} · ${labels.buttonEn}`;
+              return locale === 'en' ? labels.buttonEn : labels.buttonAr;
             })()}
           </button>
           <label className="toggle">
@@ -1360,7 +1441,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
                 setClearJournalOnNewGame(e.target.checked);
               }}
             />
-            <span>Clear the learning journal when starting a new game</span>
+            <span>{t('settings.clearJournalOnNew')}</span>
           </label>
           <button
             type="button"
@@ -1370,32 +1451,32 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
               setJournalCleared(true);
             }}
           >
-            Clear learning journal · مسح سجل التعلّم
+            {t('settings.clearJournal')}
           </button>
-          {journalCleared && <p className="profile-memory-cleared">Learning journal cleared on this device.</p>}
+          {journalCleared && <p className="profile-memory-cleared">{t('settings.journalCleared')}</p>}
         </div>
       </div>
       <details className="keys">
-        <summary>Controls</summary>
+        <summary>{t('settings.controls')}</summary>
         <dl>
-          <dt>Right-click</dt>
-          <dd>Walk / work with something</dd>
-          <dt>Left-click</dt>
-          <dd>Select</dd>
-          <dt>Left-drag / Middle-drag / WASD</dt>
-          <dd>Move camera</dd>
-          <dt>Wheel · + / - · Z / X · 0</dt>
-          <dd>Zoom · reset zoom</dd>
-          <dt>Shift+drag / Q / E</dt>
-          <dd>Rotate camera</dd>
-          <dt>Space · 1 2 3</dt>
-          <dd>Pause · speed</dd>
-          <dt>B P L I K</dt>
-          <dd>Camp Shop · Machines · Library · Report · Logs</dd>
-          <dt>V · Shift · G · N · X</dt>
-          <dd>Scout Buggy · boost · scan · lights · horn</dd>
-          <dt>C · F · H · ?</dt>
-          <dd>Open code · find yourself · hint · Ask HUB</dd>
+          <dt>{t('settings.ctrl.rightClick.k')}</dt>
+          <dd>{t('settings.ctrl.rightClick.v')}</dd>
+          <dt>{t('settings.ctrl.leftClick.k')}</dt>
+          <dd>{t('settings.ctrl.leftClick.v')}</dd>
+          <dt>{t('settings.ctrl.pan.k')}</dt>
+          <dd>{t('settings.ctrl.pan.v')}</dd>
+          <dt>{t('settings.ctrl.zoom.k')}</dt>
+          <dd>{t('settings.ctrl.zoom.v')}</dd>
+          <dt>{t('settings.ctrl.rotate.k')}</dt>
+          <dd>{t('settings.ctrl.rotate.v')}</dd>
+          <dt>{t('settings.ctrl.speed.k')}</dt>
+          <dd>{t('settings.ctrl.speed.v')}</dd>
+          <dt>{t('settings.ctrl.panels.k')}</dt>
+          <dd>{t('settings.ctrl.panels.v')}</dd>
+          <dt>{t('settings.ctrl.buggy.k')}</dt>
+          <dd>{t('settings.ctrl.buggy.v')}</dd>
+          <dt>{t('settings.ctrl.help.k')}</dt>
+          <dd>{t('settings.ctrl.help.v')}</dd>
         </dl>
       </details>
     </PanelFrame>
@@ -1405,11 +1486,11 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
 // ───────────────────────────── Chapter Selector (Testing) ─────────────────────────────
 
 export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   return (
-    <PanelFrame title="Chapter select" icon="star" onClose={onClose}>
+    <PanelFrame title={t('chapters.title')} icon="star" onClose={onClose}>
       <p className="muted" style={{ margin: '0 0 0.65rem' }}>
-        Start any chapter with its camp, machines and concepts already set up. Your current save is not
-        touched until the new run saves.
+        {t('chapters.intro')}
       </p>
       <div className="chapter-grid">
         {CHAPTER_PRESETS.map((c) => (
@@ -1421,8 +1502,8 @@ export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
               jumpToChapter(c.id);
             }}
           >
-            <b>{c.label}</b>
-            <small>{c.desc}</small>
+            <b>{t(`chapterPreset.${c.id}.label`, undefined, c.label)}</b>
+            <small>{t(`chapterPreset.${c.id}.desc`, undefined, c.desc)}</small>
           </button>
         ))}
       </div>
@@ -1433,6 +1514,7 @@ export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
 // ───────────────────────────── Pause menu ─────────────────────────────
 
 export function PauseMenu() {
+  const { t, locale } = useI18n();
   const [sub, setSub] = useState<'menu' | 'settings' | 'chapters'>('menu');
   const profile = useGame((s) => s.profile);
   const reportLabels = reportLabelsForAudience(reportAudienceForAge(profile.age_band));
@@ -1441,27 +1523,27 @@ export function PauseMenu() {
   if (sub === 'chapters') return <ChapterSelectPanel onClose={() => setSub('menu')} />;
   return (
     <div className="modal-scrim">
-      <section className="pause card" role="dialog" aria-label="Paused">
-        <h2>Paused</h2>
+      <section className="pause card" role="dialog" aria-label={t('pause.title')}>
+        <h2>{t('pause.title')}</h2>
         <button className="kit kit-amber kit-wide" onClick={() => useGame.setState({ panel: null })}>
-          Resume
+          {t('pause.resume')}
         </button>
         <button className="kit kit-teal kit-wide" onClick={() => setSub('chapters')}>
-          Chapter select
+          {t('pause.chapterSelect')}
         </button>
         <button className="kit kit-cream kit-wide" onClick={() => saveGame()}>
-          Save game
+          {t('pause.save')}
         </button>
         <button
           className="kit kit-cream kit-wide"
           disabled={!info}
           onClick={() => loadGame()}
-          title={info ? `${info.label}` : 'No save yet'}
+          title={info ? `${info.label}` : t('pause.noSave')}
         >
-          Load last save
+          {t('pause.load')}
         </button>
         <button className="kit kit-cream kit-wide" onClick={() => setSub('settings')}>
-          Settings
+          {t('pause.settings')}
         </button>
         <button
           type="button"
@@ -1469,7 +1551,7 @@ export function PauseMenu() {
           data-testid="open-parent-report"
           onClick={() => useGame.setState({ panel: 'parent-report' })}
         >
-          {reportLabels.buttonAr} · {reportLabels.buttonEn}
+          {locale === 'en' ? reportLabels.buttonEn : reportLabels.buttonAr}
         </button>
         <button
           className="kit kit-rust kit-wide"
@@ -1478,11 +1560,14 @@ export function PauseMenu() {
             quitToTitle();
           }}
         >
-          Save and quit to title
+          {t('pause.saveAndQuit')}
         </button>
         {info && (
           <small className="muted">
-            Last save: {info.label} · {new Date(info.savedAt).toLocaleString()}
+            {t('pause.lastSave', {
+              label: info.label,
+              date: new Date(info.savedAt).toLocaleString(locale === 'en' ? 'en-US' : locale),
+            })}
           </small>
         )}
       </section>
