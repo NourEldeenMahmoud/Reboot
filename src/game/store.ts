@@ -40,6 +40,10 @@ export interface Settings {
   dyslexicFont: boolean;
   /** HUB speaks its story lines and nudges aloud (text always stays on screen). */
   hubVoice: boolean;
+  /** HUB also reads replies to typed questions aloud (spoken questions always get a spoken reply). */
+  hubChatVoice: boolean;
+  /** Show the mic button so the player can talk to HUB. */
+  hubMic: boolean;
 }
 
 const SETTINGS_KEY = 'reboot-game-settings';
@@ -54,6 +58,8 @@ function loadSettings(): Settings {
     edgeScroll: false,
     dyslexicFont: false,
     hubVoice: true,
+    hubChatVoice: false,
+    hubMic: true,
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);

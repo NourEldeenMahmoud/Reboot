@@ -6,6 +6,8 @@
  */
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getAssistantBridge, type AssistantIntent, type ChatMessage } from '../assistant/assistantBridge';
+import { getChatVoice } from '../assistant/live/chatVoice';
+import { LiveListener, type ListenFailure } from '../assistant/live/liveListener';
 import { getProactiveCoach, type ProactiveNudge } from '../assistant/proactiveCoach';
 import { getObjectiveSnapshot } from '../assistant/proactiveHooks';
 import { captureEvalSnapshot } from '../assistant/toolHandlers';
@@ -158,6 +160,12 @@ function downloadEvalSnapshot(world: GameWorld): void {
 }
 
 /** Reusable chat body for both the floating AI drawer and the embedded IDE "Ask HUB" tab. */
+const MIC_ERRORS: Record<ListenFailure, string> = {
+  denied: 'HUB can\'t hear you: the microphone is blocked. Allow it in the browser, or type instead.',
+  'no-mic': 'No microphone found. You can still type to HUB.',
+  offline: 'HUB\'s ears are busy right now. Try again in a minute, or type instead.',
+};
+
 export function AssistantChatBody({ world, embedded = false }: { world: GameWorld; embedded?: boolean }) {
   const bridge = getAssistantBridge();
   const snap = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
@@ -165,10 +173,26 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const connected = snap.status === 'connected';
+  const micEnabled = useGame((s) => s.settings.hubMic);
+  const [mic, setMic] = useState<'idle' | 'starting' | 'listening' | 'finishing'>('idle');
+  const [micError, setMicError] = useState<ListenFailure | null>(null);
+  const listenerRef = useRef<LiveListener | null>(null);
+  const [hubTalking, setHubTalking] = useState(false);
 
   useEffect(() => {
     bridge.connect();
   }, [bridge]);
+
+  useEffect(() => {
+    const voice = getChatVoice();
+    voice.install();
+    const off = voice.speaker.onChange(setHubTalking);
+    return () => {
+      off();
+      voice.stop();
+      listenerRef.current?.cancel();
+    };
+  }, []);
 
   useEffect(() => {
     const el = listRef.current;
@@ -192,6 +216,45 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     if (!input.trim()) return;
     send(input);
     setInput('');
+  };
+
+  const finishTalking = async () => {
+    const listener = listenerRef.current;
+    if (!listener) return;
+    setMic('finishing');
+    const said = await listener.stop();
+    listenerRef.current = null;
+    setMic('idle');
+    setInput('');
+    if (!said) return;
+    getChatVoice().markNextReplyVoiced();
+    send(said);
+  };
+
+  const onMic = async () => {
+    if (mic === 'listening') {
+      void finishTalking();
+      return;
+    }
+    if (mic !== 'idle' || snap.streaming) return;
+    getChatVoice().stop();
+    setMicError(null);
+    setMic('starting');
+    const listener = new LiveListener();
+    listenerRef.current = listener;
+    const failure = await listener.start(
+      (text) => setInput(text),
+      () => void finishTalking(),
+    );
+    if (listenerRef.current !== listener) return;
+    if (failure) {
+      listenerRef.current = null;
+      setMicError(failure);
+      setMic('idle');
+      return;
+    }
+    play('click');
+    setMic('listening');
   };
 
   const lastUserArabic = (() => {
@@ -295,6 +358,11 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           {snap.lastError}
         </div>
       )}
+      {micError && (
+        <div className="asst-error-bar" role="alert" data-testid="assistant-mic-error">
+          {MIC_ERRORS[micError]}
+        </div>
+      )}
 
       <form className="asst-form" onSubmit={onSubmit}>
         <input
@@ -303,12 +371,36 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           className="asst-input"
           data-testid="assistant-input"
           dir="auto"
-          placeholder="Ask HUB… / اسأل HUB…"
+          placeholder={mic === 'listening' ? 'Listening… / سامعك…' : 'Ask HUB… / اسأل HUB…'}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          disabled={snap.streaming}
+          disabled={snap.streaming || mic !== 'idle'}
           maxLength={2000}
         />
+        {hubTalking && (
+          <button
+            type="button"
+            className="kit kit-steel asst-send-btn"
+            data-testid="assistant-hush"
+            title="Stop HUB talking"
+            onClick={() => getChatVoice().stop()}
+          >
+            Hush
+          </button>
+        )}
+        {micEnabled && (
+          <button
+            type="button"
+            className={`kit ${mic === 'listening' ? 'kit-rust is-live' : 'kit-steel'} asst-send-btn asst-mic-btn`}
+            data-testid="assistant-mic"
+            aria-pressed={mic === 'listening'}
+            title={mic === 'listening' ? 'Done talking' : 'Talk to HUB'}
+            disabled={snap.streaming || mic === 'starting' || mic === 'finishing'}
+            onClick={() => void onMic()}
+          >
+            {mic === 'listening' ? 'Done' : mic === 'idle' ? 'Talk' : '…'}
+          </button>
+        )}
         {snap.streaming ? (
           <button type="button" className="kit kit-rust asst-send-btn" onClick={() => bridge.cancel()}>
             Stop

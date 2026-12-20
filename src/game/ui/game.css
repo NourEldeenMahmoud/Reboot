@@ -8219,3 +8219,17 @@ body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
     animation: none;
   }
 }
+
+.asst-mic-btn.is-live {
+  animation: asst-mic-pulse 1.1s ease-in-out infinite;
+}
+@keyframes asst-mic-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .asst-mic-btn.is-live {
+    animation: none;
+  }
+}
