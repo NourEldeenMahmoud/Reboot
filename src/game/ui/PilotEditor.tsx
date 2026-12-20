@@ -32,12 +32,14 @@ export function PilotEditor({
   machine,
   task,
   guided,
+  preview = true,
 }: {
   world: GameWorld;
   program: Program;
   machine: Machine;
   task: Task;
   guided: boolean;
+  preview?: boolean;
 }) {
   const [history, setHistory] = useState<string[]>([]);
   const source = program.source;
@@ -216,17 +218,19 @@ export function PilotEditor({
         ))}
       </select>
       {rt?.error && <p role="alert">{rt.error.message}</p>}
-      <details open className="code-peek">
-        <summary>Live code</summary>
-        <pre>
-          {rows.map((line, i) => (
-            <span key={i} className={active === i + 1 ? 'is-on' : ''}>
-              {line}
-              {'\n'}
-            </span>
-          ))}
-        </pre>
-      </details>
+      {preview && (
+        <details open className="code-peek">
+          <summary>Live code</summary>
+          <pre>
+            {rows.map((line, i) => (
+              <span key={i} className={active === i + 1 ? 'is-on' : ''}>
+                {line}
+                {'\n'}
+              </span>
+            ))}
+          </pre>
+        </details>
+      )}
     </div>
   );
 }

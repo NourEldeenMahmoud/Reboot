@@ -19,6 +19,21 @@ export function preferred(profile: LearnerProfile, task: Task): Mode {
   return task === 'order' ? 'Cards' : task === 'loop' ? 'Blocks' : 'Guided';
 }
 
+// Progress is saved with the world. Chapter Select starts at the chapter's entry skill.
+export function unlockedModes(
+  profile: LearnerProfile,
+  task: Task,
+  flags: ReadonlySet<string>,
+): readonly Mode[] {
+  const child = profile.age_band === 'under_10' || profile.age_band === '10_13';
+  if (!child || profile.experience === 'programmer' || profile.experience === 'knows_language') return modes;
+  if (task === 'order') return profile.experience === 'blocks' ? ['Blocks'] : ['Cards'];
+  if (task === 'loop') return flags.has('done_order') ? ['Cards', 'Blocks'] : ['Blocks'];
+  if (!flags.has('done_loop')) return ['Blocks'];
+  if (task === 'conditions' && flags.has('done_variables')) return ['Blocks', 'Guided', 'Code'];
+  return ['Blocks', 'Guided'];
+}
+
 export const goals = {
   order: 'Put the four steps in delivery order. Where should Cart-1 go first?',
   loop: 'One trip carries 4. How many trips deliver 16?',

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Cart-1 switches editor without losing the route and follows the selected profile', async ({ page }) => {
+test('Cart-1 unlocks editors as the child completes each Chapter 4 objective', async ({ page }) => {
   test.setTimeout(180000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -21,14 +21,10 @@ test('Cart-1 switches editor without losing the route and follows the selected p
   await expect(tab('Blocks')).toHaveAttribute('aria-selected', 'true', { timeout: 20000 });
   await page.getByText('+ Repeat route', { exact: true }).click();
   await page.getByLabel('Trip count').selectOption('4');
-  await expect(page.locator('.pilot-work pre')).toContainText('repeat 4 times:');
-  await tab('Guided').click();
+  await expect(tab('Guided')).toHaveCount(0);
+  await expect(tab('Code')).toHaveCount(0);
+  await expect(page.locator('.code-peek')).toHaveCount(0);
   await expect(page.getByLabel('Trip count')).toHaveValue('4');
-  await tab('Cards').click();
-  await expect(page.locator('.code-peek pre')).toContainText('repeat 4 times:');
-  await tab('Code').click();
-  await expect(page.locator('.terminal .cm-content')).toContainText('repeat 4 times:');
-  await tab('Blocks').click();
   await page.locator('.terminal .run-btn').click();
   await page.evaluate(async () => {
     const path = '/src/game/store.ts';
@@ -49,6 +45,9 @@ test('Cart-1 switches editor without losing the route and follows the selected p
   });
   await expect(page.getByText('+ Start counter', { exact: true })).toBeVisible({ timeout: 10000 });
   await page.getByRole('button', { name: 'Got it', exact: true }).click();
+  await expect(tab('Guided')).toBeVisible();
+  await expect(tab('Code')).toHaveCount(0);
+  await tab('Guided').click();
   await page.getByText('+ Start counter', { exact: true }).click();
   await page.getByText('+ Count trip', { exact: true }).click();
   await page.locator('.pilot-row select').last().selectOption('say trips');
@@ -74,6 +73,8 @@ test('Cart-1 switches editor without losing the route and follows the selected p
   await expect(page.locator('.pilot-work pre')).toContainText('if hub is full:');
   await tab('Guided').click();
   await expect(page.locator('.pilot-work pre')).toContainText('else:');
+  await tab('Code').click();
+  await expect(page.locator('.terminal .cm-content')).toContainText('if hub is full:');
   expect(errors).toEqual([]);
 });
 
@@ -108,6 +109,10 @@ test('Chapter 3 chooses Cards, Blocks or Code on the repaired hauler', async ({ 
   });
   const active = page.locator('.pilot-tabs [aria-selected=true]');
   await expect(active).toHaveText('Cards', { timeout: 15000 });
+  await expect(
+    page.locator('.pilot-tabs [role=tab]').filter({ hasText: /^(Blocks|Guided|Code)$/ }),
+  ).toHaveCount(0);
+  await expect(page.locator('.code-peek, .pilot-coach button')).toHaveCount(0);
   for (const [experience, expected] of [
     ['first_time', 'Blocks'],
     ['programmer', 'Code'],

@@ -4,7 +4,7 @@ import {
   lessonGoal,
   suggestMode,
   instructions,
-  modes,
+  unlockedModes,
   pilotTask,
   preferred,
   tips,
@@ -284,15 +284,18 @@ export function Terminal({ world }: { world: GameWorld }) {
   const editableSource = program && !program.readOnly ? program.source : null;
   const cards = editableSource === null ? null : sourceToCards(editableSource);
   const simple = task === 'order' || task === 'loop';
-  const allowCards = !!cards && simple && cardsToSource(cards) === program?.source;
+  const allowCards = !!cards && simple && cardsToSource(cards) === program?.source.trimEnd();
   const structured = !!program && canStructure(program.source);
-  const available = (m: Mode) => m === 'Code' || (m === 'Cards' ? allowCards : structured);
+  const unlocked = task ? unlockedModes(profile, task, world.flags) : [];
+  const choices = unlocked.filter((m) => m === 'Code' || (m === 'Cards' ? allowCards : structured));
+  const preview = !task || unlocked.includes('Guided');
   const wanted = task
     ? choice?.key === key && choice.world === world
       ? choice.mode
       : preferred(profile, task)
     : null;
-  const mode = wanted && available(wanted) ? wanted : wanted ? 'Code' : null;
+  const mode = wanted && choices.includes(wanted) ? wanted : (choices[0] ?? null);
+  const incompatible = task && !mode;
   useEffect(() => {
     if (!task || !mode || !machine) return;
     visibleEditor.set(world, { machine: machine.id, task, mode });
@@ -305,17 +308,23 @@ export function Terminal({ world }: { world: GameWorld }) {
   const freePlay = director?.s.phase === 'free';
   const showCardsTab = !freePlay && missionIdx < 4 && Boolean(cards);
   const showHubTab = assistantEnabled();
-  const textMode = mode
-    ? mode === 'Code'
-    : !program || program.readOnly || !showCardsTab || (textUnlocked && textPref);
+  const textMode = incompatible
+    ? false
+    : mode
+      ? mode === 'Code'
+      : !program || program.readOnly || !showCardsTab || (textUnlocked && textPref);
   const select = (m: Mode) => {
+    if (!choices.includes(m)) return;
     choose({ world, key, mode: m });
     useGame.setState({ assistantOpen: false, toolboxOpen: false });
     play('click');
   };
   const attempts = task && program ? lessonAttempts(task, program.id) : 0;
   const needsHelp = attempts >= 3 || !!machine.runtime?.error;
-  const ready = world.flags.has('done_order') && attempts === 0 && director?.s.hintLevel === 0;
+  const ready =
+    (world.flags.has('done_loop') || world.flags.has('done_order')) &&
+    attempts === 0 &&
+    director?.s.hintLevel === 0;
   const suggestion = mode && suggestMode(mode, needsHelp, ready);
   const showModeTabs = Boolean(
     program && !program.readOnly && ((showCardsTab && textUnlocked) || showHubTab),
@@ -348,12 +357,14 @@ export function Terminal({ world }: { world: GameWorld }) {
           <div className="pilot-coach">
             <strong>{lessonGoal(task, mode)}</strong>{' '}
             {needsHelp || director?.s.hintLevel ? tips[task] : instructions[mode]}
-            {suggestion && available(suggestion) && (
+            {suggestion && choices.includes(suggestion) && (
               <button onClick={() => select(suggestion)}>
                 {needsHelp ? 'Get more help' : 'Try more freedom'} &middot; {suggestion}
               </button>
             )}
-            {wanted !== mode && <small> This script needs Code. Your work is preserved.</small>}
+            {mode === 'Code' && wanted !== mode && (
+              <small> This script needs Code. Your work is preserved.</small>
+            )}
           </div>
         )}
         {!task && program && !program.readOnly && (
@@ -372,17 +383,16 @@ export function Terminal({ world }: { world: GameWorld }) {
             }}
           />
         )}
-        {(mode || showModeTabs) && (
+        {!incompatible && (mode || showModeTabs) && (
           <div className={mode ? 'mode-tabs pilot-tabs' : 'mode-tabs'} role="tablist" aria-label="IDE view">
             {mode ? (
-              modes.map((m) => (
+              choices.map((m) => (
                 <button
                   type="button"
                   role="tab"
                   aria-selected={!assistantOpen && mode === m}
                   key={m}
-                  disabled={!available(m)}
-                  title={!available(m) ? 'This lesson or script needs a different editor' : instructions[m]}
+                  title={instructions[m]}
                   className={!assistantOpen && mode === m ? 'on' : ''}
                   onClick={() => select(m)}
                 >
@@ -436,7 +446,11 @@ export function Terminal({ world }: { world: GameWorld }) {
             )}
           </div>
         )}
-        {assistantOpen && showHubTab ? (
+        {incompatible ? (
+          <div className="term-empty">
+            This program needs a later editor. Choose another program above. Your work is safe.
+          </div>
+        ) : assistantOpen && showHubTab ? (
           <AssistantChatBody world={world} embedded />
         ) : program ? (
           <>
@@ -447,6 +461,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                 machine={machine}
                 program={program}
                 task={task}
+                preview={preview}
                 guided={mode === 'Guided'}
               />
             ) : textMode || !cards ? (
@@ -464,6 +479,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                 world={world}
                 machine={machine}
                 program={program}
+                preview={preview}
                 initial={cards}
                 coach={coach}
               />

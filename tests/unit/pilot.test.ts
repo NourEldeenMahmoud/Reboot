@@ -1,6 +1,7 @@
 ﻿import { expect, it } from 'vitest';
 import {
   pilotTask,
+  unlockedModes,
   suggestMode,
   preferred,
   canStructure,
@@ -16,6 +17,21 @@ it('limits editor changes to the four pilot objectives', () => {
   expect(pilotTask('3', 'repair')).toBeNull();
   expect(pilotTask('5', 'conditions')).toBeNull();
   expect(pilotTask('4', 'loop')).toBe('loop');
+});
+it('only unlocks child editors on completed goals, including restored progress', () => {
+  const child = { name: null, age_band: 'under_10', experience: 'first_time' } as const;
+  const flags = new Set(['used_loops', 'text_editing', 'used_variables']);
+  expect(unlockedModes(child, 'order', flags)).toEqual(['Cards']);
+  expect(unlockedModes({ ...child, experience: 'blocks' }, 'order', flags)).toEqual(['Blocks']);
+  expect(unlockedModes(child, 'loop', flags)).toEqual(['Blocks']);
+  flags.add('done_order');
+  expect(unlockedModes(child, 'loop', flags)).toEqual(['Cards', 'Blocks']);
+  flags.add('done_loop');
+  expect(unlockedModes(child, 'variables', flags)).toEqual(['Blocks', 'Guided']);
+  expect(unlockedModes(child, 'conditions', flags)).not.toContain('Code');
+  flags.add('done_variables');
+  expect(unlockedModes(child, 'conditions', new Set(flags))).toContain('Code');
+  expect(unlockedModes({ ...child, experience: 'programmer' }, 'order', new Set())).toContain('Code');
 });
 it('selects by experience before age', () => {
   const tasks = ['order', 'loop', 'variables', 'conditions'] as const;
