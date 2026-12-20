@@ -60,6 +60,8 @@ async def test_fallback_switches_on_rate_limit_and_respects_cooldown():
 def test_groq_keys_alternate_each_call(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("GROQ_API_KEY", "key-a")
     monkeypatch.setenv("GROQ_API_KEY_2", "key-b")
+    for n in range(3, 7):
+        monkeypatch.delenv(f"GROQ_API_KEY_{n}", raising=False)
     keys._turns.clear()
     keys._turns["GROQ"] = 0
     assert keys.groq_key_order() == ["key-a", "key-b"]
@@ -71,6 +73,8 @@ def test_groq_keys_alternate_each_call(monkeypatch: pytest.MonkeyPatch):
 async def test_groq_uses_the_other_key_when_the_first_fails(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("GROQ_API_KEY", "key-a")
     monkeypatch.setenv("GROQ_API_KEY_2", "key-b")
+    for n in range(3, 7):
+        monkeypatch.delenv(f"GROQ_API_KEY_{n}", raising=False)
     keys._turns.clear()
     keys._turns["GROQ"] = 0
     seen: list[str] = []
@@ -118,6 +122,8 @@ def test_gemini_and_groq_rotate_independently(monkeypatch: pytest.MonkeyPatch):
     _set_gemini_keys(monkeypatch)
     monkeypatch.setenv("GROQ_API_KEY", "key-a")
     monkeypatch.setenv("GROQ_API_KEY_2", "key-b")
+    for n in range(3, 7):
+        monkeypatch.delenv(f"GROQ_API_KEY_{n}", raising=False)
     keys._turns["GROQ"] = 0
     assert keys.gemini_key_order()[0] == "gem-a"
     assert keys.groq_key_order()[0] == "key-a"
