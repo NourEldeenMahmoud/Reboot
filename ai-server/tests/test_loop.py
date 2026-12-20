@@ -295,3 +295,130 @@ async def test_learner_memory_injected_after_profile_in_system_prompt():
     assert "off-by-one" in system
     assert session.needs_summary is True
 
+
+
+async def test_past_user_turns_are_compacted_but_current_turn_keeps_full_context():
+    provider = ScriptedProvider([[TextChunk("first")], [TextChunk("second")]])
+    agent, session = Agent(provider), Session("s")
+    ctx = TurnContext(objective="Count trips", in_code_lesson=True, hints=["Use a variable"], has_more_hints=True)
+    await agent.run_turn(session, UserMessage(type="user_message", text="ازاي؟", context=ctx), Game().send, Game().call_tool)
+    await agent.run_turn(session, UserMessage(type="user_message", text="و بعدين؟", context=ctx), Game().send, Game().call_tool)
+
+    second = provider.calls[1]["messages"]
+    old, current = second[1]["content"], second[-1]["content"]
+    assert "Use a variable" not in old and "<instruction>" not in old and "<reply_language>" not in old
+    assert json.loads(old.split("<game_context>")[1].split("</game_context>")[0]) == {
+        "objective": "Count trips",
+        "in_code_lesson": True,
+    }
+    assert "ازاي؟" in old
+    assert "Use a variable" in current and "<instruction>" in current
+    # The first request saw the full turn; compaction replaces entries instead of editing them.
+    assert "Use a variable" in provider.calls[0]["messages"][1]["content"]
+
+
+def test_compact_user_turn_is_idempotent_and_ignores_server_notes():
+    from app.agent.prompt import compact_user_turn, render_user_message
+
+    full = render_user_message(
+        UserMessage(type="user_message", text="hi", intent="what_now", context=TurnContext(objective="Go")),
+        rung="<help_rung>x</help_rung>",
+        mode="guide",
+    )
+    once = compact_user_turn(full)
+    assert once == compact_user_turn(once)
+    assert "<button>what_now</button>" in once and "help_rung" not in once and "mode_instructions" not in once
+    assert compact_user_turn("[Server note] retry") == "[Server note] retry"
+
+
+def test_usage_parsers_and_turn_tally():
+    from app.llm.usage import from_gemini, from_openai, record, start_turn
+
+    tally = start_turn()
+    record("gemini", from_gemini({"promptTokenCount": 100, "cachedContentTokenCount": 60, "thoughtsTokenCount": 7, "candidatesTokenCount": 20}))
+    record(
+        "groq",
+        from_openai(
+            {
+                "prompt_tokens": 50,
+                "completion_tokens": 30,
+                "prompt_tokens_details": {"cached_tokens": 10},
+                "completion_tokens_details": {"reasoning_tokens": 12},
+            }
+        ),
+    )
+    assert (tally.prompt, tally.cached, tally.thoughts, tally.output, tally.calls) == (150, 70, 19, 38, 2)
+
+
+async def test_ui_tools_with_reply_text_run_without_a_second_model_call():
+    provider = ScriptedProvider(
+        [[TextChunk("Look at line 3."), ToolCall(id="u1", name="highlight_code_line", args={"line": 3})]]
+    )
+    game, session = Game(), Session("s")
+    await Agent(provider).run_turn(session, msg(), game.send, game.call_tool)
+    assert len(provider.calls) == 1
+    assert game.tool_calls == [("highlight_code_line", {"line": 3})]
+    assert game.text() == "Look at line 3."
+    assert game.types()[-1] == "assistant_done"
+    # History holds a plain reply, no dangling tool call without a model answer after it.
+    assert session.history[-1] == {"role": "assistant", "content": "Look at line 3."}
+
+
+async def test_ui_tool_failure_keeps_the_reply():
+    provider = ScriptedProvider([[TextChunk("Opening it."), ToolCall(id="u1", name="open_library_page", args={"page_id": "x"})]])
+    game = Game({"open_library_page": {"ok": False, "error": "page_locked"}})
+    await Agent(provider).run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert len(provider.calls) == 1 and game.text() == "Opening it."
+
+
+async def test_ui_tool_without_text_or_mixed_with_data_tools_uses_the_normal_round_trip():
+    provider = ScriptedProvider(
+        [
+            [ToolCall(id="u1", name="point_at_hud", args={"element": "build"})],
+            [TextChunk("Press Build."), ToolCall(id="d1", name="get_player_code", args={})],
+            [TextChunk("Done.")],
+        ]
+    )
+    game = Game()
+    await Agent(provider).run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert len(provider.calls) == 3
+    assert [n for n, _ in game.tool_calls] == ["point_at_hud", "get_player_code"]
+
+
+async def test_ui_tools_wait_for_guard_approval_and_skip_rejected_drafts():
+    from app.agent.guard import ReplyGuard
+
+    provider = ScriptedProvider(
+        [
+            [TextChunk("Here is the full answer."), ToolCall(id="u1", name="highlight_code_line", args={"line": 9})],
+            [TextChunk("Check line 3."), ToolCall(id="u2", name="highlight_code_line", args={"line": 3})],
+        ]
+    )
+    guard = ReplyGuard(ScriptedProvider([[TextChunk('{"ok": false, "reason": "leak"}')], [TextChunk('{"ok": true}')]]))
+    game = Game()
+    await Agent(provider, guard=guard).run_turn(Session("s"), msg(), game.send, game.call_tool)
+    assert game.tool_calls == [("highlight_code_line", {"line": 3})]
+    assert game.text() == "Check line 3."
+
+
+async def test_code_lesson_turn_prefetches_player_code_before_the_model():
+    provider = ScriptedProvider([[TextChunk("Line 2 repeats too often.")]])
+    game = Game({"get_player_code": {"ok": True, "result": {"owner": "machine:cart-1", "source": "repeat 3 times:\n    go to hub"}}})
+    session = Session("s")
+    await Agent(provider).run_turn(session, msg(lesson=True), game.send, game.call_tool)
+    assert game.tool_calls == [("get_player_code", {})]
+    assert len(provider.calls) == 1
+    user = provider.calls[0]["messages"][-1]["content"]
+    assert "<player_code>" in user and "repeat 3 times" in user
+    assert "go to hub" in session.player_code  # the code guard may quote it back
+
+
+async def test_no_prefetch_outside_code_lessons_or_when_the_game_fails():
+    provider = ScriptedProvider([[TextChunk("Hi.")], [TextChunk("Hi again.")]])
+    game = Game({"get_player_code": {"ok": False, "error": "timeout"}})
+    session = Session("s")
+    await Agent(provider).run_turn(session, msg(), game.send, game.call_tool)
+    assert game.tool_calls == []
+    await Agent(provider).run_turn(session, msg(lesson=True), game.send, game.call_tool)
+    assert game.tool_calls == [("get_player_code", {})]
+    assert "<player_code>" not in provider.calls[1]["messages"][-1]["content"]

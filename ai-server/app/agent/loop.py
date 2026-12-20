@@ -26,15 +26,24 @@ from app.agent.guard import ReplyGuard
 from app.agent.hint_ladder import HelpStep, classify, next_rung, objective_key, render_rung
 from app.agent.memory import render_memory
 from app.agent.profile import render_profile
-from app.agent.prompt import CODE_RETRY_NOTE, mode_prompt, render_user_message, reply_language, system_prompt
+from app.agent.prompt import CODE_RETRY_NOTE, compact_user_turn, render_user_message, reply_language, system_prompt
 from app.agent.router import MODE_CONFIGS, RouteDecision, SemanticRouter
 from app.agent.session import Session
 from app.agent.tools import tool_definitions, tool_names
 from app.llm.provider import Provider, TextChunk, ToolCall
+from app.llm.usage import Usage, start_turn
 from app.protocol import AssistantDelta, AssistantDone, AssistantReset, ErrorMessage, ServerMessage, UserMessage
 
 log = logging.getLogger(__name__)
 _uvicorn_log = logging.getLogger("uvicorn.error")
+
+# Visual-only tools: they change what the player sees, never what the model knows. When a draft
+# has reply text and calls only these, they run as the reply is shown, with no second model call.
+UI_ACTION_TOOLS = frozenset({"highlight_code_line", "focus_camera", "point_at_hud", "open_library_page"})
+
+# Modes where the reply almost always needs the player's program. In a code lesson the server reads
+# it before the first model call, saving the model a full round trip just to ask for it.
+PREFETCH_CODE_MODES = frozenset({"debugger", "tutor"})
 
 MAX_LESSON_CODE_LINES = 2
 MAX_CODE_RETRIES = 2
@@ -57,6 +66,7 @@ CallTool = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 class TurnState(TypedDict):
     draft_text: str
     pending_calls: list[ToolCall]
+    ui_calls: list[ToolCall]
     tool_calls_used: int
     violations: int
     guard_retries: int
@@ -100,8 +110,18 @@ class Agent:
                 rung=next_rung(session.help_rungs.get(key, 0), ask),
                 request_count=session.help_requests.get(key, 0) + 1,
             )
+        player_code = await self._prefetch_code(session, message, decision, call_tool)
+        _compact_history(session)
         start = len(session.history)
-        user_turn = {"role": "user", "content": render_user_message(message, rung=render_rung(step) if step else None)}
+        user_turn = {
+            "role": "user",
+            "content": render_user_message(
+                message,
+                rung=render_rung(step) if step else None,
+                mode=decision.mode if decision is not None else None,
+                player_code=player_code,
+            ),
+        }
         session.history.append(user_turn)
         try:
             await self._respond(session, message, send, call_tool, decision=decision, step=step)
@@ -131,6 +151,7 @@ class Agent:
     ) -> None:
         in_lesson = bool(message.context and message.context.in_code_lesson)
         started = time.monotonic()
+        usage = start_turn()
         max_rounds = self.max_tool_calls + MAX_CODE_RETRIES + MAX_GUARD_RETRIES + len(self.retry_delays) + 2
 
         help_rung = step.rung if step is not None else None
@@ -149,7 +170,9 @@ class Agent:
         # before being replaced with an approved rewrite or fallback reply.
         buffer_for_guard = self.guard is not None
 
-        # Static system prompt first (for prompt caching), followed by mode addendum, profile, and memory.
+        # Everything in the system prompt is stable for the whole session (static prompt, persona,
+        # profile, memory), so it and the compacted history form a cacheable prefix. The routed
+        # mode changes per turn, so it goes in the user turn (see render_user_message).
         system_parts = [self.system]
         system_parts.append(
             "As HUB, sound like a warm, curious robot teammate. For a setback, acknowledge the "
@@ -158,8 +181,6 @@ class Agent:
             "past events or emotions. Keep the existing hint limits and language rules. "
             "Do not print mood labels or stage directions."
         )
-        if decision is not None:
-            system_parts.append(mode_prompt(decision.mode))
         if session.profile is not None:
             system_parts.append(render_profile(session.profile))
         memory_block = render_memory(session.memory)
@@ -248,12 +269,16 @@ class Agent:
                 await _close(stream)
 
             text = "".join(emitted)
+            ui_calls: list[ToolCall] = []
+            if calls and tools and text.strip() and all(c.name in UI_ACTION_TOOLS for c in calls):
+                ui_calls, calls = calls, []
             if calls and tools:
                 return {
                     "rounds": rounds,
                     "llm_calls": llm_calls,
                     "draft_text": text,
                     "pending_calls": calls,
+                    "ui_calls": [],
                     "outcome": "tools",
                 }
 
@@ -263,9 +288,11 @@ class Agent:
                     "llm_calls": llm_calls,
                     "draft_text": text,
                     "pending_calls": [],
+                    "ui_calls": ui_calls,
                     "outcome": "guard",
                 }
 
+            ui_update = await run_ui_actions(ui_calls, state)
             session.history.append({"role": "assistant", "content": text})
             await send(AssistantDone(help_rung=help_rung))
             return {
@@ -273,8 +300,23 @@ class Agent:
                 "llm_calls": llm_calls,
                 "draft_text": text,
                 "pending_calls": [],
+                "ui_calls": [],
+                **ui_update,
                 "outcome": "done",
             }
+
+        async def run_ui_actions(calls: list[ToolCall], state: TurnState) -> dict[str, Any]:
+            """Run visual tools for an approved reply. Their results are not needed by the model, so a
+            failure (e.g. a locked library page) is logged and the reply stands."""
+            used = state["tool_calls_used"]
+            called = list(state["called_tools"])
+            for call in calls:
+                result = await self._run_tool(call, used, call_tool, allowed_tools=active_tool_names)
+                used += 1
+                called.append(call.name)
+                if not result.get("ok"):
+                    log.info("ui action %s failed: %s", call.name, result.get("error"))
+            return {"tool_calls_used": used, "called_tools": called}
 
         async def tools_node(state: TurnState) -> dict[str, Any]:
             calls = state["pending_calls"]
@@ -313,9 +355,12 @@ class Agent:
             if verdict.ok:
                 if buffer_for_guard and state["draft_text"]:
                     await send(AssistantDelta(text=state["draft_text"]))
+                ui_update = await run_ui_actions(state["ui_calls"], state)
                 session.history.append({"role": "assistant", "content": state["draft_text"]})
                 await send(AssistantDone(help_rung=help_rung))
                 return {
+                    **ui_update,
+                    "ui_calls": [],
                     "guard_calls": guard_calls,
                     "guard_feedback": "",
                     "outcome": "done",
@@ -363,6 +408,7 @@ class Agent:
         initial: TurnState = {
             "draft_text": "",
             "pending_calls": [],
+            "ui_calls": [],
             "tool_calls_used": 0,
             "violations": 0,
             "guard_retries": 0,
@@ -412,9 +458,37 @@ class Agent:
                 f"turn done: session={session.id[:8]}{route_info} llm_calls={final['llm_calls']} "
                 f"guard_calls={final['guard_calls']} tools={final['called_tools'] or 'none'} "
                 f"retries={final['violations'] + final['guard_retries']} elapsed={time.monotonic() - started:.2f}s"
+                f"{_usage_info(usage)}"
             )
             log.info(summary)
             _uvicorn_log.info(summary)
+
+    async def _prefetch_code(
+        self,
+        session: Session,
+        message: UserMessage,
+        decision: RouteDecision | None,
+        call_tool: CallTool,
+    ) -> str | None:
+        """Read the open program up front for code-lesson turns that will need it. Any failure just
+        means no prefetch: the model can still call get_player_code itself."""
+        if not (message.context and message.context.in_code_lesson):
+            return None
+        if decision is not None and decision.mode not in PREFETCH_CODE_MODES:
+            return None
+        if "get_player_code" not in self.known_tools:
+            return None
+        try:
+            result = await call_tool("get_player_code", {})
+        except Exception as exc:  # the game must never lose a turn over a prefetch
+            log.info("code prefetch failed (%s)", type(exc).__name__)
+            return None
+        payload = result.get("result") if result.get("ok") else None
+        source = payload.get("source") if isinstance(payload, dict) else None
+        if not isinstance(source, str):
+            return None
+        session.player_code |= player_code_lines(source)
+        return json.dumps(payload, ensure_ascii=False)
 
     async def _run_tool(
         self,
@@ -431,6 +505,21 @@ class Agent:
         if call.args is None:
             return {"ok": False, "error": "invalid_arguments"}
         return await call_tool(call.name, call.args)
+
+
+def _usage_info(usage: Usage) -> str:
+    return f" tokens[{usage.describe()}]" if usage.calls else ""
+
+
+def _compact_history(session: Session) -> None:
+    """Past user turns lose their context snapshot and per-turn instructions; only the current
+    turn needs them. Entries are replaced, not mutated, so earlier request snapshots stay intact."""
+    for i, entry in enumerate(session.history):
+        if entry.get("role") != "user" or not isinstance(entry.get("content"), str):
+            continue
+        compact = compact_user_turn(entry["content"])
+        if compact != entry["content"]:
+            session.history[i] = {**entry, "content": compact}
 
 
 def _guard_fallback_reply(player_text: str) -> str:
