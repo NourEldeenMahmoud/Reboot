@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { parseProgram, type Stmt } from '../../script';
+import { voiceIdForText } from '../audio/hubVoice';
 import { play } from '../audio/sfx';
+import { useHubSpeech } from '../audio/useHubSpeech';
 import { profileRule } from '../learningPath';
 import type { GameWorld } from '../sim/world';
 import { useGame } from '../store';
@@ -520,6 +522,13 @@ export function ConceptCard({ world }: { world: GameWorld }) {
     const t = window.setTimeout(() => setUnlockLeft((n) => Math.max(0, n - 1)), 1000);
     return () => window.clearTimeout(t);
   }, [readyKey, activeKey, unlockLeft]);
+
+  // The chapter outro is spoken while the chapter-end card is up (it replaced ChapterCompleteCard).
+  const outroVisible = Boolean(chapterComplete && !learnedKey && readyKey === activeKey && !cinematic && !minigame);
+  useHubSpeech(
+    (chapterComplete?.outro ?? []).map((l) => voiceIdForText(l.text)),
+    outroVisible && chapterComplete ? `${chapterComplete.missionId}@${chapterComplete.completedAt}` : null,
+  );
 
   if (!activeKey || readyKey !== activeKey || cinematic || minigame) return null;
 

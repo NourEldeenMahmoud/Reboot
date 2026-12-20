@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { castName, interpolateHero } from '../assistant/profile';
+import { voiceIdForText } from '../audio/hubVoice';
 import { play } from '../audio/sfx';
+import { useHubSpeech } from '../audio/useHubSpeech';
 import { CAST } from '../content/cast';
 import type { DirectorView, HighlightId, ObjectiveAction } from '../content/missions';
 import { BALANCE, BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL, RESOURCES } from '../sim/defs';
@@ -496,6 +498,11 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
   const minigame = useGame((s) => s.minigame);
   const hasPendingLearned = Object.keys(LEARNED).some(
     (k) => world.flags.has(doneFlag(k)) && !world.flags.has(seenFlag(k)),
+  );
+  const cardVisible = Boolean(notice && !cinematic && !minigame && !hasPendingLearned);
+  useHubSpeech(
+    (notice?.outro ?? []).map((l) => voiceIdForText(l.text)),
+    cardVisible && notice ? `${notice.missionId}@${notice.completedAt}` : null,
   );
   if (!notice || cinematic || minigame || hasPendingLearned) return null;
 
@@ -1530,6 +1537,24 @@ export function UnlockBanner() {
   return null;
 }
 
+/**
+ * Speaks the chapter's opening line (HUB, Mara, Teo or the hero voice clips). The text card
+ * (SpeechCard) is no longer shown, since objectives and settler tickets carry the text, so this
+ * keeps the voice on its own.
+ */
+export function StoryVoice({ world }: { world: GameWorld }) {
+  useGame((s) => s.version);
+  const briefOpen = useGame((s) => s.briefOpen);
+  const onboardingOpen = useGame((s) => s.onboardingOpen);
+  const cinematic = useGame((s) => s.cinematic);
+  const director = useGame((s) => s.director);
+  const line = world.dialogue[0];
+  const visible = Boolean(line && !briefOpen && !onboardingOpen && !cinematic && director?.s.phase !== 'offer');
+  const spokenLine = visible && line ? line.text : null;
+  useHubSpeech([spokenLine && voiceIdForText(spokenLine)], spokenLine);
+  return null;
+}
+
 /** Speech: shown once at chapter start, closed only via its explicit button. */
 export function SpeechCard({ world }: { world: GameWorld }) {
   useGame((s) => s.version);
@@ -1541,6 +1566,9 @@ export function SpeechCard({ world }: { world: GameWorld }) {
   const director = useGame((s) => s.director);
   const profile = useGame((s) => s.profile);
   const line = world.dialogue[0];
+  const visible = Boolean(line && !briefOpen && !onboardingOpen && director?.s.phase !== 'offer');
+  const spokenLine = visible && line ? line.text : null;
+  useHubSpeech([spokenLine && voiceIdForText(spokenLine)], spokenLine);
   if (!line || briefOpen || onboardingOpen || terminal || selection || panel || director?.s.phase === 'offer')
     return null;
   const c = CAST[line.speaker];

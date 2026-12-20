@@ -8,7 +8,7 @@ import contextlib
 import logging
 import os
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +24,7 @@ from app.agent.session import Session, SessionStore
 from app.agent.summarizer import Summarizer
 from app.config import Settings, get_settings
 from app.llm.fake import FakeSummarizerProvider
+from app.llm.live_tokens import Tone, create_live_token
 from app.llm.provider import Provider, make_provider
 from app.protocol import (
     PROTOCOL_VERSION,
@@ -47,6 +48,15 @@ if not _app_logger.handlers:
     _app_logger.addHandler(_handler)
     _app_logger.setLevel(logging.INFO)
 _client_message = TypeAdapter(ClientMessage)
+
+
+class LiveTokenIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: Literal["listen", "speak"]
+    tone: Tone = "neutral"
+    # 0 for the first model; the client asks for the next one when a session is out of quota.
+    attempt: int = Field(default=0, ge=0, le=5)
 
 
 class ParentReportIn(BaseModel):
@@ -377,6 +387,19 @@ def create_app(
         except Exception as exc:
             log.warning("settler line generation failed: %s", exc)
             raise HTTPException(status_code=503, detail="settler line unavailable") from exc
+
+    @app.post("/api/live-token")
+    async def live_token(body: LiveTokenIn) -> dict[str, object]:
+        """A one-session Gemini Live token for HUB voice chat, locked to one model and setup."""
+        settings: Settings = app.state.settings
+        models = settings.live_models(body.purpose)
+        if body.attempt >= len(models):
+            raise HTTPException(status_code=404, detail="no more live models")
+        try:
+            return await create_live_token(body.purpose, models, settings.live_voice, body.attempt, tone=body.tone)
+        except Exception as exc:
+            log.warning("live token failed: %s", exc)
+            raise HTTPException(status_code=503, detail="voice unavailable") from exc
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:

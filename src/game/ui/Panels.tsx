@@ -1225,6 +1225,34 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
           />
           <em>{Math.round(settings.volume * 100)}%</em>
         </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            data-testid="settings-hub-voice"
+            checked={settings.hubVoice}
+            onChange={(e) => update({ hubVoice: e.target.checked })}
+          />
+          <span>HUB speaks aloud (text stays on screen)</span>
+        </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            data-testid="settings-hub-chat-voice"
+            checked={settings.hubChatVoice}
+            disabled={!settings.hubVoice}
+            onChange={(e) => update({ hubChatVoice: e.target.checked })}
+          />
+          <span>HUB also reads replies to typed questions</span>
+        </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            data-testid="settings-hub-mic"
+            checked={settings.hubMic}
+            onChange={(e) => update({ hubMic: e.target.checked })}
+          />
+          <span>Talk to HUB with the microphone</span>
+        </label>
         <label className="field">
           <span>Graphics</span>
           <select

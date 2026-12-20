@@ -9,6 +9,7 @@ import { inferAssistantTopic, noteAssistantQuestion } from '../report/learningJo
 import { getOrCreatePlayerId, toProtocolProfile, type LearnerProfile } from './profile';
 import { buildTurnContext, type AssistantGameState } from './summarize';
 import { executeAssistantTool } from './toolHandlers';
+import type { VoiceTone } from './live/liveSession';
 
 export const PROTOCOL_VERSION = 1;
 export const DEFAULT_ASSISTANT_WS_URL = 'ws://127.0.0.1:8787/ws';
@@ -16,7 +17,15 @@ export const DEFAULT_ASSISTANT_WS_URL = 'ws://127.0.0.1:8787/ws';
 export type AssistantConnectionStatus = 'offline' | 'connecting' | 'connected';
 export type AssistantIntent = 'what_now' | 'explain_more' | 'explain_concept';
 
+export function replyTone(text: string, intent?: AssistantIntent, hasErrors = false): VoiceTone {
+  if (hasErrors || /مش فاهم|مش عارف|مش شغال|غلط|\b(stuck|confused|error)\b/i.test(text)) return 'encourage';
+  if (intent === 'explain_concept' || intent === 'explain_more' || /اشرح|فهمني|يعني ايه|\b(explain|why)\b/i.test(text)) return 'explain';
+  if (/نكتة|نكته|هزر|\bjoke\b/i.test(text)) return 'playful';
+  return 'neutral';
+}
+
 export interface ChatMessage {
+  tone?: VoiceTone;
   id: string;
   role: 'user' | 'assistant';
   text: string;
@@ -276,6 +285,7 @@ export class AssistantBridge {
     this.lastError = null;
     const userMsg: ChatMessage = { id: makeId(), role: 'user', text: trimmed };
     const replyMsg: ChatMessage = { id: makeId(), role: 'assistant', text: '', streaming: true };
+    replyMsg.tone = replyTone(trimmed, intent, context?.diagnostics.some(d => d.severity === 'error'));
     this.messages = [...this.messages, userMsg, replyMsg];
     this.streaming = true;
     this.notify();

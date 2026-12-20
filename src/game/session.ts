@@ -18,20 +18,20 @@ export type ChapterId = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'f
 export const CHAPTER_PRESETS: Array<{ id: ChapterId; label: string; desc: string }> = [
   { id: '1', label: 'Ch 1 · Wake up the Camp', desc: 'Hub Binary + Generator Logic Gates + Mara intro request' },
   { id: '2', label: 'Ch 2 · Fix the Hauler', desc: 'Stop/repair Hauler + Sequence with Cart-1 + Pump site' },
-  { id: '3', label: 'Ch 3 · Routes & Decisions', desc: 'Loops → Variables → Conditions + Floodlight (ط1)' },
+  { id: '3', label: 'Ch 3 · Routes & Decisions', desc: 'Loops → Variables → Conditions + Floodlight' },
   {
     id: '4',
     label: 'Ch 4 · Solve Camp Problems',
-    desc: 'Water → Farm → Warehouse → Shelter → Solar → Workshop + Farm light (ط3)',
+    desc: 'Water → Farm → Warehouse → Shelter → Solar → Workshop + Farm light',
   },
   {
     id: '5',
     label: 'Ch 5 · Buildings, Functions & Logs',
-    desc: 'Workshop + Functions + Logs & Monitoring + Two Carts (ط8)',
+    desc: 'Workshop + Functions + Logs & Monitoring + Two Carts',
   },
-  { id: '6', label: 'Ch 6 · Supply Network', desc: 'Lists & "for each" loops + Site list (ط9)' },
-  { id: '7', label: 'Ch 7 · Never Stop', desc: 'Error Handling (try / on error) + Warehouse full (ط10)' },
-  { id: '8', label: 'Ch 8 · Radio Tower', desc: 'Night Radio Encoding + Battery guard (ط2) & Warehouse call (ط11)' },
+  { id: '6', label: 'Ch 6 · Supply Network', desc: 'Lists & "for each" loops + Site list' },
+  { id: '7', label: 'Ch 7 · Never Stop', desc: 'Error Handling (try / on error) + Warehouse full' },
+  { id: '8', label: 'Ch 8 · Radio Tower', desc: 'Night Radio Encoding + Battery guard & Warehouse call' },
   { id: '9', label: 'Ch 9 · Outer Valley', desc: 'nadia.explore + when nadia returns → Mechanic, Scout Truck' },
   { id: 'free', label: 'Free Play · Full Valley', desc: 'All buildings, machines & concepts unlocked' },
 ];
@@ -297,6 +297,9 @@ export function jumpToChapter(target: ChapterId): void {
     d.s.phase = 'active';
     d.s.objectiveIndex = 0;
     const m = MISSIONS[mIdx];
+    // Same opening line as a normal chapter start (CampaignDirector.startMission).
+    w.dialogue = m.intro.slice(0, 1);
+    w.resetMissionDialogueLog(w.dialogue);
     m.onStart?.(w, d);
     if (m.id === '2' && hauler && !hauler.programId) {
       const p = w.addProgram('Cart-1 program', CART1_SHUFFLED, []);

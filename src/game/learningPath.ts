@@ -390,6 +390,11 @@ export interface EditorPathResult {
 }
 
 const HIGH_SCORE = 85;
+
+export function consistentlyIndependent(path: LearningPath): boolean {
+  const recent = completedHistory(path).slice(-2);
+  return recent.length === 2 && recent.every(id => readiness(path.evidence[id]) >= HIGH_SCORE);
+}
 const LOW_SCORE = 50;
 const LATER_COOLDOWN = 2;
 

@@ -291,8 +291,8 @@ export const TRIP_COUNTER_ORDER: WorkOrderTemplate = {
       en: 'I lost track of Cart-1 trips! Make it count up and announce each delivery.',
     },
     adult: {
-      ar: 'Optional · Trip Counter (ط5): increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
-      en: 'Optional · Trip Counter (ط5): increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
+      ar: 'Optional · Trip Counter: increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
+      en: 'Optional · Trip Counter: increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
     },
   },
   celebration: { ar: 'دلوقتي شايفين كل رحلة! 📋', en: 'Now we can count every real trip!' },
@@ -364,8 +364,8 @@ export const FARM_ROUTE_ORDER: WorkOrderTemplate = {
       en: 'Food piles up in the Warehouse while folks at the Hub are hungry! Route food smartly.',
     },
     adult: {
-      ar: 'Optional · Farm Routing (ط6): if supplies in hub < 10 route to hub, else warehouse.',
-      en: 'Optional · Farm Routing (ط6): if supplies in hub < 10 route to hub, else warehouse.',
+      ar: 'Optional · Farm Routing: if supplies in hub < 10 route to hub, else warehouse.',
+      en: 'Optional · Farm Routing: if supplies in hub < 10 route to hub, else warehouse.',
     },
   },
   celebration: { ar: 'الناس عند الـ Hub شبعانين والمخزن منظم! 🍎', en: 'Hub is stocked and Warehouse holds surplus!' },
@@ -503,8 +503,8 @@ export const PUMP_POWER_ORDER: WorkOrderTemplate = {
       en: 'Solar drops at night and the pump drains power! Turn it off when battery is low.',
     },
     adult: {
-      ar: 'Optional · Pump Power (ط7): ON by day or battery >= 30%, OFF at night with low battery.',
-      en: 'Optional · Pump Power (ط7): ON by day or battery >= 30%, OFF at night with low battery.',
+      ar: 'Optional · Pump Power: ON by day or battery >= 30%, OFF at night with low battery.',
+      en: 'Optional · Pump Power: ON by day or battery >= 30%, OFF at night with low battery.',
     },
   },
   celebration: { ar: 'الطلمبة بقت ذكية والبطارية مبسوطة! ☀️', en: 'Pump saves power automatically!' },
@@ -676,8 +676,8 @@ export const WAREHOUSE_CALL_ORDER: WorkOrderTemplate = {
       en: 'The Warehouse runs empty silently! Make it send a message so Cart-1 hears and comes.',
     },
     adult: {
-      ar: 'Optional · Warehouse Call (ط11): send alert message + when message handler (coder: guard once per refill).',
-      en: 'Optional · Warehouse Call (ط11): send alert message + when message handler (coder: guard once per refill).',
+      ar: 'Optional · Warehouse Call: send alert message + when message handler (coder: guard once per refill).',
+      en: 'Optional · Warehouse Call: send alert message + when message handler (coder: guard once per refill).',
     },
   },
   celebration: { ar: 'حوّل! الرسالة وصلت والعربية اتحركت! 📡', en: 'Copy! Message received and Cart-1 responded!' },

@@ -17,6 +17,7 @@ import {
   Inspector,
   Letterbox,
   MissionTracker,
+  StoryVoice,
   Toasts,
   TopBar,
 } from './ui/Hud';
@@ -175,6 +176,7 @@ function GameHud({ world }: { world: GameWorld }) {
       {panel === 'pause' && <PauseMenu />}
       <MiniGameModal world={world} />
       <ConceptCard world={world} />
+      <StoryVoice world={world} />
       <Onboarding />
       <FilmOverlay />
       <DiscoveryToast world={world} />

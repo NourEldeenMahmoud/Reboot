@@ -103,10 +103,24 @@ class Agent:
         start = len(session.history)
         user_turn = {"role": "user", "content": render_user_message(message, rung=render_rung(step) if step else None)}
         session.history.append(user_turn)
+        delivered = False
+
+        async def tracked_send(msg: ServerMessage) -> None:
+            nonlocal delivered
+            # The reply is already in history when AssistantDone goes out. Mark it first, so a
+            # disconnect right after the player got it does not roll it back or skip the summary.
+            if isinstance(msg, AssistantDone):
+                delivered = True
+            await send(msg)
+
         try:
-            await self._respond(session, message, send, call_tool, decision=decision, step=step)
+            await self._respond(session, message, tracked_send, call_tool, decision=decision, step=step)
         except asyncio.CancelledError:
-            _rollback(session, start, user_turn, "[reply cancelled by the player]")
+            if delivered:
+                session.needs_summary = True
+                session.trim()
+            else:
+                _rollback(session, start, user_turn, "[reply cancelled by the player]")
             raise
         except Exception as exc:  # model or network failure: keep the game usable
             log.error("turn failed: %s", type(exc).__name__)
@@ -151,6 +165,13 @@ class Agent:
 
         # Static system prompt first (for prompt caching), followed by mode addendum, profile, and memory.
         system_parts = [self.system]
+        system_parts.append(
+            "As HUB, sound like a warm, curious robot teammate. For a setback, acknowledge the "
+            "effort briefly and stay calm. For a concept, explain patiently. Celebrate only success "
+            "confirmed by game evidence. Use occasional gentle humor, never teasing. Never invent "
+            "past events or emotions. Keep the existing hint limits and language rules. "
+            "Do not print mood labels or stage directions."
+        )
         if decision is not None:
             system_parts.append(mode_prompt(decision.mode))
         if session.profile is not None:

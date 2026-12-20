@@ -835,9 +835,10 @@ export const MISSIONS: MissionDef[] = [
       mandatoryRequestObjective('5'),
     ],
     outro: [
+      { speaker: 'hub', text: 'Building Code, Functions, Parameters, and Return Outputs — you actually ran all of them in the valley!' },
       {
         speaker: 'hub',
-        text: 'Building Code, Functions, Parameters, Return, and live Monitoring — you can see every machine and building in real time!',
+        text: 'Now you can monitor your entire camp in Report (I) and watch live script logs anytime in Logs (K)!',
       },
       { speaker: 'hub', text: 'Next up: Lists — visiting multiple scrap piles cleanly with one loop.' },
     ],
