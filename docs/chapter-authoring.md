@@ -34,7 +34,41 @@ Copy this brief into the task or PR for each objective. Include it when delegati
 
 Example for a delivery goal: ask “What is the cart carrying when it reaches camp?” A valid alternate route can use another eligible pile. Pressing Run with an empty cart must not complete a delivery. If the goal specifically teaches repetition, repeated manual runs alone do not demonstrate a loop.
 
-## 4. Before handoff
+## 4. Chapters 1–9 and Settler Work Orders
+
+The campaign is organized into **9 chapters** (`'1'`..`'9'`), where Chapter 1 is the merged intro ("Wake up the Camp": Hub + Generator) and Chapter 5 includes the merged Report/Logs objectives. Save migration (`version: 2`, `migrateDirectorState` in `src/game/content/missions.ts`) maps legacy v1 saves without shifting existing objective indices.
+
+### Structure: Lesson, Then Mandatory Settler Request
+
+Every chapter follows a two-part pattern (except **Chapter 1**, which is the guided intro with no programming request so **Cart-1 in Chapter 2** is the first programming mission):
+1. **Core lesson objectives** — teach the concept through gameplay and programming in the world.
+2. **Final mandatory settler request (`request-<orderId>`)** — appended as the **last objective** of Chapters 2–9, tied to a specific building and speaker. The chapter cannot finish until the mandatory request passes simulation grading.
+
+Each mandatory request counts as solved when its isolated preview passes (`solved-preview`) **or** when it finishes live (`completed`), so a chapter never blocks waiting for real in-game night. Live payoffs and celebrations still run when real night or the next cycle arrives (no fast-forward in normal play).
+
+### Work-Order Template Fields
+
+Work-order templates live in `src/game/content/workOrders.ts` (core orders + registry) and `src/game/content/workOrderCatalog.ts` (extended Ch 1–9 orders). Each `WorkOrderTemplate` requires:
+
+| Field | Meaning |
+| --- | --- |
+| `chapter` | Campaign chapter number (`'1'`..`'9'`). |
+| `mandatory` | `true` for the single required request gating that chapter's completion; `false` for optional bonus requests. |
+| `building` | Canonical `BuildingType` introduced or explained by this request (also used as the objective's map `target`). |
+| `kind` | `'intro'` (introduces a building/site before it becomes critical) or `'explain'` (reveals a building rule once built). |
+
+Additional required fields include `speaker`, `buildingType`, `concept`, `observationId`, `patterns`, `blocks`, `contractPills`, `reward`, `realWorld`, `fallback` (`kid` and `adult`, both `ar` and `en`), `celebration`, `waitingForNight`, `cooldownSeconds`, `eligible(world)`, and `grade(source, difficulty)`.
+
+### Adding a New Settler Request
+
+1. Add a `WorkOrderTemplate` in `src/game/content/workOrderCatalog.ts` (or `workOrders.ts`) with `chapter`, `mandatory`, `building`, `kind`, `eligible`, and simulation-based `grade`.
+2. Register the template in `WORK_ORDER_TEMPLATES` in `src/game/content/workOrders.ts`. Use `getMandatoryOrderForChapter(chapter)` and `getOrdersForChapter(chapter)` to query it.
+3. Add a matching proactive observation in `CAMP_VOICE_OBSERVATIONS` (`src/game/content/campVoices.ts`) so the settler speaks on their own in a **world bubble** (never duplicated into `SpeechCard` or toasts) and `world.tick()` offers the work order automatically. Keep questions routed to HUB.
+4. If the request is mandatory (`mandatory: true`), append `mandatoryRequestObjective(chapter)` as the **last** entry in that chapter's `objectives` array in `src/game/content/missions.ts`. Never insert before existing objectives, because save migration depends on stable objective indices.
+5. Make sure grading runs through `world.gradeWorkOrder(source)` (already wired into `runBuildingCode`, `runProgram`, and `runOrders`), never by UI bypass or exact string equality.
+6. Verify with `tests/unit/part3-work-orders.test.ts`, `tests/unit/chapter-contract.test.ts`, `tests/unit/save-migration.test.ts`, and `tests/unit/game-campaign.test.ts` (including a wrong-solution test proving the chapter stays open).
+
+## 5. Before handoff
 
 Run from the repository root. Add tests for the new behavior, not just registry entries.
 
