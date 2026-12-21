@@ -52,9 +52,10 @@ const placeLabel = (p: string, codeLang: CodeLanguage = 'en') =>
   codeLang === 'ar' ? translatePlaceToArabic(p) : p === 'hub' ? 'Hub' : p;
 
 /** Pure-Arabic block labels (dropping English parentheticals) when Arabic code mode is on. */
+// A bracket alone in its own label has no Arabic beside it, so the marks tell the browser to mirror it.
 const AR_CODE_BLOCK_LABELS: Record<string, string> = {
   whenRun: 'عند التشغيل',
-  define: 'دالة %1 ( %2 )',
+  define: 'دالة %1 \u200F(\u200F %2 \u200F)\u200F',
   drive: 'روح %1',
   drivePrefix: 'روح',
   collect: 'شيل مواد',
@@ -68,10 +69,10 @@ const AR_CODE_BLOCK_LABELS: Record<string, string> = {
   set: 'خلّي المشاوير تبقى %1',
   count: 'زوّد المشاوير بـ 1',
   say: 'قول %1',
-  call: 'نفّذ %1 ( %2 )',
+  call: 'نفّذ %1 \u200F(\u200F %2 \u200F)\u200F',
   let: 'خلّي %1 يبقى ناتج %2',
   ret: 'رجّع %1',
-  list: 'خلّي %1 تبقى قائمة [ %2 ]',
+  list: 'خلّي %1 تبقى قائمة \u200F[\u200F %2 \u200F]\u200F',
   each: 'لكل %1 في %2',
   try: 'جرّب',
   onError: 'لو حصلت مشكلة',

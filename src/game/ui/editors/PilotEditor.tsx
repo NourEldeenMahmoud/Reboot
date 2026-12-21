@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { displayCode, t, useCodeLanguage, useLocale } from '../../i18n';
+import { displayCode, displayInlineCode, t, useCodeLanguage, useLocale } from '../../i18n';
 import { useGame } from '../../store';
 import type { GameWorld } from '../../sim/world';
 import type { Machine, Program } from '../../sim/types';
@@ -337,7 +337,7 @@ export function PilotEditor({
                   type="button"
                   onClick={() => pickOption(currentChoice.id, opt.id)}
                 >
-                  {opt.label}
+                  {/[\u0621-\u064A]/.test(opt.label) ? opt.label : displayInlineCode(opt.label, codeLang)}
                 </button>
               ))}
             </div>
@@ -352,7 +352,7 @@ export function PilotEditor({
       {rows.map((raw, i) => {
         const line = raw.trim(),
           indent = raw.slice(0, raw.length - line.length);
-        if (!line || line.startsWith('#')) return <small key={i}>{line}</small>;
+        if (!line || line.startsWith('#')) return <small key={i}>{displayCode(line, codeLang)}</small>;
         const header = line.endsWith(':');
         const repeat = line.match(/^repeat (\d+)/);
         const options = [...new Set([...commands, line])];

@@ -2,9 +2,10 @@ import { autocompletion, type CompletionContext, type CompletionResult } from '@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { linter, lintGutter, type Diagnostic as CmDiagnostic } from '@codemirror/lint';
-import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { EditorState, Prec, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
 import {
   Decoration,
+  Direction,
   EditorView,
   GutterMarker,
   ViewPlugin,
@@ -63,8 +64,6 @@ const KEYWORDS = new Set([
   'try',
   'on',
   'error',
-  'when',
-  'message',
 ]);
 const COMMAND_WORDS = new Set([
   'go',
@@ -95,19 +94,11 @@ const COMMAND_WORDS = new Set([
   'say',
   'print',
   'show',
-  'send',
-  'broadcast',
   'craft',
   'grow',
   'pump',
-  'produce',
-  'make',
   'route',
   'output',
-  'turn',
-  'switch',
-  'explore',
-  'next',
 ]);
 
 const AR_KEYWORDS = new Set(
@@ -282,7 +273,7 @@ const rebootLanguage = StreamLanguage.define<{ lineStart: boolean; firstWord: st
       ].includes(state.firstWord);
       if (
         w === 'cargo' ||
-        (loading && ['materials', 'supplies', 'food', 'repair', 'kits', 'kit', 'material', 'supply'].includes(w))
+        (loading && ['materials', 'supplies', 'repair', 'kits', 'kit', 'material', 'supply'].includes(w))
       )
         return 'atom';
       return 'variableName';
@@ -357,8 +348,15 @@ const rebootHighlight = HighlightStyle.define([
 
 // ───────────── Bidi isolation for Arabic code (no invisible chars in document) ─────────────
 
-const bidiLtrMark = Decoration.mark({ attributes: { dir: 'ltr', class: 'cm-bidi-ltr' } });
-const bidiIsolateMark = Decoration.mark({ attributes: { class: 'cm-bidi-iso' } });
+// `bidiIsolate` tells CodeMirror the same thing the CSS tells the browser, so the cursor and selection agree.
+const bidiLtrMark = Decoration.mark({
+  attributes: { dir: 'ltr', class: 'cm-bidi-ltr' },
+  bidiIsolate: Direction.LTR,
+});
+const bidiAutoMark = Decoration.mark({
+  attributes: { dir: 'auto', class: 'cm-bidi-auto' },
+  bidiIsolate: null,
+});
 
 function buildArabicBidiDecos(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
@@ -368,15 +366,17 @@ function buildArabicBidiDecos(view: EditorView): DecorationSet {
       const line = view.state.doc.lineAt(pos);
       const text = line.text;
       // Match quoted strings, Latin identifiers, and number literals (excluding comments).
-      const re = /#.*$|"(?:[^"]*)"|«(?:[^»]*)»|\b[A-Za-z_][A-Za-z0-9_.]*\b|\b[0-9\u0660-\u0669]+(?:\.[0-9\u0660-\u0669]+)?\b/g;
+      const re = /#.*$|"(?:[^"]*)"|«(?:[^»]*)»|(?<![\p{L}\p{Mn}\d_])[A-Za-z_][A-Za-z0-9_.]*|\b[0-9\u0660-\u0669]+(?:\.[0-9\u0660-\u0669]+)?\b/gu;
       let m: RegExpExecArray | null;
       while ((m = re.exec(text)) !== null) {
         const token = m[0];
-        if (token.startsWith('#')) break;
         const start = line.from + m.index;
         const end = start + token.length;
-        if (token.startsWith('"') || token.startsWith('«')) {
-          builder.add(start, end, bidiIsolateMark);
+        if (token.startsWith('#')) {
+          // The # stays at the start of the line; the note after it finds its own direction.
+          if (end > start + 1) builder.add(start + 1, end, bidiAutoMark);
+        } else if (token.startsWith('"') || token.startsWith('«')) {
+          if (end > start + 2) builder.add(start + 1, end - 1, bidiAutoMark);
         } else {
           builder.add(start, end, bidiLtrMark);
         }
@@ -399,7 +399,15 @@ const arabicBidiIsolates = ViewPlugin.fromClass(
       }
     }
   },
-  { decorations: (v) => v.decorations },
+  {
+    provide: (plugin) => {
+      const decorations = (view: EditorView) => view.plugin(plugin)?.decorations ?? Decoration.none;
+      return [
+        Prec.lowest(EditorView.decorations.of(decorations)),
+        EditorView.bidiIsolatedRanges.of(decorations),
+      ];
+    },
+  },
 );
 
 // ───────────── Execution line and error line decorations ─────────────

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { play } from '../../audio/sfx';
-import { t, useLocale } from '../../i18n';
+import { displayInlineCode, displayPlace, isArabicCode, t, useLocale } from '../../i18n';
+import { translatePlaceToEnglish } from '../../../script';
 import { campPageId } from '../../content/campPages';
 import { pageOpen } from '../../content/library';
 import { isCartWorkOrder } from '../../content/workOrders';
@@ -102,7 +103,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                   e.preventDefault();
                   const next = renameVal.trim();
                   if (!next) return;
-                  const res = world.renameBuilding(b.id, next);
+                  const res = world.renameBuilding(b.id, isArabicCode() ? translatePlaceToEnglish(next) : next);
                   useGame
                     .getState()
                     .toast(
@@ -138,7 +139,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
             ) : (
               <>
                 <span>
-                  {t('bcard.name', undefined, 'Name:')} <code>{b.name}</code>
+                  {t('bcard.name', undefined, 'Name:')} <code>{displayPlace(b.name)}</code>
                 </span>
                 {b.type !== 'hub' && b.type !== 'generator' && (
                   <button
@@ -146,7 +147,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                     className="kit kit-cream kit-sm"
                     style={{ padding: '1px 7px', fontSize: '0.7rem' }}
                     onClick={() => {
-                      setRenameVal(b.name);
+                      setRenameVal(displayPlace(b.name));
                       setRenaming(true);
                       play('click');
                     }}
@@ -254,9 +255,9 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                 return (
                   <>
                     {p1}
-                    <code>go to {b.name}</code>
+                    <code>{displayInlineCode(`go to ${b.name}`)}</code>
                     {p2}
-                    <code>drop all</code>
+                    <code>{displayInlineCode('drop all')}</code>
                     {p3}
                   </>
                 );

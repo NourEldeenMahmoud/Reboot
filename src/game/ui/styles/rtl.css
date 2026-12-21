@@ -584,12 +584,34 @@ html.is-rtl.is-ar-code .cm-bidi-ltr {
   unicode-bidi: isolate;
 }
 
-html.is-rtl.is-ar-code .cm-bidi-iso {
+html.is-rtl.is-ar-code .cm-bidi-auto {
   unicode-bidi: isolate;
 }
 
+/* The general "plaintext" rule would isolate every coloured word and leave the line without a direction,
+   which puts the words in reverse order. Inside code, only the marks above isolate. */
+html.is-rtl.is-ar-code .cm-line {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+html.is-rtl.is-ar-code .cm-line span:not(.cm-bidi-ltr, .cm-bidi-auto) {
+  unicode-bidi: normal;
+}
+
 /* Keep CodeMirror autocomplete tooltip readable RTL in Arabic code mode. */
+html.is-rtl.is-ar-code .cm-tooltip-autocomplete ul {
+  font-family: var(--font-mono);
+}
+
+html.is-rtl.is-ar-code .var-chip,
 html.is-rtl.is-ar-code .cm-tooltip-autocomplete ul li {
   direction: rtl;
+  unicode-bidi: isolate;
   text-align: right;
+}
+
+html.is-rtl.is-ar-code .cm-completionDetail {
+  margin-right: 0.8em;
+  margin-left: 0;
 }

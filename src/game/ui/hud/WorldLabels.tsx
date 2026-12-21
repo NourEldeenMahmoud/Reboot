@@ -4,7 +4,7 @@ import { sampleWorldHeight } from '../../../world/mapTerrain';
 import { labelView, projectToScreen } from '../../scene/labelProjection';
 import type { EntityRef } from '../../sim/types';
 import { castName } from '../../assistant/profile';
-import { displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
+import { displayPlace, displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
 import { buildingTypeLabel, professionLabel } from '../../i18n/content';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -218,7 +218,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                 </div>
                 {isSelected && (
                   <div className="wl-build-sub">
-                    {t('wl.codePrefix', undefined, 'code:')} <b>{b.name}</b>
+                    {t('wl.codePrefix', undefined, 'code:')} <b>{displayPlace(b.name)}</b>
                   </div>
                 )}
                 {waitingFood > 0 && (

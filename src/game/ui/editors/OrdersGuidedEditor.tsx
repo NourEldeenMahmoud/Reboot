@@ -87,7 +87,7 @@ export function OrdersGuidedEditor({
       {rows.map((raw, i) => {
         const line = raw.trim();
         const indent = raw.slice(0, raw.length - line.length);
-        if (!line || line.startsWith('#')) return <small key={i}>{line}</small>;
+        if (!line || line.startsWith('#')) return <small key={i}>{displayCode(line, codeLang)}</small>;
         const header = line === 'when nadia returns:';
         const isExplore = line.startsWith('nadia.explore(');
         const isBring = line.startsWith('nadia.bring(');

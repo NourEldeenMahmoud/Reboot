@@ -133,7 +133,7 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
   patterns: ['observe', 'compose'],
   blocks: [
     { id: 'ps-scrap', kind: 'sensor', icon: '🧱', label: { ar: 'روح للكومة', en: 'go to scrap pile' }, code: 'go to scrap pile' },
-    { id: 'ps-pick', kind: 'action', icon: '📦', label: { ar: 'خد خامات', en: 'pick up materials' }, code: 'pick up materials' },
+    { id: 'ps-pick', kind: 'action', icon: '📦', label: { ar: 'خد مواد', en: 'pick up materials' }, code: 'pick up materials' },
     { id: 'ps-site', kind: 'action', icon: '💧', label: { ar: 'روح لموقع البناء', en: 'go to building site' }, code: 'go to building site' },
     { id: 'ps-drop', kind: 'action', icon: '✅', label: { ar: 'نزّل الحمولة', en: 'drop all' }, code: 'drop all' },
     {
@@ -146,7 +146,7 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
     },
   ],
   contractPills: [
-    { ar: 'كومة ← خامات ← موقع البناء ← نزّل', en: 'scrap pile → pick up → building site → drop all' },
+    { ar: 'كومة ← مواد ← موقع البناء ← نزّل', en: 'scrap pile → pick up → building site → drop all' },
     { ar: 'مبرمج: ارجع للـ Hub في الآخر', en: 'Coder: return to hub at end' },
   ],
   predictPrompt: {
@@ -167,7 +167,7 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
   },
   fallback: {
     kid: {
-      ar: 'قريب هنزرع والزرع محتاج مية! حطيت موقع طلمبة — وصّل له خامات بالترتيب 💧',
+      ar: 'قريب هنزرع والزرع محتاج مية! حطيت موقع طلمبة — وصّل له مواد بالترتيب 💧',
       en: 'Soon we will grow crops and they need water! Deliver materials to the Water Pump site.',
     },
     adult: {
@@ -181,7 +181,7 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.flags.has('machine_delivered_hub') && !w.workOrders.isSolved('pump-site'),
   grade: (source, difficulty) =>
     gradeScriptOrder('water', source, [
-      { id: 'pickup', label: { ar: 'خد خامات', en: 'Pick up materials' }, test: (p) => hasCommand(p, 'pickUp') },
+      { id: 'pickup', label: { ar: 'خد مواد', en: 'Pick up materials' }, test: (p) => hasCommand(p, 'pickUp') },
       {
         id: 'to-site',
         label: { ar: 'الوجهة building site', en: 'Target building site' },
@@ -235,7 +235,7 @@ export const TWO_SITES_ORDER: WorkOrderTemplate = {
     en: 'After the first drop all, what does Cart-1 need to supply the second site?',
   },
   predictChoices: [
-    { id: 'pickup', label: { ar: '📦 تاخد خامات تاني', en: '📦 Pick up materials again' }, expected: 'PICK' },
+    { id: 'pickup', label: { ar: '📦 تاخد مواد تاني', en: '📦 Pick up materials again' }, expected: 'PICK' },
     { id: 'drop', label: { ar: '✅ تنزّل من غير ما تاخد', en: '✅ Drop with empty cargo' }, expected: 'DROP' },
   ],
   reward: {
@@ -256,7 +256,7 @@ export const TWO_SITES_ORDER: WorkOrderTemplate = {
       en: 'Optional · Two Sites: deliver materials to two building sites in one sequence.',
     },
   },
-  celebration: { ar: 'الموقعين اتبعتلهم خامات! 🚚', en: 'Both sites received materials!' },
+  celebration: { ar: 'الموقعين اتبعتلهم مواد! 🚚', en: 'Both sites received materials!' },
   waitingForNight: { ar: 'مستنيين الموقعين…', en: 'Waiting for both sites...' },
   cooldownSeconds: BALANCE.dayNightSeconds,
   eligible: (w) => w.workOrders.isSolved('pump-site'),
@@ -676,7 +676,7 @@ export const SITE_LIST_ORDER: WorkOrderTemplate = {
       en: 'Ticket #9 · Site List: store sites in a list and loop with for each (coder: skip finished sites).',
     },
   },
-  celebration: { ar: 'الموقعين اتوصّلهم خامات من قايمة واحدة! 🔋', en: 'Both sites supplied from a single list!' },
+  celebration: { ar: 'الموقعين اتوصّلهم مواد من قايمة واحدة! 🔋', en: 'Both sites supplied from a single list!' },
   waitingForNight: { ar: 'بنلف على المواقع…', en: 'Delivering to listed sites...' },
   cooldownSeconds: BALANCE.dayNightSeconds,
   eligible: (w) => w.flags.has('used_functions') && !w.workOrders.isSolved('site-list'),
@@ -798,7 +798,7 @@ export const WAREHOUSE_CALL_ORDER: WorkOrderTemplate = {
     { id: 'wc-d', kind: 'action', icon: '💬', label: { ar: 'say "ok"', en: 'say "ok"' }, code: 'say "ok"', distractor: true },
   ],
   contractPills: [
-    { ar: 'المخزن يبعت send لما الخامات تقل', en: 'Warehouse sends message when low' },
+    { ar: 'المخزن يبعت send لما المواد تقل', en: 'Warehouse sends message when low' },
     { ar: 'مبرمج: ابعت مرة واحدة لحد ما التوريد يوصل', en: 'Coder: send once until restocked' },
   ],
   predictPrompt: {

@@ -24,8 +24,9 @@ const KEEP_EXACT = new Set([
   'GPS',
 ]);
 
-/** Parenthetical dual-language English glosses after Arabic text to drop in Arabic code mode. */
-const DUAL_GLOSS_RE = /\s*\(([A-Za-z][A-Za-z0-9 _/:.,<>'"-]{1,40})\)/g;
+/** Parenthetical dual-language English glosses after Arabic text to drop in Arabic code mode.
+ *  The space is required: `haul(source, dest)` is a call, not a gloss. */
+const DUAL_GLOSS_RE = /\s+\(([A-Za-z][A-Za-z0-9 _/:.,<>'"-]{1,40})\)/g;
 
 const KEEP_PAREN =
   /^(?:[A-Z]|kW|kWh|Ctrl|Alt|Shift|Tab|Esc|Space|Enter|WASD|AI|HUB|MERIDIAN|REBOOT|Cart-\d|R-\d|AND|OR|NOT|\d+[ms]?|[\d–: ]+)$/;

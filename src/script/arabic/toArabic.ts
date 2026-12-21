@@ -4,6 +4,7 @@
  *
  * Pure TypeScript: no React or Three.js (enforced by ESLint).
  */
+import { translateCommentToArabic } from './comments';
 import { IDENT_CONT_RE, IDENT_START_RE } from '../lexer';
 import { shouldUseArabicPlural } from './normalize';
 import {
@@ -554,7 +555,7 @@ export function translateLineToArabic(raw: string, lineNum: number, vars: Set<st
 
   const allToks = tokenizeEn(raw, codeStart, commentStart);
   if (allToks.length === 0) {
-    if (comment.length > 0) out.appendRaw(commentStart, raw.length, comment);
+    if (comment.length > 0) out.appendRaw(commentStart, raw.length, translateCommentToArabic(comment));
     return { line: lineNum, enText: raw, arText: out.text, spans: out.spans };
   }
 
@@ -565,7 +566,7 @@ export function translateLineToArabic(raw: string, lineNum: number, vars: Set<st
 
   if (toks.length === 0 && hasColon) {
     out.appendPiece(lastTok.from, lastTok.to, ':', false);
-    if (comment.length > 0) out.appendRaw(commentStart, raw.length, comment);
+    if (comment.length > 0) out.appendRaw(commentStart, raw.length, translateCommentToArabic(comment));
     return { line: lineNum, enText: raw, arText: out.text, spans: out.spans };
   }
 
@@ -727,7 +728,7 @@ export function translateLineToArabic(raw: string, lineNum: number, vars: Set<st
     out.appendPiece(lastTok.from, lastTok.to, ':', false);
   }
   if (comment.length > 0) {
-    out.appendRaw(commentStart, raw.length, comment);
+    out.appendRaw(commentStart, raw.length, translateCommentToArabic(comment));
   }
   return { line: lineNum, enText: raw, arText: out.text, spans: out.spans };
 }

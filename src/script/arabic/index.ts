@@ -102,6 +102,9 @@ export function translateInlineCodeToArabic(enFragment: string): string {
   if (trimmed === 'nadia.explore(...)') return `${lead}نادية.استكشفي(...)${trail}`;
   if (trimmed === 'nadia.explore("place")') return `${lead}نادية.استكشفي("مكان")${trail}`;
 
+  const route = /^route → (.+)$/.exec(trimmed);
+  if (route) return `${lead}ودّي الإنتاج ← ${translatePlaceToArabic(route[1])}${trail}`;
+
   // Temporarily replace {var} template placeholders, <placeholder>, and ... with safe tokens
   let work = trimmed;
   const restored: Array<[string, string]> = [];

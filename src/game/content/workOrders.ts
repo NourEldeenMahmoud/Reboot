@@ -322,7 +322,7 @@ export const LAMP_BATTERY_ORDER: WorkOrderTemplate = {
       id: 's-materials',
       kind: 'sensor',
       icon: '🧱',
-      label: { ar: 'خامات > 10', en: 'materials > 10' },
+      label: { ar: 'مواد > 10', en: 'materials > 10' },
       code: 'materials > 10',
       distractor: true,
     },
@@ -490,7 +490,7 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
       id: 's-mat-gt',
       kind: 'sensor',
       icon: '🧱',
-      label: { ar: 'خامات > الحد', en: 'materials > N' },
+      label: { ar: 'مواد > الحد', en: 'materials > N' },
       code: 'materials > {threshold}',
       thresholdOptions: [10, 15, 20],
     },
@@ -527,12 +527,12 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
     },
   ],
   contractPills: [
-    { ar: 'خامات 30 ← تصنع', en: 'Materials 30 → craft' },
-    { ar: 'خامات 5 ← ماتصنعش', en: 'Materials 5 → skip' },
+    { ar: 'مواد 30 ← تصنع', en: 'Materials 30 → craft' },
+    { ar: 'مواد 5 ← ماتصنعش', en: 'Materials 5 → skip' },
     { ar: 'عُدد 6 ← ماتصنعش', en: 'Repair kits 6 → skip (kits < 4)' },
   ],
   predictPrompt: {
-    ar: 'لو الخامات 5 بس، الورشة هتعمل إيه؟',
+    ar: 'لو المواد 5 بس، الورشة هتعمل إيه؟',
     en: 'If materials drop to 5, what will the workshop do?',
   },
   predictChoices: [
@@ -543,7 +543,7 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
   reward: {
     supplies: 5,
     upgradeLabel: {
-      ar: 'توازن الخامات بين الشيلتر والورشة',
+      ar: 'توازن المواد بين الشيلتر والورشة',
       en: 'Balanced materials between Shelter and Workshop',
     },
   },
@@ -553,7 +553,7 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
   },
   fallback: {
     kid: {
-      ar: 'مارا: الورشة بتاكل كل الخامات! تيو: ومن غير عُدد العربيات هتعطل! اختار حدّ للخامات.',
+      ar: 'مارا: الورشة بتاكل كل المواد! تيو: ومن غير عُدد العربيات هتعطل! اختار حدّ للمواد.',
       en: 'Mara: The workshop eats all materials! Teo: Without kits carts break! Pick a materials threshold.',
     },
     adult: {
@@ -562,7 +562,7 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
     },
   },
   celebration: {
-    ar: 'مارا وتيو اتفقوا أخيراً! الخامات في أمان 🛠️',
+    ar: 'مارا وتيو اتفقوا أخيراً! المواد في أمان 🛠️',
     en: 'Mara and Teo finally agree — materials are balanced!',
   },
   waitingForNight: {
@@ -907,7 +907,7 @@ export class WorkOrderManager {
               ]
             : [
                 {
-                  label: { ar: 'حماية الخامات', en: 'Materials guard' },
+                  label: { ar: 'حماية المواد', en: 'Materials guard' },
                   before: 'OFF',
                   after: 'ON',
                 },
@@ -926,7 +926,7 @@ export class WorkOrderManager {
             ? { ar: 'البطارية في أمان!', en: 'Battery Protected!' }
             : tpl.id === 'farm-night-light'
               ? { ar: 'المزرعة بتنتج بالليل!', en: 'Farm Lit at Night!' }
-              : { ar: 'الخامات متوازنة!', en: 'Materials Balanced!' },
+              : { ar: 'المواد متوازنة!', en: 'Materials Balanced!' },
       metrics,
       upgradeLabel: tpl.reward.upgradeLabel,
       completedAt: world.time,

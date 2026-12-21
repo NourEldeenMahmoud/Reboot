@@ -98,6 +98,7 @@ export const NAME_ENTRIES: readonly NameEntry[] = [
   { en: 'src', ar: 'المصدر', feminine: false },
   { en: 'dst', ar: 'الوجهة', feminine: true },
   { en: 'target', ar: 'الهدف', feminine: false },
+  { en: 'store', ar: 'مكان_التخزين', feminine: false },
   { en: 'count', ar: 'العدّاد', feminine: false },
   { en: 'bring_scrap', ar: 'هات_الخردة' },
   { en: 'bring_east', ar: 'هات_الشرقية' },
@@ -145,9 +146,23 @@ export const QUOTED_MESSAGE_ENTRIES: readonly MessageEntry[] = [
   { en: 'food', ar: 'أكل' },
   { en: 'supplies', ar: 'إمدادات' },
   { en: 'materials', ar: 'مواد' },
+  // What Nadia reports (nadia.found)
+  { en: 'nothing', ar: 'ولا حاجة' },
+  { en: 'a mechanic', ar: 'ميكانيكي' },
+  { en: 'an orchard full of food', ar: 'بستان مليان أكل' },
+  { en: 'too far on foot', ar: 'بعيد أوي على المشي' },
   { en: 'a', ar: 'أ' },
   { en: 'b', ar: 'ب' },
 ];
+
+const SEEN_EN = ' (seen before)';
+const SEEN_AR = ' (شفناه قبل كده)';
+const STATUS_SUFFIXES: ReadonlyArray<readonly [en: string, ar: string]> = [
+  [' OK', ' تمام'],
+  [' ready', ' جاهز للشغل'],
+  [' updated', ' اتحدّث'],
+];
+const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 /** Canonical single-word Arabic keywords/commands (normalized) for collision checks & typo suggestions. */
 export const ARABIC_KEYWORDS_DISPLAY: readonly string[] = [
@@ -257,8 +272,9 @@ export function translatePlaceToArabic(enPlace: string): string {
   // Construction site: "<X> site" (except "building site" which matched exact above)
   const siteMatch = /^(.+?)\s+site$/.exec(lower);
   if (siteMatch) {
-    const base = placeEnToEntry.get(siteMatch[1]);
-    if (base) return `موقع ${stripDisplayAl(base.ar)}`;
+    // Recursive, so "solar 2 site" becomes "موقع ألواح 2".
+    const base = translatePlaceToArabic(siteMatch[1]);
+    if (base !== siteMatch[1]) return `موقع ${stripDisplayAl(base)}`;
   }
 
   return trimmed;
@@ -283,8 +299,8 @@ export function translatePlaceToEnglish(arPlace: string): string {
   // Construction site: "موقع <X>" (except "موقع البناء" which matched exact above)
   if (norm.startsWith('موقع ')) {
     const rest = norm.slice('موقع '.length).trim();
-    const base = placeArNormToEntry.get(rest);
-    if (base) return `${base.en} site`;
+    const base = translatePlaceToEnglish(rest);
+    if (base !== rest) return `${base} site`;
   }
 
   return trimmed;
@@ -337,21 +353,40 @@ export function setVerbForName(enName: string, arName: string): 'تبقى' | 'ي
  * When `expectPlace` is true, also checks place names; otherwise checks shipped messages and exact place names.
  */
 export function translateQuotedTextToArabic(enText: string, expectPlace = false): string {
+  if (enText.endsWith(SEEN_EN)) {
+    return translateQuotedTextToArabic(enText.slice(0, -SEEN_EN.length), expectPlace) + SEEN_AR;
+  }
   const msg = msgEnToAr.get(enText) ?? msgEnLowerToAr.get(enText.toLowerCase());
   if (msg !== undefined) return msg;
   const place = translatePlaceToArabic(enText);
   if (place !== enText) return place;
+  // Status lines the game builds from a building name, like "Water Pump OK".
+  for (const [en, ar] of STATUS_SUFFIXES) {
+    if (!enText.endsWith(en)) continue;
+    const name = enText.slice(0, -en.length);
+    const arName = translatePlaceToArabic(name);
+    if (arName !== name && titleCase(name) === name) return arName + ar;
+  }
   if (expectPlace) return enText;
   return enText;
 }
 
 /** Translates a quoted string literal (without outer quotes) from Arabic back to English. */
 export function translateQuotedTextToEnglish(arText: string, expectPlace = false): string {
+  if (arText.endsWith(SEEN_AR)) {
+    return translateQuotedTextToEnglish(arText.slice(0, -SEEN_AR.length), expectPlace) + SEEN_EN;
+  }
   const norm = normalizeArabic(arText);
   const msg = msgArNormToEn.get(norm);
   if (msg !== undefined) return msg;
   const place = translatePlaceToEnglish(arText);
   if (place !== arText) return place;
+  for (const [en, ar] of STATUS_SUFFIXES) {
+    if (!arText.endsWith(ar)) continue;
+    const name = arText.slice(0, -ar.length);
+    const enName = translatePlaceToEnglish(name);
+    if (enName !== name) return titleCase(enName) + en;
+  }
   if (expectPlace) return arText;
   return arText;
 }
@@ -364,7 +399,7 @@ export function isKnownArabicPlace(arPhrase: string): boolean {
   if (numMatch && placeArNormToEntry.has(numMatch[1])) return true;
   if (norm.startsWith('موقع ')) {
     const rest = norm.slice('موقع '.length).trim();
-    if (placeArNormToEntry.has(rest)) return true;
+    if (isKnownArabicPlace(rest)) return true;
   }
   return false;
 }
@@ -376,6 +411,6 @@ export function isKnownEnglishPlace(enPhrase: string): boolean {
   const numMatch = /^(.+?)\s+\d+$/.exec(lower);
   if (numMatch && placeEnToEntry.has(numMatch[1])) return true;
   const siteMatch = /^(.+?)\s+site$/.exec(lower);
-  if (siteMatch && placeEnToEntry.has(siteMatch[1])) return true;
+  if (siteMatch && isKnownEnglishPlace(siteMatch[1])) return true;
   return false;
 }

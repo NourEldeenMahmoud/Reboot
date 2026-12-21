@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { play } from '../../audio/sfx';
 import { loadVault } from '../../content/scriptVault';
-import { t, useI18n } from '../../i18n';
+import { displayPlace, t, useI18n } from '../../i18n';
 import { BALANCE, BUILDING_DEFS, PROFESSION_META } from '../../sim/defs';
 import type { Building, Profession } from '../../sim/types';
 import type { GameWorld } from '../../sim/world';
@@ -36,7 +36,7 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
       outputs: defOutputs,
       specs: [
         [t('report.bd.spec.needed'), t('report.bd.val.matLeft', { left })],
-        [t('report.bd.spec.codeName'), `“${b.name}”`],
+        [t('report.bd.spec.codeName'), `“${displayPlace(b.name)}”`],
       ],
       fillPct: pct,
       advice:
@@ -53,7 +53,7 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
       outputs: defOutputs,
       specs: [
         [t('report.bd.spec.repair'), t('report.bd.val.matCount', { left })],
-        [t('report.bd.spec.codeName'), `“${b.name}”`],
+        [t('report.bd.spec.codeName'), `“${displayPlace(b.name)}”`],
       ],
       advice: { text: t('report.bd.adv.repairIt'), tone: 'rust' },
     };
@@ -86,7 +86,7 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
               kits: b.stock.repairKits,
             }),
           ],
-          [t('report.bd.spec.codeName'), `“${b.name}”`],
+          [t('report.bd.spec.codeName'), `“${displayPlace(b.name)}”`],
         ],
         fillPct: pct,
         advice:

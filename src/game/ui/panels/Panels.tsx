@@ -11,6 +11,7 @@ import {
 import {
   LOCALE_OPTIONS,
   displayCode,
+  displayPlace,
   t,
   tp,
   useCodeLanguage,
@@ -815,7 +816,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                         {s.scope === 'building' &&
                           programmableBuildings.map((b) => (
                             <option key={b.id} value={`building:${b.id}`}>
-                              {b.name}
+                              {displayPlace(b.name, codeLang)}
                             </option>
                           ))}
                       </select>
@@ -868,7 +869,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
             <li key={b.id} className="list-row">
               <span className={`state-dot sd-${b.powered ? 'running' : 'idle'}`} />
               <div className="grow">
-                <b>{b.name}</b>
+                <b>{displayPlace(b.name, codeLang)}</b>
                 <small>
                   {t('programs.scope.building', undefined, 'Building')} ·{' '}
                   {b.codeSource

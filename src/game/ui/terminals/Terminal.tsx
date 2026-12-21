@@ -11,12 +11,12 @@ import {
   type Task,
 } from '../editors/pilot';
 import { localizeQuickFixLabel, localizeScriptError } from '../editors/scriptErrorI18n';
-import { displayInlineCode, t, tp, useCodeLanguage, useLocale } from '../../i18n';
+import { displayCode, displayInlineCode, displayPlace, t, tp, useCodeLanguage, useLocale } from '../../i18n';
 import { buildCartPrediction, shouldPredictBeforeRun } from '../editors/cartPrediction';
 import { cardsToSource } from '../editors/cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
-import { formatValue, hasErrors, type Diagnostic } from '../../../script';
+import { hasErrors, type Diagnostic } from '../../../script';
 import { play } from '../../audio/sfx';
 import { RESOURCE_LABEL } from '../../sim/defs';
 import type { Machine, Program } from '../../sim/types';
@@ -41,6 +41,7 @@ import { notifyProactiveRun } from '../../assistant/proactiveHooks';
 import { AssistantChatBody } from '../panels/AssistantPanel';
 import { pageOpen } from '../../content/library';
 import { cardCoach, recordRun, textCoach, type CardCoach } from '../concepts/lessons';
+import { watchName, watchResult, watchValue } from './watchText';
 
 const BlockWorkspace = lazy(() => import('../editors/BlockWorkspace'));
 
@@ -1561,18 +1562,19 @@ function Watch({
   machine: Machine;
   rewindIndex: number | null;
 }) {
+  const codeLang = useCodeLanguage();
   const rt = machine.runtime;
   const history = rt?.history ?? [];
   const entry = rewindIndex !== null ? history[rewindIndex] : undefined;
   const listRef = useRef<HTMLOListElement>(null);
-  const sourceLines =
-    (machine.programId ? world.program(machine.programId)?.source : undefined)?.split('\n') ?? [];
+  const source = (machine.programId ? world.program(machine.programId)?.source : undefined) ?? '';
+  const sourceLines = useMemo(() => displayCode(source, codeLang).split('\n'), [source, codeLang]);
   const recent = useMemo(() => history.slice(-6).reverse(), [history, history.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const vars: Array<[string, string]> = entry
-    ? Object.entries(entry.vars).map(([k, v]) => [k, formatValue(v)])
+    ? Object.entries(entry.vars).map(([k, v]) => [watchName(k, codeLang), watchValue(v, codeLang)])
     : rt
-      ? [...rt.vars.entries()].map(([k, v]) => [k, formatValue(v)])
+      ? [...rt.vars.entries()].map(([k, v]) => [watchName(k, codeLang), watchValue(v, codeLang)])
       : [];
   const cargo = entry ? entry.object.cargo : machine.cargo;
   const cargoKind = entry ? entry.object.cargoKind : machine.cargoKind;
@@ -1600,7 +1602,7 @@ function Watch({
         </div>
         <div>
           <label>{t('term.watch.headingTo', undefined, 'Heading to')}</label>
-          <b>{target ?? '–'}</b>
+          <b>{target ? displayPlace(target, codeLang) : '–'}</b>
         </div>
         <div>
           <label>{t('term.watch.trips', undefined, 'Trips')}</label>
@@ -1642,7 +1644,7 @@ function Watch({
           <li key={h.seq}>
             <span className="h-line">{h.line}</span>
             <code className="h-code">{sourceLines[h.line - 1]?.trim() ?? ''}</code>
-            {h.result !== 'done' && <span className="h-result">{h.result}</span>}
+            {h.result !== 'done' && <span className="h-result">{watchResult(h.result, codeLang)}</span>}
           </li>
         ))}
         {history.length === 0 && (

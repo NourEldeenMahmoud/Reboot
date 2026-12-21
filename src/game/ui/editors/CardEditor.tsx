@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { play } from '../../audio/sfx';
-import { displayCode, displayPlace, displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
+import { displayCode, displayInlineCode, type CodeLanguage, displayPlace, displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
 import type { Machine, Program } from '../../sim/types';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -14,6 +14,12 @@ import {
 } from './cards';
 import { Icon, type IconName } from '../Icons';
 import { checkCards, nudgeFor, type CardCoach } from '../concepts/lessons';
+
+/** With Arabic code on, a card shows the exact words the code editor uses. */
+const verbLabel = (verb: CardVerb, codeLang: CodeLanguage) =>
+  codeLang === 'ar'
+    ? displayInlineCode(VERB_LABEL[verb].toLowerCase(), codeLang)
+    : t(`cardEditor.verb.${verb}`, undefined, VERB_LABEL[verb]);
 
 const VERB_ICON: Record<CardVerb, IconName> = {
   go: 'goTo',
@@ -167,7 +173,7 @@ export function CardEditor({
             <span className="step-icon">
               <Icon name={VERB_ICON[s.verb]} size={26} />
             </span>
-            <b className="step-verb">{t(`cardEditor.verb.${s.verb}`, undefined, VERB_LABEL[s.verb])}</b>
+            <b className="step-verb">{verbLabel(s.verb, codeLang)}</b>
             {s.verb === 'go' && (
               <select
                 value={s.place}
@@ -254,7 +260,7 @@ export function CardEditor({
           <button key={v} className="kit kit-cream kit-sm" onClick={() => add(v)}>
             <Icon name="plus" size={14} />
             <Icon name={VERB_ICON[v]} size={20} />
-            {t(`cardEditor.verb.${v}`, undefined, VERB_LABEL[v])}
+            {verbLabel(v, codeLang)}
           </button>
         ))}
       </div>

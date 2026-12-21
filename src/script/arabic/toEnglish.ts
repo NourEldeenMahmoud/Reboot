@@ -5,6 +5,7 @@
  *
  * Pure TypeScript: no React or Three.js (enforced by ESLint).
  */
+import { translateCommentToEnglish } from './comments';
 import { IDENT_CONT_RE, IDENT_START_RE } from '../lexer';
 import { normalizeArabic, normalizeArabicDigits } from './normalize';
 import {
@@ -205,7 +206,10 @@ function translateArResource(toks: ArTok[]): { en: string; consumed: number } | 
   if ((w0 === 'اطقم' || w0 === 'الاطقم') && (w1 === 'تصليح' || w1 === 'التصليح')) {
     return { en: 'repair kits', consumed: 2 };
   }
-  if (w0 === 'مواد' || w0 === 'المواد') return { en: 'materials', consumed: 1 };
+  // Everyday words children use for the same thing.
+  if (['مواد', 'المواد', 'خامات', 'الخامات'].includes(w0)) return { en: 'materials', consumed: 1 };
+  // "خردة الطريق" is a place, "خردة" alone is what a cart carries.
+  if ((w0 === 'خرده' || w0 === 'الخرده') && !isKnownArabicPlace(`${w0} ${w1}`.trim())) return { en: 'materials', consumed: 1 };
   if (w0 === 'اكل' || w0 === 'الاكل' || w0 === 'طعام' || w0 === 'الطعام') return { en: 'food', consumed: 1 };
   if (w0 === 'امدادات' || w0 === 'الامدادات') return { en: 'supplies', consumed: 1 };
   return null;
@@ -599,7 +603,7 @@ function translateLineToEnglish(raw: string, lineNum: number, vars: Set<string>)
 
   const allToks = tokenizeAr(raw, codeStart, commentStart);
   if (allToks.length === 0) {
-    if (comment.length > 0) out.appendRaw(commentStart, raw.length, comment);
+    if (comment.length > 0) out.appendRaw(commentStart, raw.length, translateCommentToEnglish(comment));
     return { line: lineNum, enText: out.text, arText: raw, spans: out.spans };
   }
 
@@ -609,7 +613,7 @@ function translateLineToEnglish(raw: string, lineNum: number, vars: Set<string>)
 
   if (toks.length === 0 && hasColon) {
     out.appendPiece(lastTok.from, lastTok.to, ':', false);
-    if (comment.length > 0) out.appendRaw(commentStart, raw.length, comment);
+    if (comment.length > 0) out.appendRaw(commentStart, raw.length, translateCommentToEnglish(comment));
     return { line: lineNum, enText: out.text, arText: raw, spans: out.spans };
   }
 
@@ -760,7 +764,7 @@ function translateLineToEnglish(raw: string, lineNum: number, vars: Set<string>)
     out.appendPiece(lastTok.from, lastTok.to, ':', false);
   }
   if (comment.length > 0) {
-    out.appendRaw(commentStart, raw.length, comment);
+    out.appendRaw(commentStart, raw.length, translateCommentToEnglish(comment));
   }
   return { line: lineNum, enText: out.text, arText: raw, spans: out.spans };
 }

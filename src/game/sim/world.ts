@@ -419,7 +419,8 @@ export class GameWorld {
     }
     const clean = rawName
       .toLowerCase()
-      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[^a-z0-9\u0621-\u064A ]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean || clean.length < 2) return { ok: false, reason: 'Name must be at least 2 letters/numbers.' };
