@@ -1,4 +1,5 @@
 import type { serialization } from 'blockly/core';
+import { t } from '../../i18n';
 import type { Mode, Task } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 
@@ -100,12 +101,19 @@ const ORDERS_HINTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+export function ordersInstruction(mode: Mode): string {
+  return t(`ordersProg.inst.${mode}`, undefined, ordersInstructions[mode]);
+}
+
 export function ordersGoal(task: Task, mode: Mode): string {
-  return ORDERS_GOALS[task]?.[mode] ?? ORDERS_GOALS['order-explore'][mode];
+  const key = ORDERS_GOALS[task] ? task : 'order-explore';
+  return t(`ordersProg.goal.${key}.${mode}`, undefined, ORDERS_GOALS[key][mode]);
 }
 
 export function ordersHints(task: Task): readonly string[] {
-  return ORDERS_HINTS[task] ?? ORDERS_HINTS['order-explore'];
+  const key = ORDERS_HINTS[task] ? task : 'order-explore';
+  const raw = ORDERS_HINTS[key];
+  return raw.map((fallback, i) => t(`ordersProg.hint.${key}.${i}`, undefined, fallback));
 }
 
 export function ordersToolbox(task: Task) {

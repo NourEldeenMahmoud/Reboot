@@ -69,7 +69,7 @@ export const GEN_STARTUP_ORDER: WorkOrderTemplate = {
       en: 'The generator keeps tripping! Start the Hub first, then the lights, then the rest.',
     },
     adult: {
-      ar: 'Ticket #0 · Generator overload: sequence startup loads (Hub → lights → camp); avoid all-at-once.',
+      ar: 'طلب #0 · حمل المولّد: رتّب تشغيل الأحمال (المركز ← النور ← باقي المخيم) وماتشغّلش كله مرة واحدة.',
       en: 'Ticket #0 · Generator overload: sequence startup loads (Hub → lights → camp); avoid all-at-once.',
     },
   },
@@ -171,7 +171,7 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
       en: 'Soon we will grow crops and they need water! Deliver materials to the Water Pump site.',
     },
     adult: {
-      ar: 'Ticket #2 · Water Pump intro: haul from scrap pile to building site (coder: return to hub).',
+      ar: 'طلب #2 · موقع مضخة المياه: انقل من كومة الخردة لموقع البناء (للمبرمج: ارجع لـ hub في الآخر).',
       en: 'Ticket #2 · Water Pump intro: haul from scrap pile to building site (coder: return to hub).',
     },
   },
@@ -252,7 +252,7 @@ export const TWO_SITES_ORDER: WorkOrderTemplate = {
       en: 'We have two sites waiting! Have Cart-1 deliver to both in sequence.',
     },
     adult: {
-      ar: 'Optional · Two Sites: deliver materials to two building sites in one sequence.',
+      ar: 'اختياري · موقعين: وصّل مواد لموقعين بناء ورا بعض في نفس الترتيب.',
       en: 'Optional · Two Sites: deliver materials to two building sites in one sequence.',
     },
   },
@@ -332,7 +332,7 @@ export const TRIP_COUNTER_ORDER: WorkOrderTemplate = {
       en: 'I lost track of Cart-1 trips! Make it count up and announce each delivery.',
     },
     adult: {
-      ar: 'Optional · Trip Counter: increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
+      ar: 'اختياري · عدّاد المشاوير: زوّد متغيّر مع كل توصيلة (من غير أرقام ثابتة)؛ المبرمج يراجع سعة المركز.',
       en: 'Optional · Trip Counter: increment a variable per delivery (no hardcoded constants); coder checks Hub capacity.',
     },
   },
@@ -438,7 +438,7 @@ export const FARM_ROUTE_ORDER: WorkOrderTemplate = {
       en: 'Food piles up in the Warehouse while folks at the Hub are hungry! Route food smartly.',
     },
     adult: {
-      ar: 'Optional · Farm Routing: if supplies in hub < 10 route to hub, else warehouse.',
+      ar: 'اختياري · توجيه المزرعة: لو supplies in hub < 10 وجّه لـ hub، وإلا لـ warehouse.',
       en: 'Optional · Farm Routing: if supplies in hub < 10 route to hub, else warehouse.',
     },
   },
@@ -534,7 +534,7 @@ export const TWO_CARTS_ORDER: WorkOrderTemplate = {
       en: 'Each cart has separate code and one keeps messing up! Make one shared function for both.',
     },
     adult: {
-      ar: 'Ticket #8 · Two Carts: define a shared function (coder: with parameters) used for both carts.',
+      ar: 'طلب #8 · عربيتين: عرّف دالة مشتركة (للمبرمج: بمعاملات) تشتغل للعربيتين.',
       en: 'Ticket #8 · Two Carts: define a shared function (coder: with parameters) used for both carts.',
     },
   },
@@ -616,7 +616,7 @@ export const PUMP_POWER_ORDER: WorkOrderTemplate = {
       en: 'Solar drops at night and the pump drains power! Turn it off when battery is low.',
     },
     adult: {
-      ar: 'Optional · Pump Power: ON by day or battery >= 30%, OFF at night with low battery.',
+      ar: 'اختياري · كهربا المضخة: شغّالة بالنهار أو لما البطارية >= 30%، ومطفية بالليل مع بطارية ضعيفة.',
       en: 'Optional · Pump Power: ON by day or battery >= 30%, OFF at night with low battery.',
     },
   },
@@ -672,7 +672,7 @@ export const SITE_LIST_ORDER: WorkOrderTemplate = {
       en: 'Placed a Shelter and a Battery Bank site! Put them in a list with for each.',
     },
     adult: {
-      ar: 'Ticket #9 · Site List: store sites in a list and loop with for each (coder: skip finished sites).',
+      ar: 'طلب #9 · قائمة المواقع: خزّن المواقع في قائمة ولف عليها بـ for each (للمبرمج: تخطى المواقع اللي خلصت).',
       en: 'Ticket #9 · Site List: store sites in a list and loop with for each (coder: skip finished sites).',
     },
   },
@@ -738,7 +738,7 @@ export const WAREHOUSE_FULL_ORDER: WorkOrderTemplate = {
       en: 'The Warehouse is full and Cart-1 crashed! Wrap delivery in try / on error and go to hub.',
     },
     adult: {
-      ar: 'Ticket #10 · Warehouse Full: wrap drop in try / on error and fall back to hub (coder: log where it failed).',
+      ar: 'طلب #10 · المخزن مليان: حط التنزيل جوه try / on error وارجع لـ hub كبديل (للمبرمج: سجّل الغلط حصل فين).',
       en: 'Ticket #10 · Warehouse Full: wrap drop in try / on error and fall back to hub (coder: log where it failed).',
     },
   },
@@ -823,7 +823,7 @@ export const WAREHOUSE_CALL_ORDER: WorkOrderTemplate = {
       en: 'The Warehouse runs empty silently! Make it send a message so Cart-1 hears and comes.',
     },
     adult: {
-      ar: 'Optional · Warehouse Call: send alert message + when message handler (coder: guard once per refill).',
+      ar: 'اختياري · نداء المخزن: ابعت رسالة تنبيه + when message (للمبرمج: مرة واحدة لكل إعادة تعبئة).',
       en: 'Optional · Warehouse Call: send alert message + when message handler (coder: guard once per refill).',
     },
   },
@@ -888,7 +888,7 @@ export const NADIA_EXPLORE_ORDER: WorkOrderTemplate = {
       en: 'Send me to explore the far valley, and decide what to do when I return!',
     },
     adult: {
-      ar: 'Ticket #12 · Delegation: ابعت نادية للوادي البعيد وتصرّف لما ترجع.',
+      ar: 'طلب #12 · التفويض: ابعت نادية للوادي البعيد وتصرّف لما ترجع.',
       en: 'Ticket #12 · Delegation: dispatch Nadia to the far valley and handle her report on return.',
     },
   },

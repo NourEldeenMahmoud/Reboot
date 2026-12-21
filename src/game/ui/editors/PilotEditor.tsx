@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t, useLocale } from '../../i18n';
 import { useGame } from '../../store';
 import type { GameWorld } from '../../sim/world';
 import type { Machine, Program } from '../../sim/types';
@@ -12,6 +13,7 @@ import {
   type Task,
 } from './pilot';
 import { constructionSites, isErrorTask, isFunctionTask, isListTask, toolTask } from './blockProgram';
+import { localizeScriptError } from './scriptErrorI18n';
 import '../styles/pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
@@ -92,6 +94,7 @@ export function PilotEditor({
   task: Task;
   preview?: boolean;
 }) {
+  useLocale();
   const [history, setHistory] = useState<string[]>([]);
   const [activeChoice, setActiveChoice] = useState<GuidedHelperId | null>(null);
   const [choiceFeedback, setChoiceFeedback] = useState<string | null>(null);
@@ -160,7 +163,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'func-define'}
             onClick={() => openChoice('func-define')}
           >
-            + Turn route into a function
+            {t('pilot.choice.func-define.btn', undefined, '+ Turn route into a function')}
           </button>
         )}
         {task === 'func-params' && hasFunction && !/^function \w+\(\w/m.test(source) && (
@@ -169,7 +172,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'func-params'}
             onClick={() => openChoice('func-params')}
           >
-            + Give the function inputs
+            {t('pilot.choice.func-params.btn', undefined, '+ Give the function inputs')}
           </button>
         )}
         {task === 'func-return' && !source.includes('function pick_dest') && (
@@ -178,7 +181,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'func-return'}
             onClick={() => openChoice('func-return')}
           >
-            + Add pick_dest()
+            {t('pilot.choice.func-return.btn', undefined, '+ Add pick_dest()')}
           </button>
         )}
         {task === 'use-lists' && !hasList && (
@@ -187,7 +190,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'piles-list'}
             onClick={() => openChoice('piles-list')}
           >
-            + Add piles list
+            {t('pilot.choice.piles-list.btn', undefined, '+ Add piles list')}
           </button>
         )}
         {task === 'use-lists' && !hasForEach && (
@@ -196,7 +199,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'piles-loop'}
             onClick={() => openChoice('piles-loop')}
           >
-            + Add for each loop
+            {t('pilot.choice.piles-loop.btn', undefined, '+ Add for each loop')}
           </button>
         )}
         {task === 'grow-list' && !source.includes('north scrap pile') && (
@@ -205,7 +208,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'grow-list'}
             onClick={() => openChoice('grow-list')}
           >
-            + Add &quot;north scrap pile&quot; to list
+            {t('pilot.choice.grow-list.btn', undefined, '+ Add "north scrap pile" to list')}
           </button>
         )}
         {task === 'list-sites' && sites.length > 0 && !source.includes('set sites to [') && (
@@ -214,7 +217,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'sites-list'}
             onClick={() => openChoice('sites-list')}
           >
-            + Add sites list
+            {t('pilot.choice.sites-list.btn', undefined, '+ Add sites list')}
           </button>
         )}
         {task === 'list-sites' && !source.includes('for each site in sites:') && (
@@ -223,7 +226,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'sites-loop'}
             onClick={() => openChoice('sites-loop')}
           >
-            + Add for each site loop
+            {t('pilot.choice.sites-loop.btn', undefined, '+ Add for each site loop')}
           </button>
         )}
         {err && !hasTry && (
@@ -232,7 +235,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'try-error'}
             onClick={() => openChoice('try-error')}
           >
-            + Wrap in try / on error
+            {t('pilot.choice.try-error.btn', undefined, '+ Wrap in try / on error')}
           </button>
         )}
         {err && !hasList && (
@@ -241,7 +244,7 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'piles-list'}
             onClick={() => openChoice('piles-list')}
           >
-            + Add piles list
+            {t('pilot.choice.piles-list.btn', undefined, '+ Add piles list')}
           </button>
         )}
         {err && hasList && !hasForEach && (
@@ -250,15 +253,19 @@ export function PilotEditor({
             aria-expanded={activeChoice === 'piles-loop'}
             onClick={() => openChoice('piles-loop')}
           >
-            + Add for each loop
+            {t('pilot.choice.piles-loop.btn', undefined, '+ Add for each loop')}
           </button>
         )}
         {task !== 'order' && !fn && !list && !err && !hasLoop && (
-          <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
+          <button onClick={() => commit(repeatRoute(source, 2))}>
+            {t('pilot.btn.repeatRoute', undefined, '+ Repeat route')}
+          </button>
         )}
         {task === 'variables' && (
           <>
-            <button onClick={() => commit('set trips to 0\n' + source)}>+ Start counter</button>
+            <button onClick={() => commit('set trips to 0\n' + source)}>
+              {t('pilot.btn.startCounter', undefined, '+ Start counter')}
+            </button>
             <button
               onClick={() => {
                 const lines = [...rows];
@@ -271,13 +278,13 @@ export function PilotEditor({
                 commit(lines.join('\n'));
               }}
             >
-              + Count trip
+              {t('pilot.btn.countTrip', undefined, '+ Count trip')}
             </button>
           </>
         )}
         {task === 'conditions' && !guard && (
           <select
-            aria-label="If Hub is full"
+            aria-label={t('pilot.cond.aria', undefined, 'If Hub is full')}
             value=""
             disabled={!rows.some((l) => l.trim() === 'drop all')}
             onChange={(e) => {
@@ -289,10 +296,10 @@ export function PilotEditor({
             }}
           >
             <option value="" disabled>
-              If Hub is full, choose an action...
+              {t('pilot.cond.placeholder', undefined, 'If Hub is full, choose an action...')}
             </option>
-            <option value="stop">Stop, else drop</option>
-            <option value="wait">Wait 2 seconds, else drop</option>
+            <option value="stop">{t('pilot.cond.stop', undefined, 'Stop, else drop')}</option>
+            <option value="wait">{t('pilot.cond.wait', undefined, 'Wait 2 seconds, else drop')}</option>
           </select>
         )}
         <button
@@ -305,7 +312,7 @@ export function PilotEditor({
             useGame.getState().bump();
           }}
         >
-          ↶ Undo
+          {t('pilot.btn.undo', undefined, '↶ Undo')}
         </button>
         {currentChoice && (
           <div className="pilot-choice" role="group" aria-label={currentChoice.prompt}>
@@ -313,7 +320,7 @@ export function PilotEditor({
               <strong>{currentChoice.prompt}</strong>
               <button
                 type="button"
-                aria-label="Close choice"
+                aria-label={t('pilot.choice.closeAria', undefined, 'Close choice')}
                 onClick={() => {
                   setActiveChoice(null);
                   setChoiceFeedback(null);
@@ -369,7 +376,7 @@ export function PilotEditor({
               <>
                 repeat{' '}
                 <select
-                  aria-label="Trip count"
+                  aria-label={t('pilot.tripCountAria', undefined, 'Trip count')}
                   value={repeat[1]}
                   onChange={(e) => replace(i, indent + 'repeat ' + e.target.value + ' times:')}
                 >
@@ -385,7 +392,7 @@ export function PilotEditor({
               <>
                 {prefix}
                 <select
-                  aria-label={'Step ' + (i + 1)}
+                  aria-label={t('pilot.stepAria', { n: i + 1 }, 'Step ' + (i + 1))}
                   value={line}
                   onChange={(e) => replace(i, indent + e.target.value)}
                 >
@@ -400,14 +407,21 @@ export function PilotEditor({
                 {[-1, 1].map((d) => (
                   <button
                     key={d}
-                    aria-label={'Move step ' + (i + 1) + (d < 0 ? ' up' : ' down')}
+                    aria-label={
+                      d < 0
+                        ? t('pilot.moveStepUpAria', { n: i + 1 }, 'Move step ' + (i + 1) + ' up')
+                        : t('pilot.moveStepDownAria', { n: i + 1 }, 'Move step ' + (i + 1) + ' down')
+                    }
                     disabled={swapSteps(source, i, i + d) === source}
                     onClick={() => move(i + d)}
                   >
                     {d < 0 ? '↑' : '↓'}
                   </button>
                 ))}
-                <button aria-label={'Remove step ' + (i + 1)} onClick={remove}>
+                <button
+                  aria-label={t('pilot.removeStepAria', { n: i + 1 }, 'Remove step ' + (i + 1))}
+                  onClick={remove}
+                >
                   &times;
                 </button>
               </>
@@ -416,7 +430,7 @@ export function PilotEditor({
         );
       })}
       <select
-        aria-label="Add step"
+        aria-label={t('pilot.addStepAria', undefined, 'Add step')}
         value=""
         onChange={(e) =>
           commit(
@@ -428,7 +442,7 @@ export function PilotEditor({
         }
       >
         <option value="" disabled>
-          + Add step
+          {t('pilot.addStepOpt', undefined, '+ Add step')}
         </option>
         {commands.map((c) => (
           <option key={c} value={c}>
@@ -436,10 +450,10 @@ export function PilotEditor({
           </option>
         ))}
       </select>
-      {rt?.error && <p role="alert">{rt.error.message}</p>}
+      {rt?.error && <p role="alert">{localizeScriptError(rt.error.message)}</p>}
       {preview && (
         <details open className="code-peek">
-          <summary>Live code</summary>
+          <summary>{t('blocks.liveCode', undefined, 'Live code')}</summary>
           <pre>
             {rows.map((line, i) => (
               <span key={i} className={active === i + 1 ? 'is-on' : ''}>

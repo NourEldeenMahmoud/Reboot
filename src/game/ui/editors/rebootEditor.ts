@@ -15,6 +15,8 @@ import {
 import { tags as t } from '@lezer/highlight';
 import { UI_THEME } from '../../../style/uiTheme';
 import type { Diagnostic } from '../../../script';
+import { t as tr } from '../../i18n';
+import { localizeQuickFixLabel, localizeScriptError } from './scriptErrorI18n';
 
 const KEYWORDS = new Set([
   'repeat',
@@ -256,11 +258,11 @@ function toCm(view: EditorView, d: Diagnostic): CmDiagnostic {
     from,
     to: Math.max(from, to),
     severity: d.severity,
-    message: d.message,
+    message: localizeScriptError(d.message),
     actions: fix
       ? [
           {
-            name: fix.label,
+            name: localizeQuickFixLabel(fix.label),
             apply(v, f, t2) {
               v.dispatch({ changes: { from: f, to: t2, insert: fix.replacement } });
             },
@@ -307,8 +309,13 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
       return {
         from,
         options: [
-          ...c.places.map((p) => ({ label: p, type: 'text', detail: 'place', boost: 2 })),
-          ...user.vars.map((v) => ({ label: v, type: 'variable', detail: 'your variable', boost: 1 })),
+          ...c.places.map((p) => ({ label: p, type: 'text', detail: tr('editor.comp.place', undefined, 'place'), boost: 2 })),
+          ...user.vars.map((v) => ({
+            label: v,
+            type: 'variable',
+            detail: tr('editor.comp.yourVariable', undefined, 'your variable'),
+            boost: 1,
+          })),
         ],
         validFor: /^[a-z0-9 _-]*$/i,
       };
@@ -321,7 +328,11 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
       const resources = c.resources ?? ['materials'];
       return {
         from,
-        options: resources.map((r) => ({ label: r, type: 'constant', detail: 'resource' })),
+        options: resources.map((r) => ({
+          label: r,
+          type: 'constant',
+          detail: tr('editor.comp.resource', undefined, 'resource'),
+        })),
         validFor: /^[a-z ]*$/i,
       };
     }
@@ -332,7 +343,11 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
       const from = ctx.pos - (trimmedBefore.length - afterIf[0].length);
       return {
         from,
-        options: c.conditions.map((cond) => ({ label: cond, type: 'keyword', detail: 'condition' })),
+        options: c.conditions.map((cond) => ({
+          label: cond,
+          type: 'keyword',
+          detail: tr('editor.comp.condition', undefined, 'condition'),
+        })),
         validFor: /^[a-z0-9 ><=!:_-]*$/i,
       };
     }
@@ -343,7 +358,11 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
       const from = ctx.pos - quoteBefore[1].length;
       return {
         from,
-        options: c.places.map((p) => ({ label: p, type: 'text', detail: 'place' })),
+        options: c.places.map((p) => ({
+          label: p,
+          type: 'text',
+          detail: tr('editor.comp.place', undefined, 'place'),
+        })),
         validFor: /^[a-z0-9 _-]*$/i,
       };
     }
@@ -351,9 +370,24 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
     // 5. Start of line: ONLY unlocked commands, unlocked keywords, and user's own functions!
     // Never dump 15+ place names as "variables" at the start of a line.
     const options = [
-      ...c.commands.map((cmd) => ({ label: cmd, type: 'function', detail: 'command', boost: 3 })),
-      ...c.keywords.map((k) => ({ label: k, type: 'keyword', detail: 'keyword', boost: 2 })),
-      ...user.funcs.map((fn) => ({ label: fn, type: 'function', detail: 'your function', boost: 4 })),
+      ...c.commands.map((cmd) => ({
+        label: cmd,
+        type: 'function',
+        detail: tr('editor.comp.command', undefined, 'command'),
+        boost: 3,
+      })),
+      ...c.keywords.map((k) => ({
+        label: k,
+        type: 'keyword',
+        detail: tr('editor.comp.keyword', undefined, 'keyword'),
+        boost: 2,
+      })),
+      ...user.funcs.map((fn) => ({
+        label: fn,
+        type: 'function',
+        detail: tr('editor.comp.yourFunction', undefined, 'your function'),
+        boost: 4,
+      })),
     ];
     const from = ctx.pos - (/[A-Za-z0-9_-]*$/.exec(trimmedBefore)?.[0].length ?? 0);
     return { from, options, validFor: /^[A-Za-z0-9_-]*$/ };
@@ -380,7 +414,10 @@ export function createRebootEditor(parent: HTMLElement, opts: EditorOptions): Ed
     }),
     EditorState.readOnly.of(opts.readOnly),
     EditorView.editable.of(!opts.readOnly),
-    EditorView.contentAttributes.of({ 'aria-label': 'Program editor', spellcheck: 'false' }),
+    EditorView.contentAttributes.of({
+      'aria-label': tr('editor.ariaLabel', undefined, 'Program editor'),
+      spellcheck: 'false',
+    }),
   ];
   return new EditorView({ state: EditorState.create({ doc: opts.doc, extensions }), parent });
 }

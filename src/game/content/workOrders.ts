@@ -263,7 +263,7 @@ export const LAMP_NIGHT_ORDER: WorkOrderTemplate = {
       en: 'Chief! The floodlight stays ON at noon and leaves us in the dark at night — work is stuck.',
     },
     adult: {
-      ar: 'Ticket #1 · Floodlight: ON at night · OFF by day · OFF if battery < 20%.',
+      ar: 'طلب #1 · كشّاف الإضاءة: شغّال بالليل · مطفي بالنهار · مطفي لو البطارية < 20%.',
       en: 'Ticket #1 · Floodlight: ON at night · OFF by day · OFF if battery < 20%.',
     },
   },
@@ -376,7 +376,7 @@ export const LAMP_BATTERY_ORDER: WorkOrderTemplate = {
       en: 'The floodlight stayed ON and drained our battery! At what % should we turn it off even at night?',
     },
     adult: {
-      ar: 'Ticket #2 · Floodlight battery guard: ON at night when battery >= 10..40%, OFF at 5%, OFF by day.',
+      ar: 'طلب #2 · حماية بطارية الكشّاف: شغّال بالليل لما البطارية >= 10..40%، مطفي عند 5%، مطفي بالنهار.',
       en: 'Ticket #2 · Floodlight battery guard: ON at night when battery >= 10..40%, OFF at 5%, OFF by day.',
     },
   },
@@ -447,7 +447,7 @@ export const FARM_NIGHT_LIGHT_ORDER: WorkOrderTemplate = {
       en: 'Chief, crops crawl at night in the dark! Put a floodlight near the farm with a night rule.',
     },
     adult: {
-      ar: 'Ticket #3 · Farm Lighting: place/program a floodlight within 24m of the Hydro Farm (ON at night, OFF by day).',
+      ar: 'طلب #3 · نور المزرعة: حط وبرمج كشّاف إضاءة في حدود 24م من المزرعة المائية (شغّال بالليل، مطفي بالنهار).',
       en: 'Ticket #3 · Farm Lighting: place/program a floodlight within 24m of the Hydro Farm (ON at night, OFF by day).',
     },
   },
@@ -557,7 +557,7 @@ export const WORKSHOP_MATERIALS_ORDER: WorkOrderTemplate = {
       en: 'Mara: The workshop eats all materials! Teo: Without kits carts break! Pick a materials threshold.',
     },
     adult: {
-      ar: 'Ticket #4 · Workshop guard: craft repair kit only when materials > threshold (coder: and kits < 4).',
+      ar: 'طلب #4 · حماية الورشة: اصنع طقم تصليح بس لما المواد > الحد المطلوب (للمبرمج: and kits < 4).',
       en: 'Ticket #4 · Workshop guard: craft repair kit only when materials > threshold (coder: and kits < 4).',
     },
   },

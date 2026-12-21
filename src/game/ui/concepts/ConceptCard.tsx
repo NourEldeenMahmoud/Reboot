@@ -6,7 +6,7 @@ import { useHubSpeech } from '../../audio/useHubSpeech';
 import { profileRule } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
-import { useLocale } from '../../i18n';
+import { t, useLocale } from '../../i18n';
 import { missionBriefLearn, missionTitle } from '../../i18n/content';
 import { openLibrary } from '../actions';
 import { ConceptDiagram } from './ConceptDiagram';
@@ -103,11 +103,14 @@ function Chapter1Visual() {
     { place: 1, on: false },
   ];
   return (
-    <div className="ch1-visual-grid" aria-label="Binary to Decimal and Logic Gates illustration">
+    <div
+      className="ch1-visual-grid"
+      aria-label={t('concept.ch1.aria', undefined, 'Binary to Decimal and Logic Gates illustration')}
+    >
       <div className="ch1-visual-box">
         <div className="ch1-visual-label">
           <span className="ch1-step-dot">1</span>
-          <strong>Binary → Decimal</strong>
+          <strong>{t('concept.ch1.binTitle', undefined, 'Binary → Decimal')}</strong>
         </div>
         <div className="ch1-bits-row">
           {bits.map((b) => (
@@ -122,15 +125,22 @@ function Chapter1Visual() {
             <b>10</b>
           </div>
         </div>
-        <p className="ch1-caption">ON (1) and OFF (0) switches add up by place value.</p>
+        <p className="ch1-caption">
+          {t('concept.ch1.binCaption', undefined, 'ON (1) and OFF (0) switches add up by place value.')}
+        </p>
       </div>
 
       <div className="ch1-visual-box">
         <div className="ch1-visual-label">
           <span className="ch1-step-dot">2</span>
-          <strong>Logic Gates</strong>
+          <strong>{t('concept.ch1.gatesTitle', undefined, 'Logic Gates')}</strong>
         </div>
-        <svg className="ch1-gate-svg" viewBox="0 0 230 82" role="img" aria-label="AND logic gate: 1 and 1 equals ON">
+        <svg
+          className="ch1-gate-svg"
+          viewBox="0 0 230 82"
+          role="img"
+          aria-label={t('concept.ch1.gateAria', undefined, 'AND logic gate: 1 and 1 equals ON')}
+        >
           {/* Input wires */}
           <line x1="36" y1="24" x2="84" y2="24" stroke="var(--ui-ink)" strokeWidth="3.5" strokeLinecap="round" />
           <line x1="36" y1="58" x2="84" y2="58" stroke="var(--ui-ink)" strokeWidth="3.5" strokeLinecap="round" />
@@ -151,10 +161,14 @@ function Chapter1Visual() {
           <line x1="147" y1="41" x2="174" y2="41" stroke="var(--ui-teal)" strokeWidth="4" strokeLinecap="round" />
           {/* Output badge */}
           <rect x="174" y="21" width="50" height="40" rx="10" fill="var(--ui-teal)" stroke="var(--ui-ink)" strokeWidth="2.5" />
-          <text x="199" y="39" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--ui-card)">ON</text>
+          <text x="199" y="39" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--ui-card)">
+            {t('concept.ch1.on', undefined, 'ON')}
+          </text>
           <text x="199" y="53" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--ui-amber-light)">60 kW</text>
         </svg>
-        <p className="ch1-caption">Gates combine inputs into one power signal.</p>
+        <p className="ch1-caption">
+          {t('concept.ch1.gatesCaption', undefined, 'Gates combine inputs into one power signal.')}
+        </p>
       </div>
     </div>
   );
@@ -470,13 +484,14 @@ export function detectConceptLines(source: string, conceptKey: string): number[]
 /** Where the learned code lives: Nadia's orders, the Workshop, or Cart-1 (F15/F32). */
 function getConceptSource(world: GameWorld, key: string | null): { source: string; label: string } {
   if (key?.startsWith('order-') && world.ordersSource.trim()) {
-    return { source: world.ordersSource, label: 'Nadia · Your orders' };
+    return { source: world.ordersSource, label: t('concept.src.nadia', undefined, 'Nadia · Your orders') };
   }
   if (key === 'program-workshop') {
     const shop = world.buildings.find((b) => b.type === 'workshop' && b.codeSource?.trim());
-    if (shop?.codeSource) return { source: shop.codeSource, label: 'Workshop · Your program' };
+    if (shop?.codeSource)
+      return { source: shop.codeSource, label: t('concept.src.workshop', undefined, 'Workshop · Your program') };
   }
-  return { source: getPlayerSource(world), label: 'Cart-1 · Your program' };
+  return { source: getPlayerSource(world), label: t('concept.src.cart1', undefined, 'Cart-1 · Your program') };
 }
 
 function getPlayerSource(world: GameWorld): string {
@@ -494,7 +509,8 @@ function getPlayerSource(world: GameWorld): string {
  * Waits ~2.2s after the success moment before appearing, never interrupts mid-run.
  */
 export function ConceptCard({ world }: { world: GameWorld }) {
-  useLocale();
+  const uiLocale = useLocale();
+  const baLocale: 'ar' | 'en' = uiLocale === 'ar-EG' ? 'ar' : 'en';
   useGame((s) => s.version);
   const cinematic = useGame((s) => s.cinematic);
   const minigame = useGame((s) => s.minigame);
@@ -520,7 +536,8 @@ export function ConceptCard({ world }: { world: GameWorld }) {
   const isKid = !isCoder && profile.age_band === 'under_10';
   const { source, label: sourceLabel } = useMemo(
     () => (activeKey ? getConceptSource(world, learnedKey) : { source: '', label: '' }),
-    [activeKey, learnedKey, world],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeKey, learnedKey, world, uiLocale],
   );
   const lines = useMemo(() => (source ? source.split('\n') : []), [source]);
   const targetLines = useMemo(() => {
@@ -558,14 +575,23 @@ export function ConceptCard({ world }: { world: GameWorld }) {
 
   if (!activeKey || readyKey !== activeKey || cinematic || minigame) return null;
 
+  const rawMeta = learnedKey ? CONCEPT_PROMPTS[learnedKey] : undefined;
   const meta = learnedKey
-    ? (CONCEPT_PROMPTS[learnedKey] ?? {
-        name: LEARNED[learnedKey]?.word ?? learnedKey,
-        prompt: '',
-        realWorld: '',
-        family: 'flow' as ConceptFamily,
-        familyLabel: 'Concept',
-      })
+    ? rawMeta
+      ? {
+          name: t(`concept.prompt.${learnedKey}.name`, undefined, rawMeta.name),
+          prompt: rawMeta.prompt,
+          realWorld: t(`concept.prompt.${learnedKey}.realWorld`, undefined, rawMeta.realWorld),
+          family: rawMeta.family,
+          familyLabel: t(`concept.family.${rawMeta.family}`, undefined, rawMeta.familyLabel),
+        }
+      : {
+          name: t(`learned.${learnedKey}.word`, undefined, LEARNED[learnedKey]?.word ?? learnedKey),
+          prompt: '',
+          realWorld: '',
+          family: 'flow' as ConceptFamily,
+          familyLabel: t('concept.family.default', undefined, 'Concept'),
+        }
     : null;
 
   const familyClass = meta ? `family-${meta.family}` : 'family-complete';
@@ -610,17 +636,26 @@ export function ConceptCard({ world }: { world: GameWorld }) {
   // Derive collected concepts from the current world save (never leaked across saves via localStorage).
   const collected = Object.keys(LEARNED)
     .filter((k) => world.flags.has(doneFlag(k)))
-    .map((k) => CONCEPT_PROMPTS[k]?.name ?? LEARNED[k]?.word ?? k);
+    .map((k) =>
+      CONCEPT_PROMPTS[k]
+        ? t(`concept.prompt.${k}.name`, undefined, CONCEPT_PROMPTS[k].name)
+        : t(`learned.${k}.word`, undefined, LEARNED[k]?.word ?? k),
+    );
   const modeClass = isCoder ? 'is-code-view' : isKid ? 'is-card-view' : 'is-block-view';
   const totalCards = Object.keys(CONCEPT_PROMPTS).length;
   const cardIndex = learnedKey ? Math.max(1, Object.keys(CONCEPT_PROMPTS).indexOf(learnedKey) + 1) : 0;
+  const chapterCompleteTitle = t(
+    'concept.chapterCompleteTitle',
+    { number: chapterComplete?.number ?? '' },
+    `Chapter ${chapterComplete?.number ?? ''} Complete`,
+  );
 
   return (
     <div
       className="concept-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={meta ? meta.name : 'Chapter complete'}
+      aria-label={meta ? meta.name : t('concept.chapterCompleteAria', undefined, 'Chapter complete')}
     >
       <div className={`concept-card card ${familyClass} ${isCoder ? 'is-coder' : ''}`}>
         {/* Collectible card header banner */}
@@ -632,16 +667,18 @@ export function ConceptCard({ world }: { world: GameWorld }) {
             <div>
               <small className="concept-kicker">
                 {isChapterEnd
-                  ? `Chapter ${chapterComplete?.number ?? ''} Complete`
-                  : `Concept Card · ${meta?.familyLabel ?? 'Unlocked'}`}
+                  ? chapterCompleteTitle
+                  : t(
+                      'concept.kicker',
+                      { family: meta?.familyLabel ?? t('concept.unlocked', undefined, 'Unlocked') },
+                      `Concept Card · ${meta?.familyLabel ?? 'Unlocked'}`,
+                    )}
               </small>
-              <h2 className="concept-heading">
-                {meta ? meta.name : `Chapter ${chapterComplete?.number ?? ''} Complete`}
-              </h2>
+              <h2 className="concept-heading">{meta ? meta.name : chapterCompleteTitle}</h2>
             </div>
           </div>
           {learnedKey && (
-            <span className="concept-serial" title="Concept deck number">
+            <span className="concept-serial" title={t('concept.serialTitle', undefined, 'Concept deck number')}>
               #{String(cardIndex).padStart(2, '0')}/{totalCards}
             </span>
           )}
@@ -664,7 +701,11 @@ export function ConceptCard({ world }: { world: GameWorld }) {
 
           {meta && lines.length > 0 && (
             <div className="concept-quiz-block">
-              <div className="concept-code-frame" role="group" aria-label="Your program">
+              <div
+                className="concept-code-frame"
+                role="group"
+                aria-label={t('concept.yourProgramAria', undefined, 'Your program')}
+              >
                 <div className="concept-code-bar">
                   <span className="concept-dot" />
                   <span className="concept-dot" />
@@ -707,8 +748,10 @@ export function ConceptCard({ world }: { world: GameWorld }) {
                 <span />
               </div>
               <div className="concept-reveal-copy">
-                <strong>Card Collected!</strong>
-                {meta.realWorld && <small>In real life: {meta.realWorld}</small>}
+                <strong>{t('concept.cardCollected', undefined, 'Card Collected!')}</strong>
+                {meta.realWorld && (
+                  <small>{t('concept.inRealLife', { text: meta.realWorld }, `In real life: ${meta.realWorld}`)}</small>
+                )}
               </div>
               <span className="concept-reveal-star" aria-hidden>
                 <Icon name="star" size={isKid ? 38 : 30} />
@@ -720,7 +763,10 @@ export function ConceptCard({ world }: { world: GameWorld }) {
             <>
               {(chapterVisual?.badges.length || collected.length > 0) && (
                 <div className="concept-deck">
-                  {(chapterVisual?.badges ?? collected.slice(-6)).map((c) => (
+                  {(chapterVisual
+                    ? chapterVisual.badges.map((b) => t(`concept.badge.${b}`, undefined, b))
+                    : collected.slice(-6)
+                  ).map((c) => (
                     <span key={c} className="concept-chip">
                       <Icon name="star" size={14} /> {c}
                     </span>
@@ -732,15 +778,18 @@ export function ConceptCard({ world }: { world: GameWorld }) {
                   <strong>
                     {chapterComplete ? missionTitle(chapterComplete.missionId, chapterComplete.title) : ''}:
                   </strong>{' '}
-                  {chapterVisual?.summary ??
-                    (chapterComplete ? missionBriefLearn(chapterComplete.missionId, chapterComplete.learn) : '')}
+                  {chapterVisual && chapterComplete?.number
+                    ? t(`concept.ch.${chapterComplete.number}.summary`, undefined, chapterVisual.summary)
+                    : chapterComplete
+                      ? missionBriefLearn(chapterComplete.missionId, chapterComplete.learn)
+                      : ''}
                 </p>
               )}
               {beforeAfter && beforeAfter.metrics.length > 0 && (
                 <div className="concept-stats">
                   {beforeAfter.metrics.slice(0, 2).map((s) => (
                     <div key={s.label.en} className="concept-stat">
-                      <small>{s.label.en}</small>
+                      <small>{s.label[baLocale] || s.label.en}</small>
                       <b>
                         {s.before} → {s.after}
                       </b>
@@ -756,7 +805,7 @@ export function ConceptCard({ world }: { world: GameWorld }) {
           {docsPage && (
             <button type="button" className="kit kit-cream kit-sm concept-docs" onClick={openDocs}>
               <Icon name="library" size={16} />
-              <span>Open the Docs</span>
+              <span>{t('concept.openDocs', undefined, 'Open the Docs')}</span>
             </button>
           )}
           <div className="concept-actions-right">
@@ -767,7 +816,7 @@ export function ConceptCard({ world }: { world: GameWorld }) {
               disabled={locked}
               onClick={finish}
             >
-              <span className="concept-continue-label">Continue →</span>
+              <span className="concept-continue-label">{t('concept.continue', undefined, 'Continue →')}</span>
             </button>
           </div>
         </div>

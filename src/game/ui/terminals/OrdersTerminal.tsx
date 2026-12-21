@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { Diagnostic } from '../../../script';
+import { t, useLocale } from '../../i18n';
 import { editorPath, ordersTask, respond, type Mode, type Offer } from '../../learningPath';
 import { assistantEnabled } from '../../assistant/assistantBridge';
 import { play } from '../../audio/sfx';
@@ -16,9 +17,11 @@ import {
   ordersCanShow,
   ordersGoal,
   ordersHints,
-  ordersInstructions,
+  ordersInstruction,
   visibleOrdersEditor,
 } from '../editors/ordersProgram';
+import { modeLabel } from '../editors/pilot';
+import { localizeScriptError } from '../editors/scriptErrorI18n';
 import '../styles/pilot.css';
 
 const OrdersBlockWorkspace = lazy(() => import('../editors/OrdersBlockWorkspace'));
@@ -26,14 +29,36 @@ const OrdersBlockWorkspace = lazy(() => import('../editors/OrdersBlockWorkspace'
 function ordersOfferPrompt(offer: Offer): string {
   if (offer.direction === 'down') {
     if (offer.label === 'Blocks')
-      return 'Want to snap Nadia’s orders together with Blocks? Your script stays safe and you can switch back anytime.';
+      return t(
+        'orders.offer.down.Blocks',
+        undefined,
+        'Want to snap Nadia’s orders together with Blocks? Your script stays safe and you can switch back anytime.',
+      );
     if (offer.label === 'Preview')
-      return 'Want to use Blocks with live code preview? Your script stays safe and you can switch back anytime.';
-    return 'Want to try Guided choices for this step? Your script stays safe and you can switch back anytime.';
+      return t(
+        'orders.offer.down.Preview',
+        undefined,
+        'Want to use Blocks with live code preview? Your script stays safe and you can switch back anytime.',
+      );
+    return t(
+      'orders.offer.down.Guided',
+      undefined,
+      'Want to try Guided choices for this step? Your script stays safe and you can switch back anytime.',
+    );
   }
-  if (offer.label === 'Preview') return 'Nice work! Want to see the live code behind your order blocks?';
-  if (offer.label === 'Guided') return 'You are handling these orders smoothly! Want to try Guided choices?';
-  return 'Ready to write Nadia’s orders directly in Code?';
+  if (offer.label === 'Preview')
+    return t(
+      'orders.offer.up.Preview',
+      undefined,
+      'Nice work! Want to see the live code behind your order blocks?',
+    );
+  if (offer.label === 'Guided')
+    return t(
+      'orders.offer.up.Guided',
+      undefined,
+      'You are handling these orders smoothly! Want to try Guided choices?',
+    );
+  return t('orders.offer.up.Code', undefined, 'Ready to write Nadia’s orders directly in Code?');
 }
 
 /**
@@ -42,6 +67,7 @@ function ordersOfferPrompt(offer: Offer): string {
  * "when nadia returns:".
  */
 export function OrdersTerminal({ world }: { world: GameWorld }) {
+  useLocale();
   // Another code window takes over the same spot: Nadia's orders step aside.
   const open = useGame((s) => s.ordersOpen && !s.terminalMachineId && !s.terminalBuildingId);
   useGame((s) => s.version);
@@ -127,7 +153,9 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
   useEffect(() => {
     if (!open || codeActive) return;
     const insert = (text: string) => {
-      useGame.getState().toast(`Site: ${text}. Choose it in an explore step.`, 'info');
+      useGame
+        .getState()
+        .toast(t('orders.siteToast', { text }, `Site: ${text}. Choose it in an explore step.`), 'info');
     };
     useGame.setState({ editorInsert: insert });
     return () => {
@@ -173,7 +201,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
       play('error');
     } else {
       setDiag(null);
-      setRunMsg('Orders sent. Nadia follows them now.');
+      setRunMsg(t('orders.sentMsg', undefined, 'Orders sent. Nadia follows them now.'));
       play('order');
     }
     useGame.getState().bump();
@@ -213,24 +241,36 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
   const showHubTab = assistantEnabled();
 
   return (
-    <aside className="terminal" aria-label="Nadia's orders">
+    <aside className="terminal" aria-label={t('orders.aria', undefined, "Nadia's orders")}>
       <div className="term-head">
         <div className="term-head-top">
           <span className="term-title">
             <Icon name="target" size={24} />
             <div>
-              <strong>Orders for Nadia</strong>
+              <strong>{t('orders.title', undefined, 'Orders for Nadia')}</strong>
               <small>
-                🔦 Scout ·{' '}
+                {t('orders.scout', undefined, '🔦 Scout · ')}
                 {!nadia
-                  ? 'not in camp yet'
+                  ? t('orders.notInCamp', undefined, 'not in camp yet')
                   : trip && site
-                    ? `${trip.phase === 'back' ? 'coming home from' : 'out at'} ${site.name}${world.scoutVehicle ? ' (driving)' : ' (on foot)'}`
-                    : 'at camp'}
+                    ? `${
+                        trip.phase === 'back'
+                          ? t('orders.comingHome', { site: site.name }, `coming home from ${site.name}`)
+                          : t('orders.outAt', { site: site.name }, `out at ${site.name}`)
+                      }${
+                        world.scoutVehicle
+                          ? t('orders.driving', undefined, ' (driving)')
+                          : t('orders.onFoot', undefined, ' (on foot)')
+                      }`
+                    : t('orders.atCamp', undefined, 'at camp')}
               </small>
             </div>
           </span>
-          <button className="kit-sq kit-rust" onClick={close} aria-label="Close">
+          <button
+            className="kit-sq kit-rust"
+            onClick={close}
+            aria-label={t('common.close', undefined, 'Close')}
+          >
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -238,10 +278,16 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
 
       {task && !assistantOpen && (
         <div className="pilot-coach">
-          <strong>{ordersGoal(task, mode)}</strong> {ordersInstructions[mode]}
+          <strong>{ordersGoal(task, mode)}</strong> {ordersInstruction(mode)}
           {hintList.length > 0 && revealedHints < hintList.length && (
             <button type="button" onClick={revealNextHint}>
-              {revealedHints === 0 ? 'Hint' : `Next hint (${revealedHints}/${hintList.length})`}
+              {revealedHints === 0
+                ? t('term.hintBtn', undefined, 'Hint')
+                : t(
+                    'orders.nextHint',
+                    { used: revealedHints, total: hintList.length },
+                    `Next hint (${revealedHints}/${hintList.length})`,
+                  )}
             </button>
           )}
           {revealedHints > 0 && (
@@ -250,45 +296,55 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
             </p>
           )}
           {offer ? (
-            <div className="pilot-invite" role="group" aria-label="HUB suggestion">
+            <div
+              className="pilot-invite"
+              role="group"
+              aria-label={t('term.hubSuggestionAria', undefined, 'HUB suggestion')}
+            >
               <strong>HUB{profile.name ? '  /  ' + profile.name : ''}</strong>
               {ordersOfferPrompt(offer)}
               <div>
                 <button type="button" onClick={() => answer('accept')}>
-                  Try it
+                  {t('term.tryIt', undefined, 'Try it')}
                 </button>
                 <button type="button" onClick={() => answer('later')}>
-                  Maybe later
+                  {t('term.maybeLater', undefined, 'Maybe later')}
                 </button>
               </div>
             </div>
           ) : canReopen ? (
             <button type="button" onClick={() => answer('reopen')}>
-              Review HUB suggestion
+              {t('term.reviewSuggestion', undefined, 'Review HUB suggestion')}
             </button>
           ) : null}
-          {task && !structured && <small> This script needs Code. Your work is preserved.</small>}
+          {task && !structured && (
+            <small>{t('term.needsCodeNote', undefined, ' This script needs Code. Your work is preserved.')}</small>
+          )}
         </div>
       )}
 
       {(choices.length > 1 || showHubTab) && (
-        <div className={task ? 'mode-tabs pilot-tabs' : 'mode-tabs'} role="tablist" aria-label="IDE view">
+        <div
+          className={task ? 'mode-tabs pilot-tabs' : 'mode-tabs'}
+          role="tablist"
+          aria-label={t('term.ideViewAria', undefined, 'IDE view')}
+        >
           {choices.map((m) => (
             <button
               type="button"
               role="tab"
               key={m}
               aria-selected={!assistantOpen && mode === m}
-              title={ordersInstructions[m]}
+              title={ordersInstruction(m)}
               className={!assistantOpen && mode === m ? 'on' : ''}
               onClick={() => selectMode(m)}
             >
               {m === 'Code' && !task ? (
                 <>
-                  <Icon name="text" size={18} /> Code
+                  <Icon name="text" size={18} /> {t('term.tabCode', undefined, 'Code')}
                 </>
               ) : (
-                m
+                modeLabel(m)
               )}
             </button>
           ))}
@@ -303,7 +359,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              <Icon name="hub" size={18} /> Ask HUB
+              <Icon name="hub" size={18} /> {t('term.tabAskHub', undefined, 'Ask HUB')}
             </button>
           )}
         </div>
@@ -317,17 +373,21 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
             {!task && (
               <>
                 <div className="coach-head-row">
-                  <small className="coach-badge">Delegation</small>
+                  <small className="coach-badge">{t('orders.badge', undefined, 'Delegation')}</small>
                 </div>
                 <div className="coach-quote">
                   <span className="coach-avatar">🔦</span>
                   <p>
-                    <b>Nadia:</b> “{ordersTip(world)}”
+                    <b>{t('cast.nadia.name', undefined, 'Nadia')}:</b> “{ordersTip(world)}”
                   </p>
                 </div>
                 <p className="orders-why">
-                  <b>Why?</b> An order returns at once and Nadia works on her own. Her answer comes later, so
-                  code that needs it goes under “when nadia returns:”.
+                  <b>{t('orders.whyTitle', undefined, 'Why?')}</b>{' '}
+                  {t(
+                    'orders.whyBody',
+                    undefined,
+                    'An order returns at once and Nadia works on her own. Her answer comes later, so code that needs it goes under “when nadia returns:”.',
+                  )}
                 </p>
               </>
             )}
@@ -336,17 +396,21 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
                 <b>nadia.found</b> = “{world.scoutFound}”
               </span>
               <span>
-                Places:{' '}
+                {t('orders.places', undefined, 'Places:')}{' '}
                 {world.explorationSites.map((p) => `"${p.code}"${p.discovered ? ' ✓' : ''}`).join(' · ')}
               </span>
               {codeActive && (
-                <span className="orders-tip">Tip: click a glowing marker on the map to type its name.</span>
+                <span className="orders-tip">
+                  {t('orders.tip', undefined, 'Tip: click a glowing marker on the map to type its name.')}
+                </span>
               )}
             </div>
           </div>
 
           {mode === 'Blocks' && task ? (
-            <Suspense fallback={<div className="pilot-work">Loading blocks…</div>}>
+            <Suspense
+              fallback={<div className="pilot-work">{t('orders.loadingBlocks', undefined, 'Loading blocks…')}</div>}
+            >
               <OrdersBlockWorkspace
                 world={world}
                 task={task}
@@ -376,16 +440,26 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
           <div className="term-status">
             {diag ? (
               <div className="term-err-box">
-                Line {diag.line}: {diag.message}
+                {t(
+                  'orders.lineError',
+                  { line: diag.line, msg: localizeScriptError(diag.message) },
+                  `Line ${diag.line}: ${diag.message}`,
+                )}
               </div>
             ) : rtErr ? (
               <div className="term-err-box">
-                Stopped on line {rtErr.line}: {rtErr.message}
+                {t(
+                  'term.stoppedOnLine',
+                  { line: rtErr.line, msg: localizeScriptError(rtErr.message) },
+                  `Stopped on line ${rtErr.line}: ${rtErr.message}`,
+                )}
               </div>
             ) : (
               <span className="ts-ok">
                 {runMsg ??
-                  (mode === 'Code' ? 'Write orders, then press Run.' : 'Build orders, then press Run.')}
+                  (mode === 'Code'
+                    ? t('orders.defaultMsg', undefined, 'Write orders, then press Run.')
+                    : t('orders.buildDefaultMsg', undefined, 'Build orders, then press Run.'))}
               </span>
             )}
             {world.ordersSaid.length > 0 && (
@@ -403,10 +477,10 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
               onClick={run}
               disabled={!nadia || (mode !== 'Code' && incompleteOrders(world.ordersSource))}
             >
-              Run orders
+              {t('orders.runBtn', undefined, 'Run orders')}
             </button>
             <button className="kit kit-cream" onClick={close}>
-              Close
+              {t('common.close', undefined, 'Close')}
             </button>
           </div>
         </>
@@ -419,15 +493,36 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
 function ordersTip(world: GameWorld): string {
   const f = world.flags;
   if (!f.has('nadia_trip_done'))
-    return 'Tell me a place from the list to scout, then press Run orders. Your script keeps going while I walk.';
+    return t(
+      'orders.v2.tip.1',
+      undefined,
+      'Tell me a place from the list to scout, then press Run orders. Your script keeps going while I walk.',
+    );
   if (!f.has('nadia_brought'))
-    return 'I saw scrap out there, but my hands were empty. Tell me what to bring before I leave.';
+    return t(
+      'orders.v2.tip.2',
+      undefined,
+      'I saw scrap out there, but my hands were empty. Tell me what to bring before I leave.',
+    );
   if (!f.has('nadia_when_returns'))
-    return 'Right after an order runs, I am still on my way. Use "when nadia returns:" to hear my report after I get back.';
-  if (!f.has('mechanic_unlocked')) return 'Someone is stuck at the old garage. Send me out to check on them.';
+    return t(
+      'orders.v2.tip.3',
+      undefined,
+      'Right after an order runs, I am still on my way. Use "when nadia returns:" to hear my report after I get back.',
+    );
+  if (!f.has('mechanic_unlocked'))
+    return t('orders.v2.tip.4', undefined, 'Someone is stuck at the old garage. Send me out to check on them.');
   if (!f.has('scout_vehicle'))
-    return 'The far valley is too far to walk. Build a Garage and the Scout Truck, and I will drive.';
+    return t(
+      'orders.v2.tip.5',
+      undefined,
+      'The far valley is too far to walk. Build a Garage and the Scout Truck, and I will drive.',
+    );
   if (!f.has('discovered_poi-far-valley'))
-    return 'I have the Scout Truck now. Send me out to the far valley with your usual orders.';
-  return 'The whole valley is mapped. Send me again any time to bring back more.';
+    return t(
+      'orders.v2.tip.6',
+      undefined,
+      'I have the Scout Truck now. Send me out to the far valley with your usual orders.',
+    );
+  return t('orders.tip.done', undefined, 'The whole valley is mapped. Send me again any time to bring back more.');
 }

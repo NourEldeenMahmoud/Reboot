@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { play } from '../../audio/sfx';
+import { t, useLocale } from '../../i18n';
 import { campPageId } from '../../content/campPages';
 import { pageOpen } from '../../content/library';
 import { isCartWorkOrder } from '../../content/workOrders';
@@ -15,6 +16,7 @@ import { buildTowerPresentation } from './towerPresentation';
 
 /** A building, explained: what it does, what it needs right now, what it makes, and why it stopped. */
 export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
+  useLocale();
   useGame((s) => s.version);
   const profile = useGame((s) => s.profile);
   const [renaming, setRenaming] = useState(false);
@@ -22,6 +24,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
   const b = world.building(id);
   if (!b) return null;
   const def = BUILDING_DEFS[b.type];
+  const buildingLabel = t(`building.${b.type}.label`, undefined, def.label);
   const info = describeBuilding(world, b);
   const close = () => useGame.setState({ selection: null });
   const bump = () => useGame.getState().bump();
@@ -39,7 +42,9 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
       useGame
         .getState()
         .toast(
-          who ? `${who} now works at the ${def.label}.` : 'Everyone who can work already has a building job.',
+          who
+            ? t('bcard.assignedToast', { who, label: buildingLabel }, `${who} now works at the ${def.label}.`)
+            : t('bcard.noWorkerToast', undefined, 'Everyone who can work already has a building job.'),
           who ? 'good' : 'warn',
         );
       play(who ? 'order' : 'error');
@@ -53,11 +58,11 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
     }
   };
   const FIX_LABEL: Record<NonNullable<Need['action']>, string> = {
-    'assign-worker': 'Add a worker',
-    'build-solar': 'Build Solar Array',
-    'build-water': 'Build Water Pump',
-    'build-warehouse': 'Build Warehouse',
-    program: 'Give it an order',
+    'assign-worker': t('bcard.fix.assign-worker', undefined, 'Add a worker'),
+    'build-solar': t('bcard.fix.build-solar', undefined, 'Build Solar Array'),
+    'build-water': t('bcard.fix.build-water', undefined, 'Build Water Pump'),
+    'build-warehouse': t('bcard.fix.build-warehouse', undefined, 'Build Warehouse'),
+    program: t('bcard.fix.program', undefined, 'Give it an order'),
   };
   const page = campPageId(b.type);
   const hauler = world.machines.find((m) => m.state !== 'broken' && m.state !== 'malfunction');
@@ -73,8 +78,13 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
       : null;
 
   return (
-    <section className={`bcard card is-${info.status}`} aria-label={def.label}>
-      <button className="card-close" onClick={close} aria-label="Close" title="Close">
+    <section className={`bcard card is-${info.status}`} aria-label={buildingLabel}>
+      <button
+        className="card-close"
+        onClick={close}
+        aria-label={t('common.close', undefined, 'Close')}
+        title={t('common.close', undefined, 'Close')}
+      >
         <Icon name="close" size={16} />
       </button>
       <header className="bcard-head">
@@ -82,7 +92,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
           <Icon name={BUILDING_ICON[b.type] ?? 'build'} size={38} />
         </span>
         <div>
-          <h3>{def.label}</h3>
+          <h3>{buildingLabel}</h3>
           <span className={`bcard-pill pill-${info.status}`}>{info.statusLabel}</span>
           <div className="bcard-code" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
             {renaming ? (
@@ -96,7 +106,9 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                   useGame
                     .getState()
                     .toast(
-                      res.ok ? `Renamed to "${res.name}"` : (res.reason ?? 'Invalid name'),
+                      res.ok
+                        ? t('bcard.renamedToast', { name: res.name }, `Renamed to "${res.name}"`)
+                        : (res.reason ?? t('bcard.invalidName', undefined, 'Invalid name')),
                       res.ok ? 'good' : 'warn',
                     );
                   play(res.ok ? 'click' : 'error');
@@ -109,24 +121,24 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                   className="inline-text-input"
                   value={renameVal}
                   onChange={(e) => setRenameVal(e.target.value)}
-                  placeholder='e.g. "north farm"'
+                  placeholder={t('bcard.renamePlaceholder', undefined, 'e.g. "north farm"')}
                   autoFocus
                 />
                 <button type="submit" className="kit kit-teal kit-sm">
-                  Save
+                  {t('common.save', undefined, 'Save')}
                 </button>
                 <button
                   type="button"
                   className="kit kit-cream kit-sm"
                   onClick={() => setRenaming(false)}
                 >
-                  Cancel
+                  {t('common.cancel', undefined, 'Cancel')}
                 </button>
               </form>
             ) : (
               <>
                 <span>
-                  Name: <code>{b.name}</code>
+                  {t('bcard.name', undefined, 'Name:')} <code>{b.name}</code>
                 </span>
                 {b.type !== 'hub' && b.type !== 'generator' && (
                   <button
@@ -139,7 +151,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                       play('click');
                     }}
                   >
-                    Rename
+                    {t('bcard.rename', undefined, 'Rename')}
                   </button>
                 )}
               </>
@@ -151,7 +163,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
 
       {info.why && (
         <div className="bcard-why" role="alert">
-          <b>Why it stopped</b>
+          <b>{t('bcard.whyStopped', undefined, 'Why it stopped')}</b>
           <p>{info.why.fix}</p>
           {info.why.action && (
             <button className="kit kit-amber kit-sm" onClick={() => runFix(info.why!)}>
@@ -162,7 +174,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
       )}
 
       {info.chain && (
-        <div className="bcard-chain" aria-label="Supply chain">
+        <div className="bcard-chain" aria-label={t('bcard.supplyChainAria', undefined, 'Supply chain')}>
           {info.chain.map((c, i) => (
             <span key={c.label} className="chain-step">
               {i > 0 && <span className="chain-arrow">→</span>}
@@ -177,7 +189,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
 
       {info.needs.length > 0 && (
         <div className="bcard-block">
-          <h4>Needs</h4>
+          <h4>{t('bcard.needs', undefined, 'Needs')}</h4>
           <ul className="bcard-needs">
             {info.needs.map((n) => (
               <li key={n.label} className={n.ok ? 'ok' : 'off'}>
@@ -191,7 +203,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
       )}
       {info.makes.length > 0 && (
         <div className="bcard-block">
-          <h4>Makes</h4>
+          <h4>{t('bcard.makes', undefined, 'Makes')}</h4>
           {info.makes.map((m) => (
             <p key={m} className="bcard-makes">
               {m}
@@ -204,7 +216,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
         <div className="bcard-stock">
           {RESOURCES.filter((k) => b.stock[k] > 0).map((k) => (
             <span key={k}>
-              {b.stock[k]} {RESOURCE_LABEL[k]}
+              {b.stock[k]} {t(`resource.${k}`, undefined, RESOURCE_LABEL[k])}
             </span>
           ))}
         </div>
@@ -212,17 +224,43 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
 
       {b.state === 'construction' && (
         <div className="bcard-block">
-          <h4>Building</h4>
+          <h4>{t('bcard.building', undefined, 'Building')}</h4>
           <Bar
-            label={`Materials ${b.delivered}/${b.required}`}
+            label={t(
+              'bcard.materialsProgress',
+              { delivered: b.delivered, required: b.required },
+              `Materials ${b.delivered}/${b.required}`,
+            )}
             value={b.delivered}
             max={b.required}
             tone="wood"
           />
-          <Bar label={`Built ${Math.round(b.progress * 100)}%`} value={b.progress} max={1} tone="teal" />
+          <Bar
+            label={t('bcard.builtPct', { pct: Math.round(b.progress * 100) }, `Built ${Math.round(b.progress * 100)}%`)}
+            value={b.progress}
+            max={1}
+            tone="teal"
+          />
           {b.delivered < b.required && hauler && (
             <p className="insp-blurb">
-              Faster: program {hauler.name} with <code>go to {b.name}</code> and <code>drop all</code>.
+              {(() => {
+                const raw = t(
+                  'bcard.fasterHint',
+                  { hauler: hauler.name, goCode: '\0GO\0', dropCode: '\0DROP\0' },
+                  `Faster: program ${hauler.name} with \0GO\0 and \0DROP\0.`,
+                );
+                const [p1, rest = ''] = raw.split('\0GO\0');
+                const [p2, p3 = ''] = rest.split('\0DROP\0');
+                return (
+                  <>
+                    {p1}
+                    <code>go to {b.name}</code>
+                    {p2}
+                    <code>drop all</code>
+                    {p3}
+                  </>
+                );
+              })()}
             </p>
           )}
         </div>
@@ -231,7 +269,11 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
         <div className="bcard-block">
           {(b.type === 'hub' || b.type === 'generator') && (
             <Bar
-              label={`Materials ${b.delivered}/${b.required}`}
+              label={t(
+                'bcard.materialsProgress',
+                { delivered: b.delivered, required: b.required },
+                `Materials ${b.delivered}/${b.required}`,
+              )}
               value={b.delivered}
               max={b.required}
               tone="wood"
@@ -240,10 +282,16 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
           {blocker ? (
             <p className="warn-line">{blocker}</p>
           ) : b.type === 'hub' || b.type === 'generator' ? (
-            <p className="insp-blurb">Materials delivered! Ready to start it up.</p>
+            <p className="insp-blurb">
+              {t('bcard.readyStart', undefined, 'Materials delivered! Ready to start it up.')}
+            </p>
           ) : (
             <p className="insp-blurb">
-              Repair needs {Math.max(0, b.required - b.delivered)} Materials from storage.
+              {t(
+                'bcard.repairNeeds',
+                { count: Math.max(0, b.required - b.delivered) },
+                `Repair needs ${Math.max(0, b.required - b.delivered)} Materials from storage.`,
+              )}
             </p>
           )}
         </div>
@@ -252,7 +300,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
       {tower && (
         <section
           className="tower-status"
-          aria-label="Comm Tower status"
+          aria-label={t('bcard.towerStatusAria', undefined, 'Comm Tower status')}
           data-tower-state={tower.state}
           data-tower-audience={tower.audience}
         >
@@ -261,7 +309,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
             <strong>{tower.headline}</strong>
           </p>
           <p className="tower-detail">{tower.detail}</p>
-          <ol className="tower-steps" aria-label="Comm Tower steps">
+          <ol className="tower-steps" aria-label={t('bcard.towerStepsAria', undefined, 'Comm Tower steps')}>
             {tower.steps.map((step) => (
               <li
                 key={step.state}
@@ -278,28 +326,33 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
 
       {b.state === 'operational' && b.type === 'garage' && (
         <div className="bcard-block">
-          <h4>Scout Truck for Nadia</h4>
+          <h4>{t('bcard.scoutTruckTitle', undefined, 'Scout Truck for Nadia')}</h4>
           <div className="actions">
             <button
               className={`kit ${world.scoutVehicle ? 'kit-cream' : 'kit-amber'} kit-sm`}
               disabled={world.scoutVehicle}
               onClick={() => {
                 const res = world.buildScoutVehicle();
-                if (!res.ok) useGame.getState().toast(res.reason ?? 'Cannot build it yet.', 'warn');
+                if (!res.ok)
+                  useGame
+                    .getState()
+                    .toast(res.reason ?? t('bcard.cannotBuildYet', undefined, 'Cannot build it yet.'), 'warn');
                 play(res.ok ? 'complete' : 'error');
                 bump();
               }}
             >
-              {world.scoutVehicle ? '✓ Scout Truck built' : '🚙 Build Scout Truck (30 🧱 + 4 🧰)'}
+              {world.scoutVehicle
+                ? t('bcard.scoutTruckBuilt', undefined, '✓ Scout Truck built')
+                : t('bcard.buildScoutTruck', undefined, '🚙 Build Scout Truck (30 🧱 + 4 🧰)')}
             </button>
           </div>
-          <h4>Scout Buggy Upgrades (12 Materials each)</h4>
+          <h4>{t('bcard.buggyUpgradesTitle', undefined, 'Scout Buggy Upgrades (12 Materials each)')}</h4>
           <div className="actions">
             {(
               [
-                ['turbo', 'Turbo Engine (+25% speed)'],
-                ['trunk', 'Expanded Trunk (+2 cargo)'],
-                ['lights', 'Long-Range Headlights'],
+                ['turbo', t('bcard.upgrade.turbo', undefined, 'Turbo Engine (+25% speed)')],
+                ['trunk', t('bcard.upgrade.trunk', undefined, 'Expanded Trunk (+2 cargo)')],
+                ['lights', t('bcard.upgrade.lights', undefined, 'Long-Range Headlights')],
               ] as const
             ).map(([key, label]) => {
               const owned = world.roverUpgrades[key];
@@ -313,7 +366,9 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                     useGame
                       .getState()
                       .toast(
-                        ok ? `Installed ${label}!` : 'Need 12 Materials in storage.',
+                        ok
+                          ? t('bcard.installedToast', { label }, `Installed ${label}!`)
+                          : t('bcard.needMaterialsUpgrade', undefined, 'Need 12 Materials in storage.'),
                         ok ? 'good' : 'warn',
                       );
                     play(ok ? 'complete' : 'error');
@@ -330,7 +385,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
 
       {b.state === 'operational' && (
         <p className="bcard-if">
-          <b>If it stops:</b> {info.ifStopped}
+          <b>{t('bcard.ifStops', undefined, 'If it stops:')}</b> {info.ifStopped}
         </p>
       )}
 
@@ -341,35 +396,39 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
           (world.radioSignalReady() ? (
             <button
               className="kit kit-amber bt-pulse"
-              aria-label={tower?.actionLabel ?? 'Decode signal'}
+              aria-label={tower?.actionLabel ?? t('tower.teen.signal-ready.action', undefined, 'Decode signal')}
               onClick={() => {
                 useGame.setState({ minigame: 'radio' });
                 play('click');
               }}
             >
-              📻 {tower?.actionLabel ?? 'Decode signal'}
+              📻 {tower?.actionLabel ?? t('tower.teen.signal-ready.action', undefined, 'Decode signal')}
             </button>
           ) : world.radioDoneTonight() ? (
             new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').has('trace') && (
               <button
                 className="kit kit-cream"
-                aria-label={tower?.actionLabel ?? 'Newcomer at dawn'}
+                aria-label={tower?.actionLabel ?? t('tower.teen.arrival-dawn.action', undefined, 'Newcomer at dawn')}
                 onClick={() => {
                   if (world.paused) world.resume();
                   useGame.setState({ skipTo: 'morning' });
                   play('click');
                   bump();
                 }}
-                title="Tonight's signal is decoded. The newcomer walks in at dawn; the next signal comes tomorrow night."
+                title={t(
+                  'bcard.newcomerDawnTitle',
+                  undefined,
+                  "Tonight's signal is decoded. The newcomer walks in at dawn; the next signal comes tomorrow night.",
+                )}
               >
-                ⏭ ☀️ {tower?.actionLabel ?? 'Newcomer at dawn'}
+                ⏭ ☀️ {tower?.actionLabel ?? t('tower.teen.arrival-dawn.action', undefined, 'Newcomer at dawn')}
               </button>
             )
           ) : (
             new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').has('trace') && (
               <button
                 className="kit kit-cream"
-                aria-label={tower?.actionLabel ?? 'Skip to night'}
+                aria-label={tower?.actionLabel ?? t('tower.teen.wait-night.action', undefined, 'Skip to night')}
                 onClick={() => {
                   if (world.paused) world.resume();
                   useGame.setState({ skipTo: 'night' });
@@ -377,7 +436,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                   bump();
                 }}
               >
-                ⏭ 🌙 {tower?.actionLabel ?? 'Skip to night'}
+                ⏭ 🌙 {tower?.actionLabel ?? t('tower.teen.wait-night.action', undefined, 'Skip to night')}
               </button>
             )
           ))}
@@ -393,7 +452,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                 play('click');
               }}
             >
-              Program
+              {t('bcard.program', undefined, 'Program')}
             </button>
             {(() => {
               const donor = !b.codeSource?.trim()
@@ -407,12 +466,17 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                   onClick={() => {
                     b.codeDraft = donor.codeSource;
                     world.runBuildingCode(b.id, donor.codeSource!);
-                    useGame.getState().toast(`Copied & ran code from ${donor.name}`, 'good');
+                    useGame
+                      .getState()
+                      .toast(
+                        t('bcard.copiedCodeToast', { name: donor.name }, `Copied & ran code from ${donor.name}`),
+                        'good',
+                      );
                     play('run');
                     bump();
                   }}
                 >
-                  Reuse {donor.name} Code
+                  {t('bcard.reuseCodeBtn', { name: donor.name }, `Reuse ${donor.name} Code`)}
                 </button>
               );
             })()}
@@ -420,7 +484,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
         )}
         {b.state === 'damaged' && world.hero.carrying && b.delivered < b.required && (
           <button className="kit kit-amber" onClick={interact}>
-            Deliver Materials
+            {t('bcard.deliverMaterials', undefined, 'Deliver Materials')}
           </button>
         )}
         {b.state === 'damaged' &&
@@ -433,7 +497,9 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
                 play('click');
               }}
             >
-              {b.type === 'hub' ? 'Boot Hub' : 'Start Generator'}
+              {b.type === 'hub'
+                ? t('bcard.bootHub', undefined, 'Boot Hub')
+                : t('bcard.startGenerator', undefined, 'Start Generator')}
             </button>
           )}
         {b.state === 'damaged' && b.type !== 'hub' && b.type !== 'generator' && (
@@ -446,22 +512,22 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               bump();
             }}
           >
-            Fix it
+            {t('bcard.fixIt', undefined, 'Fix it')}
           </button>
         )}
         {world.hero.carrying && b.state !== 'damaged' && (
           <button className="kit kit-cream" onClick={interact}>
-            Deliver
+            {t('bcard.deliver', undefined, 'Deliver')}
           </button>
         )}
         {b.state === 'construction' && b.delivered < b.required && hauler && (
           <button className="kit kit-teal" onClick={() => openCode(world, hauler.id)}>
-            Supply with {hauler.name}
+            {t('bcard.supplyWith', { name: hauler.name }, `Supply with ${hauler.name}`)}
           </button>
         )}
         {b.state === 'construction' && !world.hero.carrying && (
           <button className="kit kit-amber" onClick={interact}>
-            Help build
+            {t('bcard.helpBuild', undefined, 'Help build')}
           </button>
         )}
         {b.type !== 'hub' && b.type !== 'generator' && (
@@ -472,7 +538,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               play('click');
             }}
           >
-            Move
+            {t('bcard.move', undefined, 'Move')}
           </button>
         )}
         {b.state === 'construction' && (
@@ -484,7 +550,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               play('click');
             }}
           >
-            Cancel
+            {t('common.cancel', undefined, 'Cancel')}
           </button>
         )}
         {pageOpen(world, page) && (
@@ -495,7 +561,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               play('click');
             }}
           >
-            <Icon name="library" size={16} /> Learn more
+            <Icon name="library" size={16} /> {t('bcard.learnMore', undefined, 'Learn more')}
           </button>
         )}
       </div>

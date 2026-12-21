@@ -2,13 +2,16 @@ import { editorPath, pilotTask, profileRule, respond, supportsCards, type Offer 
 import { PilotEditor } from '../editors/PilotEditor';
 import {
   canStructure,
-  instructions,
   lessonGoal,
+  lessonInstruction,
   lessonTip,
+  modeLabel,
   visibleEditor,
   type Mode,
   type Task,
 } from '../editors/pilot';
+import { localizeQuickFixLabel, localizeScriptError } from '../editors/scriptErrorI18n';
+import { t, tp, useLocale } from '../../i18n';
 import { buildCartPrediction, shouldPredictBeforeRun } from '../editors/cartPrediction';
 import { cardsToSource } from '../editors/cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -174,12 +177,24 @@ const CODING_LESSONS: Record<string, CodingLesson> = {
 function explainRuntimeError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('full'))
-    return 'Why: The Hub’s storage is full. Fix: Add "if hub is not full:" before "drop all", or build a Warehouse.';
+    return t(
+      'term.err.full',
+      undefined,
+      'Why: The Hub’s storage is full. Fix: Add "if hub is not full:" before "drop all", or build a Warehouse.',
+    );
   if (m.includes('empty') || m.includes('carrying') || m.includes('nothing'))
-    return 'Why: Cart-1 tried to unload or pick up when nothing was there. Fix: Check the order (go to scrap pile → pick up → go to hub → drop all).';
+    return t(
+      'term.err.empty',
+      undefined,
+      'Why: Cart-1 tried to unload or pick up when nothing was there. Fix: Check the order (go to scrap pile → pick up → go to hub → drop all).',
+    );
   if (m.includes('place') || m.includes('where'))
-    return 'Why: That place name was not found. Fix: Use an exact name like "scrap pile", "east scrap pile", or "hub".';
-  return 'Tip: Check the highlighted red line above, fix it, then press Run again.';
+    return t(
+      'term.err.place',
+      undefined,
+      'Why: That place name was not found. Fix: Use an exact name like "scrap pile", "east scrap pile", or "hub".',
+    );
+  return t('term.err.default', undefined, 'Tip: Check the highlighted red line above, fix it, then press Run again.');
 }
 
 /** The Library page that explains a runtime error, if the player has it. */
@@ -205,8 +220,17 @@ function cardsModeTextCoach(
   objectiveId: string | undefined,
 ): CardCoach | null {
   const c = textCoach(world, machine, program, objectiveId);
-  if (!c || c.focus === 'run' || c.line === 'Watch Cart-1…') return c && { ...c, starter: false };
-  return { ...c, starter: false, line: 'This needs real code. Press “Edit as text” above, then: ' + c.line };
+  if (!c || c.focus === 'run' || c.line === t('lessons.watchCart', undefined, 'Watch Cart-1…'))
+    return c && { ...c, starter: false };
+  return {
+    ...c,
+    starter: false,
+    line: t(
+      'term.cardsNeedText',
+      { line: c.line },
+      'This needs real code. Press “Edit as text” above, then: ' + c.line,
+    ),
+  };
 }
 
 /** Source each program was last started with, to tell the player when edits aren't running yet. */
@@ -219,6 +243,11 @@ const STATE_LABEL: Record<Machine['state'], string> = {
   running: 'Running',
   error: 'Stopped with a problem',
 };
+
+function stateLabel(state: Machine['state']): string {
+  if (state === 'error') return t('term.state.error', undefined, STATE_LABEL.error);
+  return t(`sim.machineState.${state}`, undefined, STATE_LABEL[state]);
+}
 
 function learnedCompletions(world: GameWorld) {
   const freePlay = useGame.getState().director?.s.phase === 'free';
@@ -265,19 +294,44 @@ function learnedCompletions(world: GameWorld) {
 function offerPrompt(offer: Offer): string {
   if (offer.direction === 'down') {
     if (offer.label === 'Cards')
-      return 'Want to try Cards for this step? Your program stays safe and you can switch back anytime.';
+      return t(
+        'term.offer.down.Cards',
+        undefined,
+        'Want to try Cards for this step? Your program stays safe and you can switch back anytime.',
+      );
     if (offer.label === 'Blocks')
-      return 'Want to snap this together with Blocks for a bit? Your work stays safe and you can switch back anytime.';
+      return t(
+        'term.offer.down.Blocks',
+        undefined,
+        'Want to snap this together with Blocks for a bit? Your work stays safe and you can switch back anytime.',
+      );
     if (offer.label === 'Preview')
-      return 'Want to use Blocks with live code preview for a bit? Your work stays safe and you can switch back anytime.';
-    return 'Want to try Guided choices for this step? Your work stays safe and you can switch back anytime.';
+      return t(
+        'term.offer.down.Preview',
+        undefined,
+        'Want to use Blocks with live code preview for a bit? Your work stays safe and you can switch back anytime.',
+      );
+    return t(
+      'term.offer.down.Guided',
+      undefined,
+      'Want to try Guided choices for this step? Your work stays safe and you can switch back anytime.',
+    );
   }
   if (offer.label === 'Blocks')
-    return 'You are cruising through these routes! Want to try building with blocks?';
-  if (offer.label === 'Preview') return 'Nice work! Want to see the live code behind your blocks?';
+    return t(
+      'term.offer.up.Blocks',
+      undefined,
+      'You are cruising through these routes! Want to try building with blocks?',
+    );
+  if (offer.label === 'Preview')
+    return t('term.offer.up.Preview', undefined, 'Nice work! Want to see the live code behind your blocks?');
   if (offer.label === 'Guided')
-    return 'You are solving these smoothly! Want to try filling in parts of the code?';
-  return 'Ready to edit the whole program yourself?';
+    return t(
+      'term.offer.up.Guided',
+      undefined,
+      'You are solving these smoothly! Want to try filling in parts of the code?',
+    );
+  return t('term.offer.up.Code', undefined, 'Ready to edit the whole program yourself?');
 }
 
 /** Synchronously determines whether the terminal should render text Code mode (prevents any Cards/Blocks flash for programmers). */
@@ -317,6 +371,7 @@ export function resolveTextMode(params: {
 }
 
 export function Terminal({ world }: { world: GameWorld }) {
+  useLocale();
   const machineId = useGame((s) => s.terminalMachineId);
   const version = useGame((s) => s.version);
   const rewindIndex = useGame((s) => s.rewindIndex);
@@ -425,7 +480,14 @@ export function Terminal({ world }: { world: GameWorld }) {
     if (!toText && program && !sourceToCards(program.source)) {
       useGame
         .getState()
-        .toast('This code uses words the cards can’t show yet. Keep editing it as text.', 'info');
+        .toast(
+          t(
+            'term.cardsCantShow',
+            undefined,
+            'This code uses words the cards can’t show yet. Keep editing it as text.',
+          ),
+          'info',
+        );
       return;
     }
     useGame.setState({ codeTextMode: toText });
@@ -436,33 +498,41 @@ export function Terminal({ world }: { world: GameWorld }) {
       {toolboxOpen && textMode && program && !program.readOnly && (
         <Toolbox world={world} context="machine" onInsert={editorInsert} />
       )}
-      <aside className="terminal" aria-label={`${machine.name} code`}>
+      <aside className="terminal" aria-label={t('term.aria', { name: machine.name }, `${machine.name} code`)}>
         <TerminalHeader world={world} machine={machine} program={program} />
         {task && mode && !assistantOpen && (mode !== 'Code' || offer || canReopen || suggestion || wanted !== mode) && (
           <div className="pilot-coach">
             {mode !== 'Code' && (
               <>
                 <strong>{lessonGoal(task, mode)}</strong>{' '}
-                {needsHelp || director?.s.hintLevel ? lessonTip(task) : instructions[mode]}
+                {needsHelp || director?.s.hintLevel ? lessonTip(task) : lessonInstruction(mode)}
               </>
             )}
             {suggestion && choices.includes(suggestion) && (
-              <button onClick={() => select(suggestion)}>Get more help &middot; {suggestion}</button>
+              <button onClick={() => select(suggestion)}>
+                {t('term.getMoreHelp', { mode: modeLabel(suggestion) }, `Get more help · ${suggestion}`)}
+              </button>
             )}
             {offer ? (
-              <div className="pilot-invite" role="group" aria-label="HUB suggestion">
+              <div
+                className="pilot-invite"
+                role="group"
+                aria-label={t('term.hubSuggestionAria', undefined, 'HUB suggestion')}
+              >
                 <strong>HUB{profile.name ? '  /  ' + profile.name : ''}</strong>
                 {offerPrompt(offer)}
                 <div>
-                  <button onClick={() => answer('accept')}>Try it</button>
-                  <button onClick={() => answer('later')}>Maybe later</button>
+                  <button onClick={() => answer('accept')}>{t('term.tryIt', undefined, 'Try it')}</button>
+                  <button onClick={() => answer('later')}>{t('term.maybeLater', undefined, 'Maybe later')}</button>
                 </div>
               </div>
             ) : canReopen ? (
-              <button onClick={() => answer('reopen')}>Review HUB suggestion</button>
+              <button onClick={() => answer('reopen')}>
+                {t('term.reviewSuggestion', undefined, 'Review HUB suggestion')}
+              </button>
             ) : null}
             {mode === 'Code' && wanted !== mode && (
-              <small> This script needs Code. Your work is preserved.</small>
+              <small>{t('term.needsCodeNote', undefined, ' This script needs Code. Your work is preserved.')}</small>
             )}
           </div>
         )}
@@ -483,7 +553,11 @@ export function Terminal({ world }: { world: GameWorld }) {
           />
         )}
         {!incompatible && (mode || showModeTabs) && (
-          <div className={mode ? 'mode-tabs pilot-tabs' : 'mode-tabs'} role="tablist" aria-label="IDE view">
+          <div
+            className={mode ? 'mode-tabs pilot-tabs' : 'mode-tabs'}
+            role="tablist"
+            aria-label={t('term.ideViewAria', undefined, 'IDE view')}
+          >
             {mode ? (
               choices.map((m) => (
                 <button
@@ -491,11 +565,11 @@ export function Terminal({ world }: { world: GameWorld }) {
                   role="tab"
                   aria-selected={!assistantOpen && mode === m}
                   key={m}
-                  title={instructions[m]}
+                  title={lessonInstruction(m)}
                   className={!assistantOpen && mode === m ? 'on' : ''}
                   onClick={() => select(m)}
                 >
-                  {m}
+                  {modeLabel(m)}
                 </button>
               ))
             ) : (
@@ -511,7 +585,7 @@ export function Terminal({ world }: { world: GameWorld }) {
                       switchMode(false);
                     }}
                   >
-                    <Icon name="programs" size={18} /> Cards
+                    <Icon name="programs" size={18} /> {t('term.tabCards', undefined, 'Cards')}
                   </button>
                 )}
                 {(!showCardsTab || textAllowed) && (
@@ -526,7 +600,8 @@ export function Terminal({ world }: { world: GameWorld }) {
                       else play('click');
                     }}
                   >
-                    <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
+                    <Icon name="text" size={18} />{' '}
+                    {showCardsTab ? t('term.tabEditText', undefined, 'Edit as text') : t('term.tabCode', undefined, 'Code')}
                   </button>
                 )}
               </>
@@ -542,21 +617,29 @@ export function Terminal({ world }: { world: GameWorld }) {
                   play('click');
                 }}
               >
-                <Icon name="hub" size={18} /> Ask HUB
+                <Icon name="hub" size={18} /> {t('term.tabAskHub', undefined, 'Ask HUB')}
               </button>
             )}
           </div>
         )}
         {incompatible ? (
           <div className="term-empty">
-            This program needs a later editor. Choose another program above. Your work is safe.
+            {t(
+              'term.incompatible',
+              undefined,
+              'This program needs a later editor. Choose another program above. Your work is safe.',
+            )}
           </div>
         ) : assistantOpen && showHubTab ? (
           <AssistantChatBody world={world} embedded />
         ) : program ? (
           <>
             {task && mode === 'Blocks' ? (
-              <Suspense fallback={<div className="term-empty">Opening blocks...</div>}>
+              <Suspense
+                fallback={
+                  <div className="term-empty">{t('term.openingBlocks', undefined, 'Opening blocks...')}</div>
+                }
+              >
                 <BlockWorkspace
                   key={key}
                   world={world}
@@ -607,7 +690,7 @@ export function Terminal({ world }: { world: GameWorld }) {
           </>
         ) : (
           <div className="term-empty">
-            <p>{machine.name} has no program yet.</p>
+            <p>{t('term.noProgramYet', { name: machine.name }, `${machine.name} has no program yet.`)}</p>
             <ProgramPicker world={world} machine={machine} />
           </div>
         )}
@@ -640,7 +723,10 @@ function TerminalHeader({
       scope: 'machine',
       isTemplate: false,
     });
-    useGame.getState().toast(`Saved "${program.name}" to Script Vault.`, 'good');
+    useGame.getState().toast(
+      t('term.savedToVault', { name: program.name }, `Saved "${program.name}" to Script Vault.`),
+      'good',
+    );
     useGame.getState().bump();
     play('click');
   };
@@ -664,7 +750,10 @@ function TerminalHeader({
       scope: 'machine',
       isTemplate: false,
     });
-    useGame.getState().toast(`Saved "${program.name}" to Script Vault.`, 'good');
+    useGame.getState().toast(
+      t('term.savedToVault', { name: program.name }, `Saved "${program.name}" to Script Vault.`),
+      'good',
+    );
     setSaveAsOpen(false);
     useGame.getState().bump();
     play('click');
@@ -676,10 +765,15 @@ function TerminalHeader({
           <span className={`state-dot sd-${machine.state}`} />
           <div>
             <strong>{machine.name}</strong>
-            <small>{STATE_LABEL[machine.state]}</small>
+            <small>{stateLabel(machine.state)}</small>
           </div>
         </div>
-        <button className="kit-sq kit-rust" onClick={close} aria-label="Close code panel" title="Close (Esc)">
+        <button
+          className="kit-sq kit-rust"
+          onClick={close}
+          aria-label={t('term.closeCodeAria', undefined, 'Close code panel')}
+          title={t('panel.closeEsc', undefined, 'Close (Esc)')}
+        >
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -699,30 +793,30 @@ function TerminalHeader({
                 className="inline-text-input"
                 value={saveAsName}
                 onChange={(e) => setSaveAsName(e.target.value)}
-                placeholder="Script name…"
+                placeholder={t('term.scriptNamePlaceholder', undefined, 'Script name…')}
                 autoFocus
               />
               <button type="submit" className="kit kit-teal kit-sm">
-                Save
+                {t('term.save', undefined, 'Save')}
               </button>
               <button
                 type="button"
                 className="kit kit-cream kit-sm"
                 onClick={() => setSaveAsOpen(false)}
               >
-                Cancel
+                {t('common.cancel', undefined, 'Cancel')}
               </button>
             </form>
           )}
           <div className="term-save-bar">
             <span className={`save-pill ${saved ? 'is-saved' : 'is-unsaved'}`}>
-              {saved ? 'Saved' : 'Unsaved'}
+              {saved ? t('term.saved', undefined, 'Saved') : t('term.unsaved', undefined, 'Unsaved')}
             </span>
             <button type="button" className="kit kit-cream kit-sm" onClick={saveNow}>
-              Save
+              {t('term.save', undefined, 'Save')}
             </button>
             <button type="button" className="kit kit-cream kit-sm" onClick={saveAs}>
-              Save As
+              {t('term.saveAs', undefined, 'Save As')}
             </button>
           </div>
         </div>
@@ -739,7 +833,7 @@ function ProgramPicker({ world, machine }: { world: GameWorld; machine: Machine 
   const onChange = (value: string) => {
     if (value === '__new') {
       const p = world.addProgram(
-        `Program ${world.programs.length + 1}`,
+        t('term.newProgramName', { n: world.programs.length + 1 }, `Program ${world.programs.length + 1}`),
         'go to scrap pile\npick up materials\ngo to hub\ndrop all\n',
         [],
       );
@@ -755,28 +849,37 @@ function ProgramPicker({ world, machine }: { world: GameWorld; machine: Machine 
     for (const m of haulers)
       if (m.programId !== machine.programId) world.assignProgram(m.id, machine.programId);
     world.flags.add('group_program');
-    useGame.getState().toast(`All ${haulers.length} haulers now share this program.`, 'good');
+    useGame.getState().toast(
+      t('term.allHaulersToast', { count: haulers.length }, `All ${haulers.length} haulers now share this program.`),
+      'good',
+    );
     useGame.getState().bump();
   };
   return (
     <div className="term-program">
-      <select value={current} onChange={(e) => onChange(e.target.value)} aria-label="Program">
-        {!current && <option value="">Choose a program…</option>}
+      <select
+        value={current}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={t('term.programAria', undefined, 'Program')}
+      >
+        {!current && <option value="">{t('term.chooseProgram', undefined, 'Choose a program…')}</option>}
         {programs.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
-            {p.machineIds.length > 1 ? ` (${p.machineIds.length} machines)` : ''}
+            {p.machineIds.length > 1
+              ? t('term.machinesCount', { count: p.machineIds.length }, ` (${p.machineIds.length} machines)`)
+              : ''}
           </option>
         ))}
-        <option value="__new">+ New program</option>
+        <option value="__new">{t('term.newProgramOpt', undefined, '+ New program')}</option>
       </select>
       {groupUnlocked && haulers.length > 1 && machine.programId && (
         <button
           className="kit kit-cream kit-sm"
           onClick={assignAll}
-          title="Every working hauler runs this program"
+          title={t('term.allHaulersTitle', undefined, 'Every working hauler runs this program')}
         >
-          All haulers
+          {t('term.allHaulersBtn', undefined, 'All haulers')}
         </button>
       )}
     </div>
@@ -815,7 +918,34 @@ function LessonCoach({
   if (program.readOnly) return null;
 
   const objId = activeObj?.id;
-  const lesson = objId ? CODING_LESSONS[objId] : undefined;
+  const rawLesson = objId ? CODING_LESSONS[objId] : undefined;
+  const lesson =
+    rawLesson && objId
+      ? {
+          ...rawLesson,
+          badge: t(`codingLesson.${objId}.badge`, undefined, rawLesson.badge),
+          problem:
+            objId === 'order' ||
+            objId === 'loop' ||
+            objId === 'func-define' ||
+            objId === 'func-params' ||
+            objId === 'func-return'
+              ? t(`term.lesson.${objId}.problem`, undefined, rawLesson.problem)
+              : t(`codingLesson.${objId}.problem`, undefined, rawLesson.problem),
+          concept:
+            objId === 'order' || objId === 'loop'
+              ? t(`term.lesson.${objId}.concept`, undefined, rawLesson.concept)
+              : t(`codingLesson.${objId}.concept`, undefined, rawLesson.concept),
+          goal:
+            objId === 'order' || objId === 'loop'
+              ? t(`term.lesson.${objId}.goal`, undefined, rawLesson.goal)
+              : t(`codingLesson.${objId}.goal`, undefined, rawLesson.goal),
+          syntaxTip:
+            objId === 'order' || objId === 'loop'
+              ? t(`term.lesson.${objId}.syntaxTip`, undefined, rawLesson.syntaxTip)
+              : t(`codingLesson.${objId}.syntaxTip`, undefined, rawLesson.syntaxTip),
+        }
+      : undefined;
   const page = objId ? LESSON_PAGE[objId] : undefined;
   const hints = lesson?.hints ?? [];
   const nextHintIdx = hints.findIndex((h) => !program.source.includes(h));
@@ -830,7 +960,7 @@ function LessonCoach({
       }}
       aria-expanded={whyOpen}
     >
-      Why?
+      {t('term.whyBtn', undefined, 'Why?')}
     </button>
   );
 
@@ -845,7 +975,7 @@ function LessonCoach({
         }}
       >
         <Icon name="library" size={16} />
-        <span>Docs &amp; Examples</span>
+        <span>{t('term.docsExamples', undefined, 'Docs & Examples')}</span>
       </button>
     ) : null;
 
@@ -860,17 +990,21 @@ function LessonCoach({
         }}
         title={
           nextHintIdx === -1
-            ? 'All hints added to your code'
-            : 'Insert a helpful # comment hint into your code'
+            ? t('term.allHintsAddedTitle', undefined, 'All hints added to your code')
+            : t('term.insertHintTitle', undefined, 'Insert a helpful # comment hint into your code')
         }
       >
         <Icon name="hint" size={16} />
         <span>
           {nextHintIdx === -1
-            ? `All hints added (${hints.length}/${hints.length})`
+            ? t('term.allHintsAdded', { total: hints.length }, `All hints added (${hints.length}/${hints.length})`)
             : hintsUsed === 0
-              ? 'Hint'
-              : `Next Hint (${hintsUsed}/${hints.length})`}
+              ? t('term.hintBtn', undefined, 'Hint')
+              : t(
+                  'term.nextHintBtn',
+                  { used: hintsUsed, total: hints.length },
+                  `Next Hint (${hintsUsed}/${hints.length})`,
+                )}
         </span>
       </button>
     ) : null;
@@ -882,14 +1016,14 @@ function LessonCoach({
         aria-live="polite"
       >
         <div className="coach-head-row">
-          <small className="coach-badge">{lesson?.badge ?? 'COACH'}</small>
+          <small className="coach-badge">{lesson?.badge ?? t('term.coachFallback', undefined, 'COACH')}</small>
           <button
             type="button"
             className="coach-collapse-btn"
             onClick={() => setCollapsed((c) => !c)}
             aria-expanded={!collapsed}
           >
-            {collapsed ? 'Show tip ▾' : 'Hide tip ▴'}
+            {collapsed ? t('term.showTip', undefined, 'Show tip ▾') : t('term.hideTip', undefined, 'Hide tip ▴')}
           </button>
         </div>
         {!collapsed && (
@@ -936,7 +1070,7 @@ function LessonCoach({
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
         >
-          {collapsed ? 'Show tip ▾' : 'Hide tip ▴'}
+          {collapsed ? t('term.showTip', undefined, 'Show tip ▾') : t('term.hideTip', undefined, 'Hide tip ▴')}
         </button>
       </div>
       {!collapsed && (
@@ -1129,12 +1263,13 @@ function CodePane({
     <div className="term-code">
       {program.readOnly && (
         <div className="term-note term-legacy">
-          <strong>Old MERIDIAN code</strong> · read only
+          <strong>{t('term.legacyCode', undefined, 'Old MERIDIAN code')}</strong>
+          {t('term.readOnlyTag', undefined, ' · read only')}
         </div>
       )}
       {!program.readOnly && (
-        <div className="term-snippets" aria-label="Quick code snippets">
-          <span className="snip-label">Learned:</span>
+        <div className="term-snippets" aria-label={t('term.snippetsAria', undefined, 'Quick code snippets')}>
+          <span className="snip-label">{t('term.learnedLabel', undefined, 'Learned:')}</span>
           {snippets.map((s) => (
             <button
               key={s.label}
@@ -1150,34 +1285,59 @@ function CodePane({
               useGame.setState({ toolboxOpen: !useGame.getState().toolboxOpen });
               play('click');
             }}
-            title="Every command and code word you can use"
+            title={t('term.toolboxTitle', undefined, 'Every command and code word you can use')}
           >
-            Toolbox
+            {t('term.toolbox', undefined, 'Toolbox')}
           </button>
         </div>
       )}
       <div className="term-editor" ref={host} />
       <div className="term-status">
         {program.readOnly ? (
-          <span className="ts-warn">Read only: this is the program the hauler is still following.</span>
+          <span className="ts-warn">
+            {t('term.readOnlyMsg', undefined, 'Read only: this is the program the hauler is still following.')}
+          </span>
         ) : diagInfo.firstError ? (
           <div className="term-err-box">
             <strong>
-              Syntax error on line {diagInfo.firstError.line}: {diagInfo.firstError.message}
+              {t(
+                'term.syntaxError',
+                {
+                  line: diagInfo.firstError.line,
+                  msg: localizeScriptError(diagInfo.firstError.message),
+                },
+                `Syntax error on line ${diagInfo.firstError.line}: ${diagInfo.firstError.message}`,
+              )}
             </strong>
             <div className="term-err-actions">
               {diagInfo.firstError.fix && (
                 <button className="kit kit-amber kit-sm" onClick={() => applyQuickFix(diagInfo.firstError!)}>
-                  Fix: {diagInfo.firstError.fix.label}
+                  {t(
+                    'term.fixPrefix',
+                    { label: localizeQuickFixLabel(diagInfo.firstError.fix.label) },
+                    `Fix: ${diagInfo.firstError.fix.label}`,
+                  )}
                 </button>
               )}
-              {diagInfo.errors > 1 && <small>+{diagInfo.errors - 1} more issue(s) to fix.</small>}
+              {diagInfo.errors > 1 && (
+                <small>
+                  {t(
+                    'term.moreIssues',
+                    { count: diagInfo.errors - 1 },
+                    `+${diagInfo.errors - 1} more issue(s) to fix.`,
+                  )}
+                </small>
+              )}
             </div>
           </div>
         ) : err ? (
           <div className="term-err-box">
             <strong>
-              Stopped on line {err.line}: {err.message}
+              {t(
+                'term.stoppedOnLine',
+                { line: err.line, msg: localizeScriptError(err.message) },
+                `Stopped on line ${err.line}: ${err.message}`,
+              )}
             </strong>
             <small>{explainRuntimeError(err.message)}</small>
             {pageForError(world, err.message) && (
@@ -1188,18 +1348,18 @@ function CodePane({
                   play('click');
                 }}
               >
-                <Icon name="library" size={16} /> Learn why
+                <Icon name="library" size={16} /> {t('term.learnWhy', undefined, 'Learn why')}
               </button>
             )}
           </div>
         ) : stale ? (
-          <span className="ts-warn">You changed the code. Press Run to use the new version.</span>
-        ) : diagInfo.warnings > 0 ? (
           <span className="ts-warn">
-            Ready to run, with {diagInfo.warnings} suggestion{diagInfo.warnings > 1 ? 's' : ''}.
+            {t('term.changedCodeWarn', undefined, 'You changed the code. Press Run to use the new version.')}
           </span>
+        ) : diagInfo.warnings > 0 ? (
+          <span className="ts-warn">{tp('term.readyWithWarnings', diagInfo.warnings)}</span>
         ) : (
-          <span className="ts-ok">Ready to run.</span>
+          <span className="ts-ok">{t('term.readyToRun', undefined, 'Ready to run.')}</span>
         )}
       </div>
     </div>
@@ -1250,8 +1410,8 @@ function Controls({
         .getState()
         .toast(
           hasErrors(res.diagnostics)
-            ? 'Fix the highlighted lines first.'
-            : 'This machine cannot run right now.',
+            ? t('term.fixHighlightedToast', undefined, 'Fix the highlighted lines first.')
+            : t('term.cannotRunToast', undefined, 'This machine cannot run right now.'),
           'warn',
         );
       play('error');
@@ -1281,11 +1441,18 @@ function Controls({
     setAnsweredKey(predictKey);
     setPredictOpen(false);
     if (picked?.correct) {
-      setPredictNote({ ok: true, text: `✓ Right! ${picked.label}` });
+      setPredictNote({
+        ok: true,
+        text: t('term.predict.right', { label: picked.label }, `✓ Right! ${picked.label}`),
+      });
     } else {
       setPredictNote({
         ok: false,
-        text: `Actually: ${right?.label ?? ''}. Running so you can watch!`,
+        text: t(
+          'term.predict.reveal',
+          { label: right?.label ?? '' },
+          `Actually: ${right?.label ?? ''}. Running so you can watch!`,
+        ),
       });
     }
     executeRun();
@@ -1322,9 +1489,13 @@ function Controls({
   return (
     <>
       {prediction && (
-        <div className="pilot-predict" role="group" aria-label="Predict before running">
+        <div
+          className="pilot-predict"
+          role="group"
+          aria-label={t('term.predict.aria', undefined, 'Predict before running')}
+        >
           <div className="pilot-predict-head">
-            <strong>Before you run — what will the cart do?</strong>
+            <strong>{t('term.predict.head', undefined, 'Before you run — what will the cart do?')}</strong>
           </div>
           <p className="pilot-predict-note">{prediction.prompt}</p>
           <div className="bt-chip-row">
@@ -1348,27 +1519,45 @@ function Controls({
           </p>
         </div>
       )}
-      <div className="term-controls" role="toolbar" aria-label="Program controls">
+      <div
+        className="term-controls"
+        role="toolbar"
+        aria-label={t('term.controlsAria', undefined, 'Program controls')}
+      >
         <button
           className="kit kit-teal run-btn"
           onClick={run}
           disabled={!canRun}
-          title="Run from the first line"
+          title={t('term.runTitle', undefined, 'Run from the first line')}
         >
           <Icon name={running ? 'repeat' : 'play'} size={20} />
-          {running ? 'Restart' : 'Run'}
+          {running ? t('term.restart', undefined, 'Restart') : t('term.run', undefined, 'Run')}
         </button>
-        <button className="kit kit-cream" onClick={togglePause} title="Pause or resume the world (Space)">
+        <button
+          className="kit kit-cream"
+          onClick={togglePause}
+          title={t('term.pauseTitle', undefined, 'Pause or resume the world (Space)')}
+        >
           <Icon name={paused ? 'play' : 'pause'} size={18} />
-          {paused ? 'Resume' : 'Pause'}
+          {paused ? t('term.resume', undefined, 'Resume') : t('term.pause', undefined, 'Pause')}
         </button>
-        <button className="kit kit-cream" onClick={step} disabled={!canRun} title="Run one line, then pause">
+        <button
+          className="kit kit-cream"
+          onClick={step}
+          disabled={!canRun}
+          title={t('term.stepTitle', undefined, 'Run one line, then pause')}
+        >
           <Icon name="step" size={18} />
-          Step
+          {t('term.step', undefined, 'Step')}
         </button>
-        <button className="kit kit-cream" onClick={stop} disabled={!rt} title="Stop this machine">
+        <button
+          className="kit kit-cream"
+          onClick={stop}
+          disabled={!rt}
+          title={t('term.stopTitle', undefined, 'Stop this machine')}
+        >
           <Icon name="stop" size={18} />
-          Stop
+          {t('term.stop', undefined, 'Stop')}
         </button>
       </div>
     </>
@@ -1408,24 +1597,25 @@ function Watch({
   };
 
   return (
-    <section className="term-watch" aria-label="Watch">
+    <section className="term-watch" aria-label={t('term.watch.aria', undefined, 'Watch')}>
       <div className="watch-grid">
         <div>
-          <label>Line</label>
+          <label>{t('term.watch.line', undefined, 'Line')}</label>
           <b>{entry ? entry.line : rt?.currentLine || '–'}</b>
         </div>
         <div>
-          <label>Cargo</label>
+          <label>{t('term.watch.cargo', undefined, 'Cargo')}</label>
           <b>
-            {cargo}/{machine.capacity} {cargoKind ? RESOURCE_LABEL[cargoKind] : ''}
+            {cargo}/{machine.capacity}{' '}
+            {cargoKind ? t(`resource.${cargoKind}`, undefined, RESOURCE_LABEL[cargoKind]) : ''}
           </b>
         </div>
         <div>
-          <label>Heading to</label>
+          <label>{t('term.watch.headingTo', undefined, 'Heading to')}</label>
           <b>{target ?? '–'}</b>
         </div>
         <div>
-          <label>Trips</label>
+          <label>{t('term.watch.trips', undefined, 'Trips')}</label>
           <b>{machine.stats.trips}</b>
         </div>
       </div>
@@ -1441,7 +1631,13 @@ function Watch({
       {history.length > 1 && (
         <div className="rewind">
           <label htmlFor="rewind-slider">
-            Rewind {entry ? `· step ${rewindIndex! + 1} of ${history.length}` : '· live'}
+            {entry
+              ? t(
+                  'term.watch.rewindStep',
+                  { step: rewindIndex! + 1, total: history.length },
+                  `Rewind · step ${rewindIndex! + 1} of ${history.length}`,
+                )
+              : t('term.watch.rewindLive', undefined, 'Rewind · live')}
           </label>
           <input
             id="rewind-slider"
@@ -1453,7 +1649,7 @@ function Watch({
           />
         </div>
       )}
-      <ol className="history" ref={listRef} aria-label="Recent lines">
+      <ol className="history" ref={listRef} aria-label={t('term.watch.recentAria', undefined, 'Recent lines')}>
         {(entry ? [entry] : recent).map((h) => (
           <li key={h.seq}>
             <span className="h-line">{h.line}</span>
@@ -1461,7 +1657,11 @@ function Watch({
             {h.result !== 'done' && <span className="h-result">{h.result}</span>}
           </li>
         ))}
-        {history.length === 0 && <li className="muted">Run or Step the program to see each line here.</li>}
+        {history.length === 0 && (
+          <li className="muted">
+            {t('term.watch.empty', undefined, 'Run or Step the program to see each line here.')}
+          </li>
+        )}
       </ol>
     </section>
   );

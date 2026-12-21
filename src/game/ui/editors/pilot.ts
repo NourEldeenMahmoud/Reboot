@@ -1,4 +1,5 @@
-﻿import type { GameWorld } from '../../sim/world';
+﻿import { t } from '../../i18n';
+import type { GameWorld } from '../../sim/world';
 import { blocksCanShow } from './blockProgram';
 
 import type { Mode, Task } from '../../learningPath';
@@ -86,33 +87,87 @@ const technicalGoals: Record<string, string> = {
   'catch-error':
     'Wrap the haul in try: / on error: and include empty "roadside scrap" so Cart-1 catches the failure and still delivers.',
 };
+export function lessonInstruction(mode: Mode): string {
+  return t(`pilot.inst.${mode}`, undefined, instructions[mode]);
+}
+
+export function modeLabel(mode: Mode): string {
+  return t(`pilot.mode.${mode}`, undefined, mode);
+}
+
 export function lessonGoal(task: Task, mode: Mode) {
   if (mode === 'Blocks') {
     if (task === 'variables')
-      return 'Set trips above Repeat. Change trips after drop all, then choose trips in the say block.';
-    if (task === 'conditions') return 'Put stop inside if Hub is full and drop all inside else.';
+      return t(
+        'pilot.blockGoal.variables',
+        undefined,
+        'Set trips above Repeat. Change trips after drop all, then choose trips in the say block.',
+      );
+    if (task === 'conditions')
+      return t(
+        'pilot.blockGoal.conditions',
+        undefined,
+        'Put stop inside if Hub is full and drop all inside else.',
+      );
     if (task === 'func-define')
-      return 'Add a function block (or drag define). Move the trip inside it, then snap the do block under When Run.';
+      return t(
+        'pilot.blockGoal.func-define',
+        undefined,
+        'Add a function block (or drag define). Move the trip inside it, then snap the do block under When Run.',
+      );
     if (task === 'func-params')
-      return 'Type source, dest in the define block. Drive to (source) and (dest) inside it, then do it for each pile.';
+      return t(
+        'pilot.blockGoal.func-params',
+        undefined,
+        'Type source, dest in the define block. Drive to (source) and (dest) inside it, then do it for each pile.',
+      );
     if (task === 'func-return')
-      return 'Make pick_dest return a place. Set dest to its answer, then haul to dest.';
+      return t(
+        'pilot.blockGoal.func-return',
+        undefined,
+        'Make pick_dest return a place. Set dest to its answer, then haul to dest.',
+      );
     if (task === 'use-lists')
-      return 'Use "Loop over a list of piles", or snap a list block above "for each". Then click scrap pile in drive to and choose (pile).';
+      return t(
+        'pilot.blockGoal.use-lists',
+        undefined,
+        'Use "Loop over a list of piles", or snap a list block above "for each". Then click scrap pile in drive to and choose (pile).',
+      );
     if (task === 'grow-list')
-      return 'Click the list block and add , north scrap pile at the end. Leave the loop alone.';
+      return t(
+        'pilot.blockGoal.grow-list',
+        undefined,
+        'Click the list block and add , north scrap pile at the end. Leave the loop alone.',
+      );
     if (task === 'list-sites')
-      return 'Make a list named sites with your two building site names. Loop for each site in sites.';
+      return t(
+        'pilot.blockGoal.list-sites',
+        undefined,
+        'Make a list named sites with your two building site names. Loop for each site in sites.',
+      );
     if (task === 'catch-error')
-      return 'Use "Wrap in try / on error", then snap a backup step (like say) into "on error".';
+      return t(
+        'pilot.blockGoal.catch-error',
+        undefined,
+        'Use "Wrap in try / on error", then snap a backup step (like say) into "on error".',
+      );
     if (task === 'loop')
-      return 'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?';
+      return t(
+        'pilot.blockGoal.loop',
+        undefined,
+        'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?',
+      );
   }
-  return (mode === 'Code' ? technicalGoals[task] : goals[task]) ?? goals.water;
+  if (mode === 'Code' && technicalGoals[task]) {
+    return t(`pilot.techGoal.${task}`, undefined, technicalGoals[task]);
+  }
+  const key = goals[task] ? task : 'water';
+  return t(`pilot.goal.${key}`, undefined, goals[key]);
 }
 
 export function lessonTip(task: Task): string {
-  return tips[task] ?? tips.water;
+  const key = tips[task] ? task : 'water';
+  return t(`pilot.tip.${key}`, undefined, tips[key]);
 }
 
 // Only describe the visible pilot terminal to HUB. Never persist this across worlds.
@@ -290,49 +345,93 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
     case 'func-define':
       return {
         id,
-        buttonLabel: '+ Turn route into a function',
-        prompt: 'Which lines belong inside function bring_scrap()?',
+        buttonLabel: t('pilot.choice.func-define.btn', undefined, '+ Turn route into a function'),
+        prompt: t(
+          'pilot.choice.func-define.prompt',
+          undefined,
+          'Which lines belong inside function bring_scrap()?',
+        ),
         options: [
           {
             id: 'half',
-            label: 'Only the first 2 steps (go to scrap pile, pick up)',
+            label: t(
+              'pilot.choice.func-define.opt.half',
+              undefined,
+              'Only the first 2 steps (go to scrap pile, pick up)',
+            ),
             correct: false,
-            reason: 'Without driving back and dropping off, calling the function leaves Cart-1 holding scrap.',
+            reason: t(
+              'pilot.choice.func-define.reason.half',
+              undefined,
+              'Without driving back and dropping off, calling the function leaves Cart-1 holding scrap.',
+            ),
           },
           {
             id: 'route',
-            label: 'All 4 route steps (go, pick up, go, drop)',
+            label: t(
+              'pilot.choice.func-define.opt.route',
+              undefined,
+              'All 4 route steps (go, pick up, go, drop)',
+            ),
             correct: true,
           },
           {
             id: 'say-only',
-            label: 'Only "say trips"',
+            label: t('pilot.choice.func-define.opt.say-only', undefined, 'Only "say trips"'),
             correct: false,
-            reason: 'A function should wrap the hauling steps you want to reuse, not just a message.',
+            reason: t(
+              'pilot.choice.func-define.reason.say-only',
+              undefined,
+              'A function should wrap the hauling steps you want to reuse, not just a message.',
+            ),
           },
         ],
       };
     case 'func-params':
       return {
         id,
-        buttonLabel: '+ Give the function inputs',
-        prompt: 'Which words change between trips and should become inputs (source, dest)?',
+        buttonLabel: t('pilot.choice.func-params.btn', undefined, '+ Give the function inputs'),
+        prompt: t(
+          'pilot.choice.func-params.prompt',
+          undefined,
+          'Which words change between trips and should become inputs (source, dest)?',
+        ),
         options: [
           {
             id: 'actions',
-            label: 'The action words ("pick up" and "drop")',
+            label: t(
+              'pilot.choice.func-params.opt.actions',
+              undefined,
+              'The action words ("pick up" and "drop")',
+            ),
             correct: false,
-            reason: 'Every trip picks up and drops — only the place names change from call to call.',
+            reason: t(
+              'pilot.choice.func-params.reason.actions',
+              undefined,
+              'Every trip picks up and drops — only the place names change from call to call.',
+            ),
           },
           {
             id: 'copy',
-            label: 'Nothing — duplicate the function instead',
+            label: t(
+              'pilot.choice.func-params.opt.copy',
+              undefined,
+              'Nothing — duplicate the function instead',
+            ),
             correct: false,
-            reason: 'Parameters let one function serve any pile and destination without copying code.',
+            reason: t(
+              'pilot.choice.func-params.reason.copy',
+              undefined,
+              'Parameters let one function serve any pile and destination without copying code.',
+            ),
           },
           {
             id: 'places',
-            label: 'The place names (scrap pile and warehouse)',
+            label: t(
+              'pilot.choice.func-params.opt.places',
+              undefined,
+              'The place names (scrap pile and warehouse)',
+            ),
             correct: true,
           },
         ],
@@ -340,39 +439,59 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
     case 'func-return':
       return {
         id,
-        buttonLabel: '+ Add pick_dest()',
-        prompt: 'What should pick_dest() give back to the caller?',
+        buttonLabel: t('pilot.choice.func-return.btn', undefined, '+ Add pick_dest()'),
+        prompt: t(
+          'pilot.choice.func-return.prompt',
+          undefined,
+          'What should pick_dest() give back to the caller?',
+        ),
         options: [
           {
             id: 'return-store',
-            label: 'return "warehouse" if Hub is full, else return "hub"',
+            label: t(
+              'pilot.choice.func-return.opt.return-store',
+              undefined,
+              'return "warehouse" if Hub is full, else return "hub"',
+            ),
             correct: true,
           },
           {
             id: 'say-store',
-            label: 'say "warehouse" without return',
+            label: t('pilot.choice.func-return.opt.say-store', undefined, 'say "warehouse" without return'),
             correct: false,
-            reason: 'say only prints a message; return sends the place name back so set dest can use it.',
+            reason: t(
+              'pilot.choice.func-return.reason.say-store',
+              undefined,
+              'say only prints a message; return sends the place name back so set dest can use it.',
+            ),
           },
           {
             id: 'return-pile',
-            label: 'Always return "scrap pile"',
+            label: t('pilot.choice.func-return.opt.return-pile', undefined, 'Always return "scrap pile"'),
             correct: false,
-            reason: 'pick_dest() chooses where to deliver cargo, not where to collect scrap.',
+            reason: t(
+              'pilot.choice.func-return.reason.return-pile',
+              undefined,
+              'pick_dest() chooses where to deliver cargo, not where to collect scrap.',
+            ),
           },
         ],
       };
     case 'piles-list':
       return {
         id,
-        buttonLabel: '+ Add piles list',
-        prompt: 'Which places belong in the piles list?',
+        buttonLabel: t('pilot.choice.piles-list.btn', undefined, '+ Add piles list'),
+        prompt: t('pilot.choice.piles-list.prompt', undefined, 'Which places belong in the piles list?'),
         options: [
           {
             id: 'stores',
             label: '["hub", "warehouse"]',
             correct: false,
-            reason: 'Hub and warehouse are drop-off stores, not scrap piles to collect from.',
+            reason: t(
+              'pilot.choice.piles-list.reason.stores',
+              undefined,
+              'Hub and warehouse are drop-off stores, not scrap piles to collect from.',
+            ),
           },
           {
             id: 'piles',
@@ -383,56 +502,88 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
             id: 'mixed-hub',
             label: '["scrap pile", "hub"]',
             correct: false,
-            reason: 'Hub is where you drop materials — putting "hub" in piles tries to mine scrap there.',
+            reason: t(
+              'pilot.choice.piles-list.reason.mixed-hub',
+              undefined,
+              'Hub is where you drop materials — putting "hub" in piles tries to mine scrap there.',
+            ),
           },
         ],
       };
     case 'piles-loop':
       return {
         id,
-        buttonLabel: '+ Add for each loop',
-        prompt: 'How should the for each loop visit the list?',
+        buttonLabel: t('pilot.choice.piles-loop.btn', undefined, '+ Add for each loop'),
+        prompt: t('pilot.choice.piles-loop.prompt', undefined, 'How should the for each loop visit the list?'),
         options: [
           {
             id: 'single',
             label: 'for each pile in "scrap pile":',
             correct: false,
-            reason: 'for each loops over a list variable like piles, not a single place name.',
+            reason: t(
+              'pilot.choice.piles-loop.reason.single',
+              undefined,
+              'for each loops over a list variable like piles, not a single place name.',
+            ),
           },
           {
             id: 'each-pile',
-            label: 'for each pile in piles: (around the haul steps)',
+            label: t(
+              'pilot.choice.piles-loop.opt.each-pile',
+              undefined,
+              'for each pile in piles: (around the haul steps)',
+            ),
             correct: true,
           },
           {
             id: 'each-hub',
             label: 'for each hub in piles:',
             correct: false,
-            reason: 'Each item in piles is a scrap pile, not the hub.',
+            reason: t(
+              'pilot.choice.piles-loop.reason.each-hub',
+              undefined,
+              'Each item in piles is a scrap pile, not the hub.',
+            ),
           },
         ],
       };
     case 'grow-list':
       return {
         id,
-        buttonLabel: '+ Add "north scrap pile" to list',
-        prompt: 'How should you include "north scrap pile"?',
+        buttonLabel: t('pilot.choice.grow-list.btn', undefined, '+ Add "north scrap pile" to list'),
+        prompt: t('pilot.choice.grow-list.prompt', undefined, 'How should you include "north scrap pile"?'),
         options: [
           {
             id: 'add-hub',
-            label: 'Add "hub" to the piles list',
+            label: t('pilot.choice.grow-list.opt.add-hub', undefined, 'Add "hub" to the piles list'),
             correct: false,
-            reason: 'Hub is a storage building, not the new north scrap pile.',
+            reason: t(
+              'pilot.choice.grow-list.reason.add-hub',
+              undefined,
+              'Hub is a storage building, not the new north scrap pile.',
+            ),
           },
           {
             id: 'dup-loop',
-            label: 'Add a second for each loop below the first',
+            label: t(
+              'pilot.choice.grow-list.opt.dup-loop',
+              undefined,
+              'Add a second for each loop below the first',
+            ),
             correct: false,
-            reason: 'With a list, you add one new place to the list and keep the same loop.',
+            reason: t(
+              'pilot.choice.grow-list.reason.dup-loop',
+              undefined,
+              'With a list, you add one new place to the list and keep the same loop.',
+            ),
           },
           {
             id: 'append-north',
-            label: 'Add "north scrap pile" inside the piles list',
+            label: t(
+              'pilot.choice.grow-list.opt.append-north',
+              undefined,
+              'Add "north scrap pile" inside the piles list',
+            ),
             correct: true,
           },
         ],
@@ -442,14 +593,18 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
       const firstSite = sites[0] ?? 'building site';
       return {
         id,
-        buttonLabel: '+ Add sites list',
-        prompt: 'Which places belong in the sites list?',
+        buttonLabel: t('pilot.choice.sites-list.btn', undefined, '+ Add sites list'),
+        prompt: t('pilot.choice.sites-list.prompt', undefined, 'Which places belong in the sites list?'),
         options: [
           {
             id: 'hub-scrap',
             label: '["hub", "scrap pile"]',
             correct: false,
-            reason: 'Those are a store and a scrap pile, not your waiting construction sites.',
+            reason: t(
+              'pilot.choice.sites-list.reason.hub-scrap',
+              undefined,
+              'Those are a store and a scrap pile, not your waiting construction sites.',
+            ),
           },
           {
             id: 'real-sites',
@@ -460,7 +615,11 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
             id: 'with-hub',
             label: `[${JSON.stringify(firstSite)}, "hub"]`,
             correct: false,
-            reason: 'Hub is already built — only include your construction sites in sites.',
+            reason: t(
+              'pilot.choice.sites-list.reason.with-hub',
+              undefined,
+              'Hub is already built — only include your construction sites in sites.',
+            ),
           },
         ],
       };
@@ -468,14 +627,22 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
     case 'sites-loop':
       return {
         id,
-        buttonLabel: '+ Add for each site loop',
-        prompt: 'Which loop visits every construction site in sites?',
+        buttonLabel: t('pilot.choice.sites-loop.btn', undefined, '+ Add for each site loop'),
+        prompt: t(
+          'pilot.choice.sites-loop.prompt',
+          undefined,
+          'Which loop visits every construction site in sites?',
+        ),
         options: [
           {
             id: 'wrong-list',
             label: 'for each site in piles:',
             correct: false,
-            reason: 'piles holds scrap piles; to supply construction sites, loop over sites.',
+            reason: t(
+              'pilot.choice.sites-loop.reason.wrong-list',
+              undefined,
+              'piles holds scrap piles; to supply construction sites, loop over sites.',
+            ),
           },
           {
             id: 'each-site',
@@ -486,37 +653,69 @@ export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedCh
             id: 'wrong-var',
             label: 'for each hub in sites:',
             correct: false,
-            reason: 'Each item in sites is a building site, not the hub.',
+            reason: t(
+              'pilot.choice.sites-loop.reason.wrong-var',
+              undefined,
+              'Each item in sites is a building site, not the hub.',
+            ),
           },
         ],
       };
     case 'try-error':
       return {
         id,
-        buttonLabel: '+ Wrap in try / on error',
-        prompt: 'What goes inside try: and what should on error: do?',
+        buttonLabel: t('pilot.choice.try-error.btn', undefined, '+ Wrap in try / on error'),
+        prompt: t(
+          'pilot.choice.try-error.prompt',
+          undefined,
+          'What goes inside try: and what should on error: do?',
+        ),
         options: [
           {
             id: 'whole-stop',
-            label: 'Wrap the whole program in try:; on error, stop',
+            label: t(
+              'pilot.choice.try-error.opt.whole-stop',
+              undefined,
+              'Wrap the whole program in try:; on error, stop',
+            ),
             correct: false,
-            reason: 'Wrapping the whole loop or calling stop quits on the first empty pile instead of continuing.',
+            reason: t(
+              'pilot.choice.try-error.reason.whole-stop',
+              undefined,
+              'Wrapping the whole loop or calling stop quits on the first empty pile instead of continuing.',
+            ),
           },
           {
             id: 'haul-say',
-            label: 'Protect the haul steps in try:; on error, say "Skipping empty pile"',
+            label: t(
+              'pilot.choice.try-error.opt.haul-say',
+              undefined,
+              'Protect the haul steps in try:; on error, say "Skipping empty pile"',
+            ),
             correct: true,
           },
           {
             id: 'haul-wait',
-            label: 'Protect the haul steps in try:; on error, wait 2 seconds',
+            label: t(
+              'pilot.choice.try-error.opt.haul-wait',
+              undefined,
+              'Protect the haul steps in try:; on error, wait 2 seconds',
+            ),
             correct: true,
           },
           {
             id: 'list-stop',
-            label: 'Protect only "set piles to [...]"; on error, stop',
+            label: t(
+              'pilot.choice.try-error.opt.list-stop',
+              undefined,
+              'Protect only "set piles to [...]"; on error, stop',
+            ),
             correct: false,
-            reason: 'Creating the list does not fail — the risky part is hauling from an empty pile inside the loop.',
+            reason: t(
+              'pilot.choice.try-error.reason.list-stop',
+              undefined,
+              'Creating the list does not fail — the risky part is hauling from an empty pile inside the loop.',
+            ),
           },
         ],
       };
@@ -535,9 +734,9 @@ export function applyGuidedChoice(
 ): { ok: true; next: string } | { ok: false; reason: string } {
   const choice = guidedChoice(id, sites);
   const opt = choice.options.find((o) => o.id === optionId);
-  if (!opt) return { ok: false, reason: 'Pick one of the options above.' };
+  if (!opt) return { ok: false, reason: t('pilot.choice.pickOne', undefined, 'Pick one of the options above.') };
   if (!opt.correct) {
-    return { ok: false, reason: opt.reason ?? 'Not quite — try another option.' };
+    return { ok: false, reason: opt.reason ?? t('pilot.choice.notQuite', undefined, 'Not quite — try another option.') };
   }
   switch (id) {
     case 'func-define':

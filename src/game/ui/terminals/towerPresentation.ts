@@ -1,4 +1,5 @@
 import type { LearnerProfile } from '../../assistant/profile';
+import { t } from '../../i18n';
 
 /**
  * Non-cryptographic status states of the Comm Tower (Chapter 8).
@@ -153,18 +154,24 @@ export function buildTowerPresentation(
   const copy = COPY[audience][state];
   const order: TowerState[] = ['build-power', 'wait-night', 'signal-ready', 'arrival-dawn'];
   const activeIdx = order.indexOf(state);
-  const badge =
-    audience === 'kid' ? 'Radio Tower' : audience === 'teen' ? 'Comm Tower · Status' : 'COMMS · STATUS';
+  const badge = t(
+    `tower.badge.${audience}`,
+    undefined,
+    audience === 'kid' ? 'Radio Tower' : audience === 'teen' ? 'Comm Tower · Status' : 'COMMS · STATUS',
+  );
 
   return {
     audience,
     state,
     badge,
-    headline: copy.headline,
-    detail: copy.detail,
-    actionLabel: copy.actionLabel,
+    headline: t(`tower.${audience}.${state}.headline`, undefined, copy.headline),
+    detail: t(`tower.${audience}.${state}.detail`, undefined, copy.detail),
+    actionLabel: copy.actionLabel
+      ? t(`tower.${audience}.${state}.action`, undefined, copy.actionLabel)
+      : null,
     steps: STEP_LABELS[audience].map((step, i) => ({
       ...step,
+      label: t(`tower.step.${audience}.${step.state}`, undefined, step.label),
       done: i < activeIdx,
       current: i === activeIdx,
     })),

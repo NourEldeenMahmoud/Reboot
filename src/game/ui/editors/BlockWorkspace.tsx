@@ -1,7 +1,9 @@
 import { BLOCK_COLOURS as colours } from '../../../style/uiTheme';
 import * as B from 'blockly/core';
+import * as ar from 'blockly/msg/ar';
 import * as en from 'blockly/msg/en';
 import { useEffect, useRef, useState } from 'react';
+import { getLocale, t, useLocale, type Locale } from '../../i18n';
 import type { Task } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 import type { Machine, Program } from '../../sim/types';
@@ -20,80 +22,110 @@ import {
   toolbox,
   writeProgram,
 } from './blockProgram';
+import { localizeScriptError } from './scriptErrorI18n';
 import '../styles/blockWorkspace.css';
 
-B.setLocale(
-  Object.fromEntries(
-    Object.entries(en).filter((item): item is [string, string] => typeof item[1] === 'string'),
-  ),
+const EN_MSG = Object.fromEntries(
+  Object.entries(en).filter((item): item is [string, string] => typeof item[1] === 'string'),
 );
+const AR_MSG = Object.fromEntries(
+  Object.entries(ar).filter((item): item is [string, string] => typeof item[1] === 'string'),
+);
+
+function applyBlocklyLocale(locale: Locale) {
+  B.setLocale(locale === 'ar-EG' ? AR_MSG : EN_MSG);
+}
+
 const dropdown = (options: string[][]) => ({ type: 'field_dropdown', name: 'VALUE', options });
 const text = (name: string, value: string) => ({ type: 'field_input', name, text: value, spellcheck: false });
 const placeLabel = (p: string) => (p === 'hub' ? 'Hub' : p);
 /** Construction sites that exist right now ("solar 2 site"), refreshed when the workspace opens. */
 let liveSites: string[] = [];
-const definitions = Object.entries(parts).map(([key, [label, group]]) => {
-  const args0 =
-    key === 'drive'
-      ? [dropdown(places.map((p) => [placeLabel(p), p]))]
-      : key === 'call'
-        ? [text('NAME', 'bring_scrap'), text('ARGS', '')]
-        : key === 'let'
-          ? [text('VAR', 'dest'), text('FN', 'pick_dest')]
-          : key === 'list'
-            ? [text('VAR', 'piles'), text('ITEMS', 'scrap pile, east scrap pile')]
-            : key === 'each'
-              ? [text('ITEM', 'pile'), text('LIST', 'piles')]
-              : key === 'ret'
-                ? [dropdown(places.map((p) => [placeLabel(p), p]))]
-                : key === 'say'
-                  ? [
-                      dropdown([
-                        ['trips', 'trips'],
-                        ['Trip done!', '"Trip done!"'],
-                        ['Skipping empty pile', '"Skipping empty pile"'],
-                      ]),
-                    ]
-                  : key === 'set' || key === 'repeat'
+let registeredCartLocale: Locale | null = null;
+
+/** Registers (or refreshes) Cart-1 Blockly blocks using the active locale's labels. */
+export function registerCartBlocks(locale: Locale = getLocale()) {
+  if (registeredCartLocale === locale && B.Blocks.cart_run) return;
+  registeredCartLocale = locale;
+  applyBlocklyLocale(locale);
+  delete B.Blocks.cart_run;
+  delete B.Blocks.cart_define;
+  for (const key of Object.keys(parts)) delete B.Blocks['cart_' + key];
+  const definitions = Object.entries(parts).map(([key, [label, group]]) => {
+    const args0 =
+      key === 'drive'
+        ? [dropdown(places.map((p) => [placeLabel(p), p]))]
+        : key === 'call'
+          ? [text('NAME', 'bring_scrap'), text('ARGS', '')]
+          : key === 'let'
+            ? [text('VAR', 'dest'), text('FN', 'pick_dest')]
+            : key === 'list'
+              ? [text('VAR', 'piles'), text('ITEMS', 'scrap pile, east scrap pile')]
+              : key === 'each'
+                ? [text('ITEM', 'pile'), text('LIST', 'piles')]
+                : key === 'ret'
+                  ? [dropdown(places.map((p) => [placeLabel(p), p]))]
+                  : key === 'say'
                     ? [
-                        {
-                          type: 'field_number',
-                          name: 'VALUE',
-                          value: key === 'set' ? 0 : 3,
-                          min: 0,
-                          max: key === 'set' ? 1 : 999,
-                          precision: 1,
-                        },
+                        dropdown([
+                          ['trips', 'trips'],
+                          ['Trip done!', '"Trip done!"'],
+                          ['Skipping empty pile', '"Skipping empty pile"'],
+                        ]),
                       ]
-                    : [];
-  const body =
-    key === 'repeat' || key === 'forever' || key === 'check' || key === 'each' || key === 'try'
-      ? { message1: '%1', args1: [{ type: 'input_statement', name: 'BODY' }] }
-      : {};
-  const otherwise =
-    key === 'check'
-      ? { message2: 'else', message3: '%1', args3: [{ type: 'input_statement', name: 'OTHER' }] }
-      : key === 'try'
-        ? { message2: 'on error', message3: '%1', args3: [{ type: 'input_statement', name: 'OTHER' }] }
+                    : key === 'set' || key === 'repeat'
+                      ? [
+                          {
+                            type: 'field_number',
+                            name: 'VALUE',
+                            value: key === 'set' ? 0 : 3,
+                            min: 0,
+                            max: key === 'set' ? 1 : 999,
+                            precision: 1,
+                          },
+                        ]
+                      : [];
+    const body =
+      key === 'repeat' || key === 'forever' || key === 'check' || key === 'each' || key === 'try'
+        ? { message1: '%1', args1: [{ type: 'input_statement', name: 'BODY' }] }
         : {};
-  return {
-    type: 'cart_' + key,
-    colour: colours[group],
-    message0: label,
-    args0,
-    ...body,
-    ...otherwise,
-    previousStatement: null,
-    nextStatement: null,
-    inputsInline: true,
-  };
-});
-if (!B.Blocks.cart_run) {
+    const otherwise =
+      key === 'check'
+        ? {
+            message2: t('blocks.else', undefined, 'else'),
+            message3: '%1',
+            args3: [{ type: 'input_statement', name: 'OTHER' }],
+          }
+        : key === 'try'
+          ? {
+              message2: t('blocks.onError', undefined, 'on error'),
+              message3: '%1',
+              args3: [{ type: 'input_statement', name: 'OTHER' }],
+            }
+          : {};
+    return {
+      type: 'cart_' + key,
+      colour: colours[group],
+      message0: t(`blocks.${key}`, undefined, label),
+      args0,
+      ...body,
+      ...otherwise,
+      previousStatement: null,
+      nextStatement: null,
+      inputsInline: true,
+    };
+  });
   B.common.defineBlocksWithJsonArray([
-    { type: 'cart_run', message0: 'When Run', colour: colours.run, nextStatement: null, hat: 'cap' },
+    {
+      type: 'cart_run',
+      message0: t('blocks.whenRun', undefined, 'When Run'),
+      colour: colours.run,
+      nextStatement: null,
+      hat: 'cap',
+    },
     {
       type: 'cart_define',
-      message0: defineLabel[0],
+      message0: t('blocks.define', undefined, defineLabel[0]),
       args0: [text('NAME', 'bring_scrap'), text('PARAMS', '')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
@@ -104,10 +136,11 @@ if (!B.Blocks.cart_run) {
     ...definitions,
   ]);
   // Inside a function, "drive to" also offers the function's inputs (source, dest).
+  const drivePrefix = t('blocks.drivePrefix', undefined, 'drive to');
   B.Blocks.cart_drive = {
     init(this: B.Block) {
       this.appendDummyInput()
-        .appendField('drive to')
+        .appendField(drivePrefix)
         .appendField(
           new B.FieldDropdown(function (this: B.FieldDropdown) {
             const ws = this.getSourceBlock()?.workspace;
@@ -132,6 +165,8 @@ if (!B.Blocks.cart_run) {
     },
   };
 }
+
+registerCartBlocks();
 type Props = { world: GameWorld; program: Program; machine: Machine; task: Task; preview: boolean };
 const introKey = 'cart_block_intro';
 // Keep the wrap operation undoable as one drag, including the previous stack.
@@ -239,10 +274,11 @@ function wrapInTry(ws: B.WorkspaceSvg) {
 }
 const definedFunctions = (ws: B.Workspace) => ws.getTopBlocks(true).filter((b) => b.type === 'cart_define');
 export default function BlockWorkspace({ world, program, machine, task, preview }: Props) {
+  const locale = useLocale();
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<B.WorkspaceSvg | null>(null);
   const lineIds = useRef<string[]>([]);
-  const [status, setStatus] = useState('');
+  const [statusKind, setStatusKind] = useState<'missing' | 'loose' | ''>('');
   const [invalid, setInvalid] = useState(false);
   const [canWrap, setCanWrap] = useState(false);
   const [show, setShow] = useState(!world.flags.has(introKey));
@@ -252,6 +288,7 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
   useEffect(() => {
     const node = host.current!;
     liveSites = constructionSites(world);
+    registerCartBlocks(locale);
     const ws = B.inject(node, {
       renderer: 'zelos',
       toolbox: toolbox(task),
@@ -317,12 +354,8 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
                 : task !== 'order' && task !== 'variables' && !!out.source && !out.source.includes('repeat '),
       );
 
-      setStatus(
-        out.missing
-          ? 'Fill the empty slots before running.'
-          : ws.getTopBlocks(false).length > 1 + defs.length
-            ? 'Loose blocks stay here. Only the stack under When Run will run.'
-            : '',
+      setStatusKind(
+        out.missing ? 'missing' : ws.getTopBlocks(false).length > 1 + defs.length ? 'loose' : '',
       );
       if (edit) {
         if (out.source !== program.source) {
@@ -352,7 +385,7 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
       handle.current = null;
       ws.dispose();
     };
-  }, [program, world, task]);
+  }, [program, world, task, locale]);
   useEffect(() => {
     handle.current?.highlightBlock(lineIds.current[active - 1] ?? null);
   }, [active, program.source]);
@@ -360,72 +393,121 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
     world.flags.add(introKey);
     setShow(false);
   };
+  const status =
+    statusKind === 'missing'
+      ? t('blocks.status.missing', undefined, 'Fill the empty slots before running.')
+      : statusKind === 'loose'
+        ? t(
+            'blocks.status.loose',
+            undefined,
+            'Loose blocks stay here. Only the stack under When Run will run.',
+          )
+        : '';
   return (
     <div className="cart-lab">
       <div className="cart-tools">
-        <button onClick={() => setShow(true)}>How to build</button>
+        <button onClick={() => setShow(true)}>{t('blocks.howToBuild', undefined, 'How to build')}</button>
         {canWrap && (
           <button onClick={() => wrap(handle.current, task)}>
             {task === 'conditions'
-              ? 'Wrap drop in If / Else'
+              ? t('blocks.wrap.conditions', undefined, 'Wrap drop in If / Else')
               : isFunctionTask(task)
-                ? 'Add a function block'
+                ? t('blocks.wrap.function', undefined, 'Add a function block')
                 : isListTask(task)
-                  ? 'Loop over a list of piles'
+                  ? t('blocks.wrap.list', undefined, 'Loop over a list of piles')
                   : isErrorTask(task)
-                    ? 'Wrap in try / on error'
-                    : 'Wrap route in Repeat'}
+                    ? t('blocks.wrap.error', undefined, 'Wrap in try / on error')
+                    : t('blocks.wrap.repeat', undefined, 'Wrap route in Repeat')}
           </button>
         )}
-        <button onClick={() => handle.current?.undo(false)}>Undo</button>
-        <button onClick={() => handle.current?.undo(true)}>Redo</button>
-        <button aria-label="Zoom out" onClick={() => handle.current?.zoomCenter(-1)}>
+        <button onClick={() => handle.current?.undo(false)}>{t('blocks.undo', undefined, 'Undo')}</button>
+        <button onClick={() => handle.current?.undo(true)}>{t('blocks.redo', undefined, 'Redo')}</button>
+        <button
+          aria-label={t('blocks.zoomOut', undefined, 'Zoom out')}
+          onClick={() => handle.current?.zoomCenter(-1)}
+        >
           -
         </button>
-        <button aria-label="Zoom in" onClick={() => handle.current?.zoomCenter(1)}>
+        <button
+          aria-label={t('blocks.zoomIn', undefined, 'Zoom in')}
+          onClick={() => handle.current?.zoomCenter(1)}
+        >
           +
         </button>
-        <button onClick={() => handle.current?.zoomToFit()}>Fit</button>
+        <button onClick={() => handle.current?.zoomToFit()}>{t('blocks.fit', undefined, 'Fit')}</button>
       </div>
       <div className="cart-surface">
-        <div className="cart-board" ref={host} aria-label="Cart block workspace" />
+        <div
+          className="cart-board"
+          ref={host}
+          aria-label={t('blocks.boardAria', undefined, 'Cart block workspace')}
+        />
         {show && !invalid && (
-          <div className="cart-intro" role="dialog" aria-label="Meet your blocks">
-            <strong>HUB &nbsp; / &nbsp; Meet your blocks</strong>
+          <div className="cart-intro" role="dialog" aria-label={t('blocks.introAria', undefined, 'Meet your blocks')}>
+            <strong>{t('blocks.introHeading', undefined, 'HUB \u00a0 / \u00a0 Meet your blocks')}</strong>
             <p>
               {task === 'variables'
-                ? 'Cards taught Cart-1 the route. Blocks let it count each trip.'
+                ? t(
+                    'blocks.intro.variables',
+                    undefined,
+                    'Cards taught Cart-1 the route. Blocks let it count each trip.',
+                  )
                 : isFunctionTask(task)
-                  ? 'A define block gives a job a name. Put the steps inside it, then use a "do" block under When Run to call it.'
+                  ? t(
+                      'blocks.intro.function',
+                      undefined,
+                      'A define block gives a job a name. Put the steps inside it, then use a "do" block under When Run to call it.',
+                    )
                   : isListTask(task)
-                    ? 'A list is a shopping list of places. Use "for each" to visit every place on the list with one loop.'
+                    ? t(
+                        'blocks.intro.list',
+                        undefined,
+                        'A list is a shopping list of places. Use "for each" to visit every place on the list with one loop.',
+                      )
                     : isErrorTask(task)
-                      ? 'Put risky steps inside "try". If a pile is empty, Cart-1 jumps to "on error" instead of stopping.'
-                      : 'Build a program by snapping the pieces together.'}
+                      ? t(
+                          'blocks.intro.error',
+                          undefined,
+                          'Put risky steps inside "try". If a pile is empty, Cart-1 jumps to "on error" instead of stopping.',
+                        )
+                      : t('blocks.intro.default', undefined, 'Build a program by snapping the pieces together.')}
             </p>
             <ol>
-              <li>Drag a block from the left.</li>
+              <li>{t('blocks.intro.step1', undefined, 'Drag a block from the left.')}</li>
               <li>
-                Snap it under <b>When Run</b> or inside a loop. Look for the matching outline.
+                {t('blocks.intro.step2Pre', undefined, 'Snap it under ')}
+                <b>{t('blocks.whenRun', undefined, 'When Run')}</b>
+                {t('blocks.intro.step2Mid', undefined, ' or inside a loop. Look for the matching outline.')}
               </li>
-              <li>Drag it back to the tray to remove it. Use Undo to bring it back.</li>
+              <li>
+                {t(
+                  'blocks.intro.step3',
+                  undefined,
+                  'Drag it back to the tray to remove it. Use Undo to bring it back.',
+                )}
+              </li>
             </ol>
-            <button onClick={dismiss}>Got it</button>
+            <button onClick={dismiss}>{t('learned.gotIt', undefined, 'Got it')}</button>
           </div>
         )}
         {invalid && (
           <div className="cart-intro">
-            This script cannot be shown as blocks. Choose another program or use the text editor if available.
-            Your script is unchanged.
+            {t(
+              'blocks.invalid',
+              undefined,
+              'This script cannot be shown as blocks. Choose another program or use the text editor if available. Your script is unchanged.',
+            )}
           </div>
         )}
       </div>
       {(status || machine.runtime?.error) && (
-        <div className="cart-notice">{status || machine.runtime?.error?.message}</div>
+        <div className="cart-notice">
+          {status || (machine.runtime?.error ? localizeScriptError(machine.runtime.error.message) : '')}
+        </div>
       )}
       {preview && (
         <details className="code-peek" open>
-          <summary>Live code</summary>
+          <summary>{t('blocks.liveCode', undefined, 'Live code')}</summary>
           <pre>
             {program.source.split('\n').map((s, i) => (
               <span key={i} className={active === i + 1 ? 'is-on' : ''}>

@@ -1,4 +1,5 @@
 import type { WorkOrderDifficulty } from '../../content/workOrders';
+import { t, tp, useLocale } from '../../i18n';
 import { BUILDING_DEFS, type BuildingType } from '../../sim/defs';
 import { BUILDING_ICON } from '../iconMaps';
 import { Icon } from '../Icons';
@@ -38,26 +39,29 @@ export function buildBuildingIntro(
 ): BuildingIntroData {
   const def = BUILDING_DEFS[building];
   const icons = IO_ICONS[building];
+  const label = t(`building.${building}.label`, undefined, def.label);
+  const inText = t(`building.${building}.io.inputs`, undefined, def.io.inputs);
+  const outText = t(`building.${building}.io.outputs`, undefined, def.io.outputs);
   const parts: string[] = [];
-  if (def.powerKw < 0) parts.push(`OUT ${Math.abs(def.powerKw)} kW`);
-  else if (def.powerKw > 0) parts.push(`IN ${def.powerKw} kW`);
-  if (def.storage > 0) parts.push(`+${def.storage} storage`);
-  if (def.housing > 0) parts.push(`+${def.housing} beds`);
-  if (def.jobs > 0) parts.push(`${def.jobs} job${def.jobs > 1 ? 's' : ''}`);
-  if (def.cost > 0) parts.push(`Cost ${def.cost} mat`);
+  if (def.powerKw < 0) parts.push(t('bintro.spec.outKw', { kw: Math.abs(def.powerKw) }, `OUT ${Math.abs(def.powerKw)} kW`));
+  else if (def.powerKw > 0) parts.push(t('bintro.spec.inKw', { kw: def.powerKw }, `IN ${def.powerKw} kW`));
+  if (def.storage > 0) parts.push(t('bintro.spec.storage', { n: def.storage }, `+${def.storage} storage`));
+  if (def.housing > 0) parts.push(t('bintro.spec.beds', { n: def.housing }, `+${def.housing} beds`));
+  if (def.jobs > 0) parts.push(tp('bintro.spec.jobs', def.jobs));
+  if (def.cost > 0) parts.push(t('bintro.spec.cost', { n: def.cost }, `Cost ${def.cost} mat`));
   return {
     building,
-    label: def.label,
+    label,
     inIcon: icons.inIcon,
     buildingIcon: BUILDING_ICON[building],
     outIcon: icons.outIcon,
-    inText: def.io.inputs,
-    outText: def.io.outputs,
+    inText,
+    outText,
     shortLine: {
-      ar: `${def.label}: ${def.io.inputs} ← ${def.io.outputs}`,
+      ar: `${label}: ${inText} ← ${outText}`,
       en: `${def.label}: ${def.io.inputs} → ${def.io.outputs}`,
     },
-    specsLine: parts.join(' · ') || def.io.outputs,
+    specsLine: parts.join(' · ') || outText,
     kind,
   };
 }
@@ -75,15 +79,20 @@ export function BuildingIntroCard({
   locale?: 'ar' | 'en';
   contractPills?: readonly { ar: string; en: string }[];
 }) {
+  const uiLocale = useLocale();
+  const effLocale: 'ar' | 'en' = uiLocale === 'ar-EG' ? 'ar' : locale;
   const info = buildBuildingIntro(building, kind);
-  const badge = kind === 'intro' ? 'New Building' : 'Building Overview';
+  const badge =
+    kind === 'intro'
+      ? t('bintro.newBuilding', undefined, 'New Building')
+      : t('bintro.overview', undefined, 'Building Overview');
 
   return (
     <div
       className="bt-intro-card"
       data-tier={difficulty}
       data-building={building}
-      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      dir={effLocale === 'ar' ? 'rtl' : 'ltr'}
     >
       <div className="bt-intro-head">
         <span className="bt-intro-title">
@@ -96,7 +105,7 @@ export function BuildingIntroCard({
       {/* Clean field-kit Input -> Building -> Output strip (no raw emoji chains) */}
       <div className="bt-io-strip" aria-label="building-io-flow">
         <span className="bt-io-pill is-in">
-          <small>IN</small>
+          <small>{t('bintro.in', undefined, 'IN')}</small>
           <b>{info.inText}</b>
         </span>
         <span className="bt-io-arrow" aria-hidden>
@@ -109,7 +118,7 @@ export function BuildingIntroCard({
           →
         </span>
         <span className="bt-io-pill is-out">
-          <small>OUT</small>
+          <small>{t('bintro.out', undefined, 'OUT')}</small>
           <b>{info.outText}</b>
         </span>
       </div>
@@ -119,10 +128,10 @@ export function BuildingIntroCard({
       )}
 
       {contractPills.length > 0 && (
-        <div className="bt-contract-pills" aria-label="Ticket contract conditions">
+        <div className="bt-contract-pills" aria-label={t('bintro.contractAria', undefined, 'Ticket contract conditions')}>
           {contractPills.map((pill) => (
             <span key={pill.en} className="bt-contract-pill">
-              {pill[locale] || pill.en}
+              {pill[effLocale] || pill.en}
             </span>
           ))}
         </div>

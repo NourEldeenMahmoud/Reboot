@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { Diagnostic } from '../../../script';
+import { t, useLocale } from '../../i18n';
 import { visibleBuildingEditor } from '../../assistant/summarize';
 import { assistantEnabled } from '../../assistant/assistantBridge';
 import { play } from '../../audio/sfx';
@@ -28,6 +29,7 @@ import { closeTerminal, focusOn, openLibrary } from '../actions';
 import { BuildingIntroCard } from './BuildingIntroCard';
 import { describeBuilding } from './buildingInfo';
 import { createRebootEditor, syncAssistantLineHighlight } from '../editors/rebootEditor';
+import { localizeScriptError } from '../editors/scriptErrorI18n';
 import { BUILDING_ICON } from '../iconMaps';
 import { Icon } from '../Icons';
 import { Toolbox } from '../editors/Toolbox';
@@ -134,13 +136,31 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
 
 function getLessonForBuilding(type: BuildingType): BuildingLessonSpec {
   const existing = BUILDING_LESSONS[type];
-  if (existing) return existing;
+  if (existing) {
+    const goalKey = type === 'workshop' ? 'bterm.v2.workshop.goal' : `bterm.lesson.${type}.goal`;
+    const vars =
+      type === 'solar'
+        ? { kw: -BUILDING_DEFS.solar.powerKw }
+        : type === 'generator'
+          ? { kw: -BUILDING_DEFS.generator.powerKw }
+          : undefined;
+    return {
+      ...existing,
+      badge: t(`bterm.lesson.${type}.badge`, undefined, existing.badge),
+      quote: t(`bterm.lesson.${type}.quote`, vars, existing.quote),
+      goal: t(goalKey, undefined, existing.goal),
+      why: t(`bterm.lesson.${type}.why`, vars, existing.why),
+    };
+  }
   const def = BUILDING_DEFS[type];
+  const label = t(`building.${type}.label`, undefined, def.label);
+  const inputs = t(`building.${type}.io.inputs`, undefined, def.io.inputs);
+  const outputs = t(`building.${type}.io.outputs`, undefined, def.io.outputs);
   return {
-    badge: `BUILDING CODE · ${def.label.toUpperCase()}`,
-    quote: `Configure ${def.label} behavior with short REBOOT Script commands.`,
-    goal: `Write commands supported by ${def.label} and press Run.`,
-    why: `Inputs: ${def.io.inputs}. Outputs: ${def.io.outputs}.`,
+    badge: t('bterm.lesson.generic.badge', { label: label.toUpperCase() }, `BUILDING CODE · ${def.label.toUpperCase()}`),
+    quote: t('bterm.lesson.generic.quote', { label }, `Configure ${def.label} behavior with short REBOOT Script commands.`),
+    goal: t('bterm.lesson.generic.goal', { label }, `Write commands supported by ${def.label} and press Run.`),
+    why: t('bterm.lesson.generic.why', { inputs, outputs }, `Inputs: ${def.io.inputs}. Outputs: ${def.io.outputs}.`),
     docsPage: 'building-code',
     hints: [`# Hint 1: Log status to Console (K):  say "${def.label} ready"`],
   };
@@ -262,10 +282,11 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [saveAsName, setSaveAsName] = useState('');
 
+  const uiLocale = useLocale();
   const director = world.director as { s?: { learningPath?: import('../../learningPath').LearningPath } } | null;
   const difficulty = resolveBuildingDifficulty(profile, director?.s?.learningPath);
   const orderTpl = b ? getActiveOrderForBuilding(world.workOrders, b.type) : undefined;
-  const locale = world.voiceContext.locale ?? 'en';
+  const locale: 'ar' | 'en' = uiLocale === 'ar-EG' ? 'ar' : (world.voiceContext.locale ?? 'en');
   const [editorMode, setEditorMode] = useState<'cards' | 'code'>(difficulty === 'coder' ? 'code' : 'cards');
   const [sensorId, setSensorId] = useState<string | null>(null);
   const [thenActionId, setThenActionId] = useState<string | null>(null);
@@ -342,6 +363,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
   if (!b) return null;
   const def = BUILDING_DEFS[b.type];
+  const buildingLabel = t(`building.${b.type}.label`, undefined, def.label);
   const info = describeBuilding(world, b);
   const spec = getLessonForBuilding(b.type);
 
@@ -429,7 +451,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     b.type === 'workshop'
       ? workshopStep(world, b, doc, unsent)
       : b.type === 'lamp'
-        ? lampStep(world, b, doc, unsent, gradeResult)
+        ? lampStep(world, b, doc, unsent, gradeResult, locale)
         : null;
   const bScriptName = `${b.name} script`;
   const saved = isSavedInVault(bScriptName, doc, 'building');
@@ -438,7 +460,10 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
   const saveNow = () => {
     saveToVault({ id: `bld-${b.id}`, name: bScriptName, source: doc, scope: 'building', isTemplate: false });
-    useGame.getState().toast(`Saved "${bScriptName}" to Script Vault.`, 'good');
+    useGame.getState().toast(
+      t('term.savedToVault', { name: bScriptName }, `Saved "${bScriptName}" to Script Vault.`),
+      'good',
+    );
     useGame.getState().bump();
     play('click');
   };
@@ -451,7 +476,10 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     const trimmed = saveAsName.trim();
     if (!trimmed) return;
     saveToVault({ name: trimmed, source: doc, scope: 'building', isTemplate: false });
-    useGame.getState().toast(`Saved "${trimmed}" to Script Vault.`, 'good');
+    useGame.getState().toast(
+      t('term.savedToVault', { name: trimmed }, `Saved "${trimmed}" to Script Vault.`),
+      'good',
+    );
     setSaveAsOpen(false);
     useGame.getState().bump();
     play('click');
@@ -466,7 +494,11 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
       const src = other.codeSource.trim();
       if (seen.has(src)) continue;
       seen.add(src);
-      items.push({ id: `bld:${other.id}`, label: `Copy from ${other.name}`, source: other.codeSource });
+      items.push({
+        id: `bld:${other.id}`,
+        label: t('bterm.copyFrom', { name: other.name }, `Copy from ${other.name}`),
+        source: other.codeSource,
+      });
     }
     const labelLower = def.label.toLowerCase();
     for (const vs of loadVault()) {
@@ -476,7 +508,11 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
       const src = vs.source.trim();
       if (seen.has(src)) continue;
       seen.add(src);
-      items.push({ id: `vault:${vs.id}`, label: `Saved: ${vs.name}`, source: vs.source });
+      items.push({
+        id: `vault:${vs.id}`,
+        label: t('bterm.savedPrefix', { name: vs.name }, `Saved: ${vs.name}`),
+        source: vs.source,
+      });
     }
     return items;
   })();
@@ -487,8 +523,16 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     ? getWorkOrderFallbackText(orderTpl, difficulty, locale)
     : b.type === 'workshop' && c2 && c2.state === 'broken' && c2.repairKits > 0
       ? kits >= c2.repairKits
-        ? `Repair Kit ready (${kits}/${c2.repairKits})! Send the Hero to repair Cart-2.`
-        : `Cart-2 is broken (needs ${c2.repairKits} Repair Kit, you have ${kits}). ${spec.quote}`
+        ? t(
+            'bterm.kitReady',
+            { kits, need: c2.repairKits },
+            `Repair Kit ready (${kits}/${c2.repairKits})! Send the Hero to repair Cart-2.`,
+          )
+        : t(
+            'bterm.kitNeeded',
+            { need: c2.repairKits, kits, quote: spec.quote },
+            `Cart-2 is broken (needs ${c2.repairKits} Repair Kit, you have ${kits}). ${spec.quote}`,
+          )
       : info.why
         ? info.why.fix
         : spec.quote;
@@ -508,20 +552,24 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
       {toolboxOpen && !assistantOpen && editorMode === 'code' && (
         <Toolbox world={world} context="building" onInsert={insertSnippet} />
       )}
-      <aside className="terminal" aria-label={`${def.label} code`}>
+      <aside className="terminal" aria-label={t('bterm.aria', { label: buildingLabel }, `${def.label} code`)}>
         <div className="term-head">
           <div className="term-head-top">
             <span className="term-title">
               <Icon name={BUILDING_ICON[b.type] ?? 'build'} size={24} />
               <div>
-                <strong>{def.label}</strong>
+                <strong>{buildingLabel}</strong>
                 <small>
-                  Building code · {info.statusLabel}
+                  {t('bterm.sub', { status: info.statusLabel }, `Building code · ${info.statusLabel}`)}
                   {orderTpl ? ` · ${orderTpl.id}` : ''}
                 </small>
               </div>
             </span>
-            <button className="kit-sq kit-rust" onClick={close} aria-label="Close">
+            <button
+              className="kit-sq kit-rust"
+              onClick={close}
+              aria-label={t('common.close', undefined, 'Close')}
+            >
               <Icon name="close" size={18} />
             </button>
           </div>
@@ -529,7 +577,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
             {reusablePrograms.length > 0 && (
               <select
                 className="reuse-select"
-                aria-label="Reuse existing program"
+                aria-label={t('bterm.reuseAria', undefined, 'Reuse existing program')}
                 defaultValue=""
                 onChange={(e) => {
                   const picked = reusablePrograms.find((p) => p.id === e.target.value);
@@ -537,14 +585,20 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   syncSourceToEditor(picked.source);
                   const res = world.runBuildingCode(b.id, picked.source);
                   setRunMsg(res.status);
-                  useGame.getState().toast(`Applied "${picked.label}"`, 'good');
+                  useGame
+                    .getState()
+                    .toast(t('bterm.appliedToast', { label: picked.label }, `Applied "${picked.label}"`), 'good');
                   useGame.getState().bump();
                   play('run');
                   e.currentTarget.value = '';
                 }}
               >
                 <option value="" disabled>
-                  Reuse program ({reusablePrograms.length})…
+                  {t(
+                    'bterm.reusePlaceholder',
+                    { count: reusablePrograms.length },
+                    `Reuse program (${reusablePrograms.length})…`,
+                  )}
                 </option>
                 {reusablePrograms.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -564,7 +618,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       play('click');
                     }}
                   >
-                    <Icon name="programs" size={14} /> Cards
+                    <Icon name="programs" size={14} /> {t('term.tabCards', undefined, 'Cards')}
                   </button>
                   <button
                     type="button"
@@ -574,18 +628,18 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       play('click');
                     }}
                   >
-                    &lt;/&gt; Code
+                    &lt;/&gt; {t('term.tabCode', undefined, 'Code')}
                   </button>
                 </>
               )}
               <span className={`save-pill ${saved ? 'is-saved' : 'is-unsaved'}`}>
-                {saved ? 'Saved' : 'Unsaved'}
+                {saved ? t('term.saved', undefined, 'Saved') : t('term.unsaved', undefined, 'Unsaved')}
               </span>
               <button type="button" className="kit kit-cream kit-sm" onClick={saveNow}>
-                Save
+                {t('term.save', undefined, 'Save')}
               </button>
               <button type="button" className="kit kit-cream kit-sm" onClick={openSaveAs}>
-                Save As
+                {t('term.saveAs', undefined, 'Save As')}
               </button>
             </div>
             {saveAsOpen && (
@@ -601,18 +655,18 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   className="inline-text-input"
                   value={saveAsName}
                   onChange={(e) => setSaveAsName(e.target.value)}
-                  placeholder="Script name…"
+                  placeholder={t('term.scriptNamePlaceholder', undefined, 'Script name…')}
                   autoFocus
                 />
                 <button type="submit" className="kit kit-teal kit-sm">
-                  Save
+                  {t('term.save', undefined, 'Save')}
                 </button>
                 <button
                   type="button"
                   className="kit kit-cream kit-sm"
                   onClick={() => setSaveAsOpen(false)}
                 >
-                  Cancel
+                  {t('common.cancel', undefined, 'Cancel')}
                 </button>
               </form>
             )}
@@ -620,7 +674,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
         </div>
 
         {showHubTab && (
-          <div className="mode-tabs" role="tablist" aria-label="IDE view">
+          <div className="mode-tabs" role="tablist" aria-label={t('term.ideViewAria', undefined, 'IDE view')}>
             <button
               type="button"
               role="tab"
@@ -631,7 +685,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              <Icon name="text" size={18} /> Editor
+              <Icon name="text" size={18} /> {t('bterm.tabEditor', undefined, 'Editor')}
             </button>
             <button
               type="button"
@@ -643,7 +697,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              <Icon name="hub" size={18} /> Ask HUB
+              <Icon name="hub" size={18} /> {t('term.tabAskHub', undefined, 'Ask HUB')}
             </button>
           </div>
         )}
@@ -662,7 +716,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   onClick={() => setCoachOpen((o) => !o)}
                   aria-expanded={coachOpen}
                 >
-                  {coachOpen ? 'Hide tip ▴' : 'Show tip ▾'}
+                  {coachOpen ? t('term.hideTip', undefined, 'Hide tip ▴') : t('term.showTip', undefined, 'Show tip ▾')}
                 </button>
               </div>
               {coachOpen && (
@@ -672,7 +726,13 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       <Icon name={BUILDING_ICON[b.type] ?? 'build'} size={24} />
                     </span>
                     <p>
-                      <b>{orderTpl ? orderTpl.speaker.toUpperCase() : def.label}:</b> “{quoteText}”
+                      <b>
+                        {orderTpl
+                          ? t(`cast.${orderTpl.speaker}.name`, undefined, orderTpl.speaker.toUpperCase())
+                          : buildingLabel}
+                        :
+                      </b>{' '}
+                      “{quoteText}”
                     </p>
                   </div>
                   <div className="coach-line">
@@ -686,7 +746,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       }}
                       aria-expanded={whyOpen}
                     >
-                      Why?
+                      {t('term.whyBtn', undefined, 'Why?')}
                     </button>
                   </div>
                   {whyOpen && (
@@ -704,7 +764,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       }}
                     >
                       <Icon name="library" size={16} />
-                      <span>Docs &amp; Examples</span>
+                      <span>{t('term.docsExamples', undefined, 'Docs & Examples')}</span>
                     </button>
                     <button
                       type="button"
@@ -715,17 +775,25 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                       }}
                       title={
                         nextHintIdx === -1
-                          ? 'All hints added to your code'
-                          : 'Insert a helpful # comment hint into your code'
+                          ? t('term.allHintsAddedTitle', undefined, 'All hints added to your code')
+                          : t('term.insertHintTitle', undefined, 'Insert a helpful # comment hint into your code')
                       }
                     >
                       <Icon name="hint" size={16} />
                       <span>
                         {nextHintIdx === -1
-                          ? `All hints added (${spec.hints.length}/${spec.hints.length})`
+                          ? t(
+                              'term.allHintsAdded',
+                              { total: spec.hints.length },
+                              `All hints added (${spec.hints.length}/${spec.hints.length})`,
+                            )
                           : hintsUsed === 0
-                            ? 'Hint'
-                            : `Next Hint (${hintsUsed}/${spec.hints.length})`}
+                            ? t('term.hintBtn', undefined, 'Hint')
+                            : t(
+                                'term.nextHintBtn',
+                                { used: hintsUsed, total: spec.hints.length },
+                                `Next Hint (${hintsUsed}/${spec.hints.length})`,
+                              )}
                       </span>
                     </button>
                     {coach?.kind === 'repair' && c2 && (
@@ -742,7 +810,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                           play('order');
                         }}
                       >
-                        <Icon name="repairKits" size={16} /> Repair Cart-2
+                        <Icon name="repairKits" size={16} /> {t('bterm.repairCart2', undefined, 'Repair Cart-2')}
                       </button>
                     )}
                   </div>
@@ -763,12 +831,17 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
               </div>
             )}
 
-            {/* Clean cream field-kit card composer (English-only) */}
+            {/* Clean cream field-kit card composer */}
             {canUseCards && editorMode === 'cards' && orderTpl && (
-              <div className="bt-cards-panel" aria-label="Block card composer">
+              <div
+                className="bt-cards-panel"
+                aria-label={t('bterm.cardsComposerAria', undefined, 'Block card composer')}
+              >
                 {sensorBlocks.length > 0 && (
                   <div className="bt-card-step">
-                    <div className="bt-card-label">1) Choose the condition:</div>
+                    <div className="bt-card-label">
+                      {t('bterm.step1Cond', undefined, '1) Choose the condition:')}
+                    </div>
                     <div className="bt-chip-row">
                       {sensorBlocks.map((bl) => (
                         <button
@@ -793,7 +866,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
                 {selectedSensor?.thresholdOptions && (
                   <div className="bt-card-step">
-                    <div className="bt-card-label">Choose the threshold value:</div>
+                    <div className="bt-card-label">
+                      {t('bterm.chooseThreshold', undefined, 'Choose the threshold value:')}
+                    </div>
                     <div className="bt-chip-row">
                       {selectedSensor.thresholdOptions.map((val) => (
                         <button
@@ -818,7 +893,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 {actionBlocks.length > 0 && (
                   <div className="bt-card-step">
                     <div className="bt-card-label">
-                      {sensorBlocks.length > 0 ? '2) If true, do:' : '1) Choose an action:'}
+                      {sensorBlocks.length > 0
+                        ? t('bterm.step2IfTrue', undefined, '2) If true, do:')
+                        : t('bterm.step1Action', undefined, '1) Choose an action:')}
                     </div>
                     <div className="bt-chip-row">
                       {actionBlocks.map((bl) => (
@@ -841,7 +918,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
                 {b.type === 'lamp' && actionBlocks.length > 0 && (
                   <div className="bt-card-step">
-                    <div className="bt-card-label">3) Otherwise (else), do:</div>
+                    <div className="bt-card-label">
+                      {t('bterm.step3Else', undefined, '3) Otherwise (else), do:')}
+                    </div>
                     <div className="bt-chip-row">
                       {actionBlocks.map((bl) => (
                         <button
@@ -867,9 +946,14 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
             {/* Clean cream field-kit card composer for building lessons without a work order */}
             {canUseCards && editorMode === 'cards' && !orderTpl && (
-              <div className="bt-cards-panel" aria-label="Building command cards">
+              <div
+                className="bt-cards-panel"
+                aria-label={t('bterm.cmdCardsAria', undefined, 'Building command cards')}
+              >
                 <div className="bt-card-step">
-                  <div className="bt-card-label">Choose commands to add to {def.label}:</div>
+                  <div className="bt-card-label">
+                    {t('bterm.chooseCmdsFor', { label: buildingLabel }, `Choose commands to add to ${def.label}:`)}
+                  </div>
                   <div className="bt-chip-row">
                     {snippets.map((s) => (
                       <button
@@ -898,7 +982,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                         play('click');
                       }}
                     >
-                      Clear
+                      {t('bterm.clear', undefined, 'Clear')}
                     </button>
                   </div>
                 </div>
@@ -908,7 +992,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
 
             {editorMode === 'code' && (
               <div className="term-snippets">
-                <span className="snip-label">Insert:</span>
+                <span className="snip-label">{t('term.insertLabel', undefined, 'Insert:')}</span>
                 {snippets.map((s) => (
                   <button key={s.label} className="snip-btn" onClick={() => insertSnippet(s.code)}>
                     + {s.label}
@@ -920,9 +1004,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                     useGame.setState({ toolboxOpen: !useGame.getState().toolboxOpen });
                     play('click');
                   }}
-                  title="Every command and code word you can use"
+                  title={t('term.toolboxTitle', undefined, 'Every command and code word you can use')}
                 >
-                  Toolbox
+                  {t('term.toolbox', undefined, 'Toolbox')}
                 </button>
               </div>
             )}
@@ -934,9 +1018,11 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 style={{ display: canUseCards && editorMode === 'cards' ? 'none' : undefined }}
               />
               {gradeResult && (
-                <div className="bt-preview-grid" aria-label="Checks">
+                <div className="bt-preview-grid" aria-label={t('bterm.checksAria', undefined, 'Checks')}>
                   <div className="bt-preview-title">
-                    {b.type === 'lamp' || b.type === 'workshop' ? 'Live Test' : 'Checks'}
+                    {b.type === 'lamp' || b.type === 'workshop'
+                      ? t('bterm.liveTest', undefined, 'Live Test')
+                      : t('bterm.checks', undefined, 'Checks')}
                   </div>
                   <div className="bt-chip-row">
                     {gradeResult.fixtures.map((f) => {
@@ -946,16 +1032,16 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                           ? f.actualCrafted === null
                             ? '?'
                             : f.actualCrafted
-                              ? 'CRAFT'
-                              : 'SKIP'
+                              ? t('bterm.state.CRAFT', undefined, 'CRAFT')
+                              : t('bterm.state.SKIP', undefined, 'SKIP')
                           : f.actualOn === null
                             ? '?'
                             : f.actualOn
-                              ? 'ON'
-                              : 'OFF';
+                              ? t('bterm.state.ON', undefined, 'ON')
+                              : t('bterm.state.OFF', undefined, 'OFF');
                       return (
                         <span key={f.id} className={`bt-fixture-pill ${f.pass ? 'is-pass' : 'is-fail'}`}>
-                          {f.pass ? '✓' : '○'} {f.label.en}
+                          {f.pass ? '✓' : '○'} {f.label[locale] || f.label.en}
                           {showState ? ` → ${out}` : ''}
                         </span>
                       );
@@ -967,22 +1053,26 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 {diag ? (
                   <div className="term-err-box">
                     <strong>
-                      Syntax error on line {diag.line}: {diag.message}
+                      {t(
+                        'term.syntaxError',
+                        { line: diag.line, msg: localizeScriptError(diag.message) },
+                        `Syntax error on line ${diag.line}: ${diag.message}`,
+                      )}
                     </strong>
                   </div>
                 ) : unsent ? (
-                  <span className="ts-ok">Not running yet: press Run.</span>
+                  <span className="ts-ok">{t('bterm.notRunning', undefined, 'Not running yet: press Run.')}</span>
                 ) : runMsg ? (
-                  <span className="ts-ok">{runMsg}</span>
+                  <span className="ts-ok">{localizeScriptError(runMsg)}</span>
                 ) : (
-                  <span className="ts-ok">Ready to run.</span>
+                  <span className="ts-ok">{t('term.readyToRun', undefined, 'Ready to run.')}</span>
                 )}
               </div>
             </div>
 
             <div className="term-controls">
               <button className="kit kit-teal" onClick={runCode}>
-                ▶ Run
+                {t('term.runBtn', undefined, '▶ Run')}
               </button>
               <button
                 className="kit kit-cream"
@@ -995,7 +1085,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   play('click');
                 }}
               >
-                Reset
+                {t('term.resetBtn', undefined, 'Reset')}
               </button>
             </div>
           </>
@@ -1018,17 +1108,22 @@ function lampStep(
   doc: string,
   unsent: boolean,
   gradeOverride: BuildingGradeResult | null,
+  locale: 'ar' | 'en',
 ): WorkshopStep {
   const grade = gradeOverride ?? gradeLampProgram(doc);
   if (grade.unsupportedCommands.length > 0) {
     return {
       kind: 'add',
       tone: 'warn',
-      text: `Floodlight only supports turn on / turn off / say (remove: ${grade.unsupportedCommands.join(', ')}).`,
+      text: t(
+        'bterm.lamp.unsupported',
+        { cmds: grade.unsupportedCommands.join(', ') },
+        `Floodlight only supports turn on / turn off / say (remove: ${grade.unsupportedCommands.join(', ')}).`,
+      ),
     };
   }
   if (grade.syntaxError) {
-    return { kind: 'add', tone: 'warn', text: grade.syntaxError };
+    return { kind: 'add', tone: 'warn', text: localizeScriptError(grade.syntaxError) };
   }
   if (!grade.ok) {
     const failed = grade.fixtures.filter((f) => !f.pass);
@@ -1037,16 +1132,45 @@ function lampStep(
       kind: 'add',
       tone: 'go',
       text: first
-        ? `Preview failed (${failed.length}/${grade.fixtures.length}): ${first.label.en} should be ${first.expectedOn ? 'ON' : 'OFF'}.`
-        : 'Compose a rule using the blocks below (if / turn on / else / turn off).',
+        ? t(
+            'bterm.lamp.previewFailed',
+            {
+              failed: failed.length,
+              total: grade.fixtures.length,
+              label: first.label[locale] || first.label.en,
+              expected: first.expectedOn
+                ? t('bterm.state.ON', undefined, 'ON')
+                : t('bterm.state.OFF', undefined, 'OFF'),
+            },
+            `Preview failed (${failed.length}/${grade.fixtures.length}): ${first.label.en} should be ${first.expectedOn ? 'ON' : 'OFF'}.`,
+          )
+        : t(
+            'bterm.lamp.composeRule',
+            undefined,
+            'Compose a rule using the blocks below (if / turn on / else / turn off).',
+          ),
     };
   }
   if (unsent)
-    return { kind: 'run', tone: 'go', text: 'All preview cases ✓! Press ▶ Run so the light follows it.' };
+    return {
+      kind: 'run',
+      tone: 'go',
+      text: t('bterm.lamp.allPassUnsent', undefined, 'All preview cases ✓! Press ▶ Run so the light follows it.'),
+    };
+  const power = b.switchedOff
+    ? t('bterm.lamp.offPower', undefined, 'OFF · 0 kW')
+    : t('bterm.lamp.onPower', undefined, `ON · ${BUILDING_DEFS.lamp.powerKw} kW`);
+  const time = world.isNightNow()
+    ? t('bterm.lamp.night', undefined, 'night')
+    : t('bterm.lamp.day', undefined, 'day');
   return {
     kind: 'done',
     tone: 'ok',
-    text: `✓ The light switches itself. Now: ${b.switchedOff ? 'OFF · 0 kW' : `ON · ${BUILDING_DEFS.lamp.powerKw} kW`} (${world.isNightNow() ? 'night' : 'day'}).`,
+    text: t(
+      'bterm.lamp.done',
+      { power, time },
+      `✓ The light switches itself. Now: ${b.switchedOff ? 'OFF · 0 kW' : `ON · ${BUILDING_DEFS.lamp.powerKw} kW`} (${world.isNightNow() ? 'night' : 'day'}).`,
+    ),
   };
 }
 
@@ -1056,21 +1180,50 @@ function workshopStep(world: GameWorld, b: Building, doc: string, unsent: boolea
   const c2Broken = c2?.state === 'broken' && c2.repairKits > 0;
   const kits = world.totalStock('repairKits');
   if (c2Broken && c2 && kits >= c2.repairKits)
-    return { kind: 'repair', tone: 'ok', text: '✓ Kit made! Click Repair Cart-2 to send the Hero.' };
+    return {
+      kind: 'repair',
+      tone: 'ok',
+      text: t('bterm.workshop.repairCart2', undefined, '✓ Kit made! Click Repair Cart-2 to send the Hero.'),
+    };
   if (!asksToCraft(doc))
     return {
       kind: 'add',
       tone: 'go',
-      text: 'Write "craft repair kit" in the editor below, then press ▶ Run.',
+      text: t(
+        'bterm.workshop.writeCraft',
+        undefined,
+        'Write "craft repair kit" in the editor below, then press ▶ Run.',
+      ),
     };
-  if (unsent) return { kind: 'run', tone: 'go', text: 'Order written! Press ▶ Run below to activate it.' };
+  if (unsent)
+    return {
+      kind: 'run',
+      tone: 'go',
+      text: t('bterm.workshop.unsent', undefined, 'Order written! Press ▶ Run below to activate it.'),
+    };
   if (world.totalStock('materials') < 2)
     return {
       kind: 'wait',
       tone: 'warn',
-      text: 'Order active, but Workshop needs 2 Materials. Haul some scrap.',
+      text: t(
+        'bterm.workshop.needMaterials',
+        undefined,
+        'Order active, but Workshop needs 2 Materials. Haul some scrap.',
+      ),
     };
   if (!world.workshopHasOrder(b))
-    return { kind: 'wait', tone: 'warn', text: 'Your "if" condition is false right now, so it is waiting.' };
-  return { kind: 'done', tone: 'ok', text: '✓ Order running. Workers keep making Repair Kits.' };
+    return {
+      kind: 'wait',
+      tone: 'warn',
+      text: t(
+        'bterm.workshop.condFalse',
+        undefined,
+        'Your "if" condition is false right now, so it is waiting.',
+      ),
+    };
+  return {
+    kind: 'done',
+    tone: 'ok',
+    text: t('bterm.workshop.done', undefined, '✓ Order running. Workers keep making Repair Kits.'),
+  };
 }

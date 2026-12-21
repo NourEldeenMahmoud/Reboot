@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t, useLocale } from '../../i18n';
 import type { Task } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -10,6 +11,7 @@ import {
   appendReturnOrder,
   swapOrderLines,
 } from './ordersProgram';
+import { localizeScriptError } from './scriptErrorI18n';
 import '../styles/pilot.css';
 
 const EXPLORE_OPTIONS = ORDER_SITES.map((s) => `nadia.explore("${s}")`);
@@ -27,6 +29,7 @@ export function OrdersGuidedEditor({
   preview?: boolean;
   onSourceChange?: (source: string) => void;
 }) {
+  useLocale();
   const [history, setHistory] = useState<string[]>([]);
   const source = world.ordersSource;
   const rows = source.replace(/\r\n/g, '\n').split('\n');
@@ -55,11 +58,14 @@ export function OrdersGuidedEditor({
   const returnChoices = [...REPORT_OPTIONS, ...BRING_OPTIONS, ...EXPLORE_OPTIONS];
 
   return (
-    <div className="pilot-work guided orders-guided" aria-label="Nadia orders guided editor">
+    <div
+      className="pilot-work guided orders-guided"
+      aria-label={t('ordersGuided.aria', undefined, 'Nadia orders guided editor')}
+    >
       <div className="pilot-tools">
         {task !== 'order-explore' && task !== 'order-bring' && !hasWhen && (
           <button type="button" onClick={() => commit(addWhenReturnsSection(source))}>
-            + Add when nadia returns:
+            {t('ordersGuided.addWhen', undefined, '+ Add when nadia returns:')}
           </button>
         )}
         <button
@@ -73,7 +79,7 @@ export function OrdersGuidedEditor({
             useGame.getState().bump();
           }}
         >
-          ↺ Undo
+          {t('ordersGuided.undo', undefined, '↺ Undo')}
         </button>
       </div>
 
@@ -102,7 +108,7 @@ export function OrdersGuidedEditor({
             ) : (
               <>
                 <select
-                  aria-label={'Order step ' + (i + 1)}
+                  aria-label={t('ordersGuided.stepAria', { n: i + 1 }, 'Order step ' + (i + 1))}
                   value={line}
                   onChange={(e) => replace(i, indent + e.target.value)}
                 >
@@ -116,7 +122,11 @@ export function OrdersGuidedEditor({
                   <button
                     type="button"
                     key={d}
-                    aria-label={'Move order step ' + (i + 1) + (d < 0 ? ' up' : ' down')}
+                    aria-label={
+                      d < 0
+                        ? t('ordersGuided.moveUpAria', { n: i + 1 }, 'Move order step ' + (i + 1) + ' up')
+                        : t('ordersGuided.moveDownAria', { n: i + 1 }, 'Move order step ' + (i + 1) + ' down')
+                    }
                     disabled={swapOrderLines(source, i, i + d) === source}
                     onClick={() => commit(swapOrderLines(source, i, i + d))}
                   >
@@ -125,7 +135,7 @@ export function OrdersGuidedEditor({
                 ))}
                 <button
                   type="button"
-                  aria-label={'Remove order step ' + (i + 1)}
+                  aria-label={t('ordersGuided.removeAria', { n: i + 1 }, 'Remove order step ' + (i + 1))}
                   onClick={() => commit(rows.filter((_, j) => j !== i).join('\n'))}
                 >
                   ×
@@ -138,7 +148,7 @@ export function OrdersGuidedEditor({
 
       <div className="pilot-tools">
         <select
-          aria-label="Add order step"
+          aria-label={t('ordersGuided.addStepAria', undefined, 'Add order step')}
           value=""
           onChange={(e) => {
             if (!e.target.value) return;
@@ -146,7 +156,7 @@ export function OrdersGuidedEditor({
           }}
         >
           <option value="" disabled>
-            + Add order step
+            {t('ordersGuided.addStepOpt', undefined, '+ Add order step')}
           </option>
           {mainChoices.map((c) => (
             <option key={c} value={c}>
@@ -157,7 +167,7 @@ export function OrdersGuidedEditor({
 
         {hasWhen && (
           <select
-            aria-label="Add return step"
+            aria-label={t('ordersGuided.addReturnAria', undefined, 'Add return step')}
             value=""
             onChange={(e) => {
               if (!e.target.value) return;
@@ -165,7 +175,7 @@ export function OrdersGuidedEditor({
             }}
           >
             <option value="" disabled>
-              + Add inside when returns
+              {t('ordersGuided.addReturnOpt', undefined, '+ Add inside when returns')}
             </option>
             {returnChoices.map((c) => (
               <option key={c} value={c}>
@@ -176,10 +186,10 @@ export function OrdersGuidedEditor({
         )}
       </div>
 
-      {rt?.error && <p role="alert">{rt.error.message}</p>}
+      {rt?.error && <p role="alert">{localizeScriptError(rt.error.message)}</p>}
       {preview && (
         <details open className="code-peek">
-          <summary>Live code</summary>
+          <summary>{t('blocks.liveCode', undefined, 'Live code')}</summary>
           <pre>
             {rows.map((line, i) => (
               <span key={i} className={active === i + 1 ? 'is-on' : ''}>

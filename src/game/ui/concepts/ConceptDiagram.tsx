@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../i18n';
 import { ModelThumb, type ThumbKind } from '../terminals/BuildingThumbnail';
 
 interface FlowNode {
@@ -175,14 +176,16 @@ function ThickArrow({ label }: { label?: string }) {
 }
 
 function FlowItem({ node, stepNum }: { node: FlowNode; stepNum?: number }) {
+  const label = t(`diag.lbl.${node.label}`, undefined, node.label);
+  const tag = node.tag ? t(`diag.tag.${node.tag}`, undefined, node.tag) : undefined;
   return (
     <div className="vf-item">
       <div className="vf-model">
         {stepNum !== undefined && <span className="vf-step-num">{stepNum}</span>}
-        <ModelThumb kind={node.kind} label={node.label} />
+        <ModelThumb kind={node.kind} label={label} />
       </div>
-      <span className="vf-label">{node.label}</span>
-      {node.tag && <span className={`vf-tag is-${node.tagTone ?? 'amber'}`}>{node.tag}</span>}
+      <span className="vf-label">{label}</span>
+      {tag && <span className={`vf-tag is-${node.tagTone ?? 'amber'}`}>{tag}</span>}
     </div>
   );
 }
@@ -193,22 +196,27 @@ function FlowItem({ node, stepNum }: { node: FlowNode; stepNum?: number }) {
  * and clear YES/NO branch forks so players grasp the core structure at a glance.
  */
 export function ConceptDiagram({ id }: { id: string }) {
+  useLocale();
   const flow = FLOWS[id];
   if (!flow) return null;
 
   const branchBase = flow.steps.length;
+  const loopBadge = flow.loopBadge ? t(`diag.loopBadge.${id}`, undefined, flow.loopBadge) : undefined;
+  const loopReturnLabel = flow.loopReturnLabel
+    ? t(`diag.loopReturn.${id}`, undefined, flow.loopReturnLabel)
+    : undefined;
 
   return (
     <div
-      className={`vf-strip ${flow.loopReturnLabel ? 'is-loop' : ''} ${flow.branch ? 'is-branch' : ''}`}
-      aria-label={`Visual 3D flow for ${id}`}
+      className={`vf-strip ${loopReturnLabel ? 'is-loop' : ''} ${flow.branch ? 'is-branch' : ''}`}
+      aria-label={t('diag.aria', { id }, `Visual 3D flow for ${id}`)}
     >
-      {flow.loopBadge && <div className="vf-loop-pill">{flow.loopBadge}</div>}
+      {loopBadge && <div className="vf-loop-pill">{loopBadge}</div>}
       <div className="vf-row">
         {flow.steps.map((s, i) => (
           <div key={`${s.node.label}-${i}`} className="vf-seg">
             <FlowItem node={s.node} stepNum={i + 1} />
-            {s.arrow && <ThickArrow label={s.arrow} />}
+            {s.arrow && <ThickArrow label={t(`diag.arrow.${s.arrow}`, undefined, s.arrow)} />}
           </div>
         ))}
         {flow.branch && (
@@ -233,12 +241,14 @@ export function ConceptDiagram({ id }: { id: string }) {
             </svg>
             <div className="vf-branch-lanes">
               <div className="vf-branch-row is-yes">
-                <span className="vf-branch-lbl is-teal">{flow.branch.yesLabel}</span>
+                <span className="vf-branch-lbl is-teal">
+                  {t(`diag.branch.${flow.branch.yesLabel}`, undefined, flow.branch.yesLabel)}
+                </span>
                 <FlowItem node={flow.branch.yesNode} stepNum={branchBase + 1} />
               </div>
               <div className="vf-branch-row is-no">
                 <span className={`vf-branch-lbl is-${flow.branch.noTone ?? 'amber'}`}>
-                  {flow.branch.noLabel}
+                  {t(`diag.branch.${flow.branch.noLabel}`, undefined, flow.branch.noLabel)}
                 </span>
                 <FlowItem node={flow.branch.noNode} stepNum={branchBase + 2} />
               </div>
@@ -246,7 +256,7 @@ export function ConceptDiagram({ id }: { id: string }) {
           </div>
         )}
       </div>
-      {flow.loopReturnLabel && (
+      {loopReturnLabel && (
         <div className="vf-loop-return" aria-hidden>
           <svg className="vf-loop-svg" viewBox="0 0 420 34" preserveAspectRatio="none">
             <path
@@ -258,7 +268,7 @@ export function ConceptDiagram({ id }: { id: string }) {
             />
             <path d="M18 13 L26 2 L34 13 Z" fill="var(--ui-amber-dark)" />
           </svg>
-          <span className="vf-loop-return-pill">{flow.loopReturnLabel}</span>
+          <span className="vf-loop-return-pill">{loopReturnLabel}</span>
         </div>
       )}
     </div>

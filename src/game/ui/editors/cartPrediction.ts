@@ -1,4 +1,5 @@
 import { hasErrors, parseProgram, type Expr, type Stmt } from '../../../script';
+import { t, tp } from '../../i18n';
 import type { Mode, Task } from '../../learningPath';
 
 /**
@@ -152,10 +153,10 @@ function question(prompt: string, right: string, wrong: string[], source: string
 }
 
 function emptyPileQuestion(program: Program, source: string): CartPrediction | null {
-  const prompt = 'When Cart-1 hits an empty pile, what will happen?';
-  const recover = 'Run "on error" and continue to the next pile';
-  const crash = 'Stop with an error at the empty pile';
-  const refill = 'Refill the empty pile';
+  const prompt = t('predict.empty.prompt', undefined, 'When Cart-1 hits an empty pile, what will happen?');
+  const recover = t('predict.empty.recover', undefined, 'Run "on error" and continue to the next pile');
+  const crash = t('predict.empty.crash', undefined, 'Stop with an error at the empty pile');
+  const refill = t('predict.empty.refill', undefined, 'Refill the empty pile');
   const everything = [program.body, ...[...program.functions.values()].map((f) => f.body)];
   const picksUp = (s: Stmt) => s.kind === 'command' && s.command === 'pickUp';
   if (!everything.some((b) => some(b, picksUp))) return null;
@@ -181,7 +182,7 @@ function pickDestQuestion(program: Program, source: string): CartPrediction | nu
   const answer = first.then[0];
   if (answer?.kind !== 'return' || answer.value?.kind !== 'str') return null;
   return question(
-    'If the Hub is full, which place will pick_dest() give back?',
+    t('predict.pickDest.prompt', undefined, 'If the Hub is full, which place will pick_dest() give back?'),
     answer.value.value,
     ['hub', 'warehouse', 'scrap pile'],
     source,
@@ -201,10 +202,10 @@ export function buildCartPrediction(task: Task, source: string): CartPrediction 
 
   if ((task === 'use-lists' || task === 'grow-list') && trace.complete) {
     const n = new Set(trace.visits.filter((p) => /scrap|pile/i.test(p))).size;
-    const piles = (k: number) => (k === 1 ? '1 pile' : `${k} piles`);
+    const piles = (k: number) => tp('predict.piles.count', k);
     if (n > 0)
       return question(
-        'How many different piles does your code send Cart-1 to?',
+        t('predict.piles.prompt', undefined, 'How many different piles does your code send Cart-1 to?'),
         piles(n),
         [piles(n + 1), piles(n === 1 ? 3 : n - 1)],
         source,
@@ -214,24 +215,36 @@ export function buildCartPrediction(task: Task, source: string): CartPrediction 
   const fn = [...program.functions.values()][0];
   if (task === 'func-define' && fn && trace.complete) {
     const n = trace.calls.get(fn.name) ?? 0;
-    const times = (k: number) => (k === 1 ? '1 time' : `${k} times`);
+    const times = (k: number) => tp('predict.calls.count', k);
     if (n > 0)
       return question(
-        `How many times will Cart-1 run ${fn.name}()?`,
+        t('predict.calls.prompt', { fn: fn.name }, `How many times will Cart-1 run ${fn.name}()?`),
         times(n),
-        [times(n + 1), '0 times'],
+        [times(n + 1), times(0)],
         source,
       );
     if (trace.visits.length === 0)
       return question(
-        `You defined ${fn.name}(). What will Cart-1 do when you press Run?`,
-        'Nothing yet: a function only runs when called',
-        [`Run ${fn.name}() once`, `Run ${fn.name}() forever`],
+        t(
+          'predict.defined.prompt',
+          { fn: fn.name },
+          `You defined ${fn.name}(). What will Cart-1 do when you press Run?`,
+        ),
+        t('predict.defined.nothing', undefined, 'Nothing yet: a function only runs when called'),
+        [
+          t('predict.defined.once', { fn: fn.name }, `Run ${fn.name}() once`),
+          t('predict.defined.forever', { fn: fn.name }, `Run ${fn.name}() forever`),
+        ],
         source,
       );
   }
 
   const [first, ...rest] = trace.visits;
   if (!first) return null;
-  return question('Where will Cart-1 drive first?', first, [...rest, 'hub', 'scrap pile', 'warehouse'], source);
+  return question(
+    t('predict.firstDrive.prompt', undefined, 'Where will Cart-1 drive first?'),
+    first,
+    [...rest, 'hub', 'scrap pile', 'warehouse'],
+    source,
+  );
 }
