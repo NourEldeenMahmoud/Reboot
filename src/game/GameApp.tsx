@@ -41,6 +41,7 @@ import { AiTracePanel } from './ui/panels/AiTracePanel';
 // BeforeAfterCard is now surfaced inside ConceptCard at chapter end.
 import { WorldLabels } from './ui/hud/WorldLabels';
 import { TitleScreen } from './ui/panels/TitleScreen';
+import { JourneyScreen } from './ui/journey/JourneyScreen';
 import './ui/styles/game.css';
 import './ui/styles/rtl.css';
 
@@ -94,7 +95,7 @@ export function GameApp() {
       <div className="canvas-wrap">
         <GameCanvas world={world} />
       </div>
-      {screen === 'title' ? <TitleScreen /> : <GameHud world={world} />}
+      {screen === 'title' ? <TitleScreen /> : screen === 'journey' ? <JourneyScreen /> : <GameHud world={world} />}
       {panel === 'parent-report' && <ParentReportModal world={world} />}
     </div>
   );

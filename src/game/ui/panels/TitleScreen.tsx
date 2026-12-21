@@ -4,6 +4,7 @@ import { play } from '../../audio/sfx';
 import { filmRuntime } from '../../cinematic/runtime';
 import { LOCALE_OPTIONS, t, tp, useLocale } from '../../i18n';
 import { loadGame, newGame, saveInfo } from '../../session';
+import { enterJourney } from '../../journey/sessionBridge';
 import { useGame } from '../../store';
 import { ChapterSelectPanel, SettingsPanel } from './Panels';
 import pkg from '../../../../package.json';
@@ -239,6 +240,15 @@ export function TitleScreen() {
               onClick={() => go(() => loadGame())}
             />
           )}
+          <MenuButton
+            label={t('journey.titleBtn', undefined, 'My Journey')}
+            hint={
+              info
+                ? t('journey.titleHint', undefined, 'Explore your saved city, code & learning evidence (read-only)')
+                : t('journey.titleHintEmpty', undefined, 'Inspect your saved city & learning progress once you save')
+            }
+            onClick={() => go(() => enterJourney())}
+          />
           <MenuButton
             primary={!info}
             label={t('title.newGame', undefined, 'New game')}

@@ -122,7 +122,7 @@ export interface ChapterCompleteNotice {
 }
 
 export interface GameStore {
-  screen: 'title' | 'game';
+  screen: 'title' | 'game' | 'journey';
   world: GameWorld | null;
   director: CampaignDirector | null;
   /** Bumped a few times per second so HUD panels re-read the mutable simulation. */
