@@ -102,7 +102,7 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
         fillPct: Math.min(100, Math.round((world.power.demand / Math.max(1, world.power.produced)) * 100)),
         advice:
           margin < 10
-            ? { text: 'Grid tight → build Solar Array (+20 kW)', tone: 'amber' }
+            ? { text: 'Grid tight → build Solar Array (+25 kW by day)', tone: 'amber' }
             : { text: 'Steady day & night base power', tone: 'good' },
       };
     }

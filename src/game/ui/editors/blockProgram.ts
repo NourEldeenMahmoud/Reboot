@@ -43,9 +43,11 @@ export const places = [
   'roadside scrap',
   'east scrap pile',
   'north scrap pile',
-  'solar 2 site',
-  'shelter 3 site',
 ];
+/** Named construction sites ("solar 2 site") come from the world, not from this list. */
+export const isSiteName = (p: string) => / site$/.test(p) && p !== 'building site';
+export const constructionSites = (world: { buildings: Array<{ name: string; state: string }> }) =>
+  world.buildings.filter((b) => b.state === 'construction').map((b) => `${b.name} site`);
 const FUNCTION_TASKS = new Set(['func-define', 'func-params', 'func-return']);
 export const isFunctionTask = (task: Task) => FUNCTION_TASKS.has(task);
 const LIST_TASKS = new Set(['use-lists', 'grow-list', 'list-sites']);
@@ -53,9 +55,25 @@ export const isListTask = (task: Task) => LIST_TASKS.has(task);
 const ERROR_TASKS = new Set(['catch-error']);
 export const isErrorTask = (task: Task) => ERROR_TASKS.has(task);
 
-export function toolbox(task: Task) {
+/**
+ * Settler requests and monitor steps reuse the tools of the lesson they build on, so the
+ * learner's rung can express the answer. Only the palette is shared: the lesson's one-click
+ * helpers stay on the lesson itself.
+ */
+const TOOL_TASK: Record<string, Task> = {
+  'request-pump-site': 'order',
+  'request-two-carts': 'func-return',
+  'request-site-list': 'list-sites',
+  'request-warehouse-full': 'catch-error',
+};
+export const toolTask = (task: Task): Task => TOOL_TASK[task] ?? task;
+
+export function toolbox(rawTask: Task) {
+  const task = toolTask(rawTask);
   const focus: string[] =
-    task === 'order'
+    task === 'log-machine'
+      ? ['say', 'define', 'call', 'let', 'ret', 'check', 'repeat']
+      : task === 'order'
       ? []
       : task === 'variables'
         ? ['set', 'count', 'say', 'repeat']
@@ -144,7 +162,7 @@ function piece(line: string): Piece {
   let m: RegExpMatchArray | null;
   if (line.startsWith('go to ')) {
     const place = line.slice(6);
-    if (places.includes(place) || IDENT.test(place)) return make('drive', { VALUE: place });
+    if (places.includes(place) || isSiteName(place) || IDENT.test(place)) return make('drive', { VALUE: place });
   }
   if (line === 'say trips' || line === 'say "Trip done!"' || line === 'say "Skipping empty pile"')
     return make('say', { VALUE: line.slice(4) });

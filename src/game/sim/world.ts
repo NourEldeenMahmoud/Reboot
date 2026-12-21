@@ -50,7 +50,7 @@ export const TICK_SECONDS = 1 / 20;
 /** A settler walking in from the valley road, with the fixed profession they arrive with. */
 export type ArrivalSpec = Pick<Settler, 'name' | 'role' | 'model'> & { profession?: Profession };
 
-/** A night radio message: word 1 in reversed numbers, word 2 shifted letters naming who is coming. */
+/** A night radio message: word 1 as letter numbers (A=1), word 2 shifted letters naming who is coming. */
 export interface RadioSignal {
   first: string;
   second: string;
@@ -2428,10 +2428,10 @@ export class GameWorld {
       return '# Floodlight rules (none yet, so it stays ON day and night)\n';
     }
     if (b.type === 'water') {
-      return ['# Water Pump control', 'pump water'].join('\n');
+      return ['# Water Pump control', '# TODO: tell the pump what to do', ''].join('\n');
     }
     if (b.type === 'warehouse') {
-      return ['# Warehouse alert script', '# TODO: send "low" or log stock updates with say', ''].join('\n');
+      return ['# Warehouse status script', '# TODO: log stock updates with say', ''].join('\n');
     }
     return [`# ${BUILDING_DEFS[b.type].label} control`, ''].join('\n');
   }
@@ -2616,7 +2616,12 @@ export class GameWorld {
         }
       }
     }
-    b.codeStatus = parts.length > 0 ? `Running: ${parts.join(', ')}.` : 'Code active.';
+    b.codeStatus =
+      parts.length > 0
+        ? `Running: ${parts.join(', ')}.`
+        : res.program.body.length === 0
+          ? 'Nothing to run yet: only comments. Add a command.'
+          : 'Code active.';
     return { ok: true, diagnostics: diags, status: b.codeStatus };
   }
 
@@ -3700,7 +3705,7 @@ export class GameWorld {
     for (const p of this.explorationSites) if (p.discovered) this.revealAt(p.x, p.z, 36);
   }
 
-  // ───────────────────────────── Nadia's orders (Chapter 11: Delegation) ─────────────────────────────
+  // ───────────────────────────── Nadia's orders (Chapter 9: Delegation) ─────────────────────────────
 
   /** The code Nadia follows. She only acts on it after "Run orders". */
   ordersBlockDraft?: { source: string; state: Record<string, unknown> };
@@ -3916,6 +3921,9 @@ export class GameWorld {
     s.carrying = null;
     this.scoutTrip = null;
     this.flags.add('nadia_trip_done');
+    if (site.code === 'rail yard' || site.id === 'poi-scrap-nw') {
+      this.flags.add('nadia_explored_rail_yard');
+    }
     s.task = { kind: 'none' };
     s.status = 'Back at camp';
     if (this.ordersRuntime?.triggerMessage('nadia returns')) this.flags.add('nadia_when_returns');
@@ -4005,7 +4013,7 @@ export class GameWorld {
   }
 
   /**
-   * Tonight's message. Word 1 is sent as reversed numbers (Z=1 … A=26); word 2 is shifted letters and
+   * Tonight's message. Word 1 is sent as letter numbers (A=1 … Z=26); word 2 is shifted letters and
    * names who is coming. The first message brings the Scout; later ones a random Worker, Farmer or Engineer.
    */
   radioSignal(): RadioSignal {
@@ -4033,6 +4041,11 @@ export class GameWorld {
     if (firstTime) {
       this.flags.add('scout_unlocked');
       spec = { name: 'Nadia', role: 'settler', model: 'p3-scout-female', profession: 'scout' };
+      // Welcome Nadia immediately after decoding so Ch8 finishes as a short beat with no fast-forward (F27).
+      this.queueArrivals([spec]);
+      this.addLog('Radio Tower', 'system', `Signal decoded: ${spec.name} (${sig.profession}) is arriving at camp.`, 'info');
+      this.toast(`📻 ${spec.name} the ${sig.profession} heard you and is walking into camp!`, 'good');
+      return { newcomerName: spec.name, profession: sig.profession, firstTime };
     } else {
       const pool = RADIO_NEWCOMERS[sig.profession as 'worker' | 'farmer' | 'engineer'];
       const pick = pool[this.radioMessages % pool.length];

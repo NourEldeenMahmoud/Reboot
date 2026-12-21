@@ -40,6 +40,81 @@
   flex-wrap: wrap;
   margin-bottom: 0.65rem;
 }
+.pilot-tools button.is-active {
+  background: #b7e4d7;
+  border-color: #1c5a52;
+}
+.pilot-choice {
+  flex: 1 1 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 9px;
+  background: #1b2a33;
+  border: 1px solid #486472;
+  color: #f8edd9;
+  font-size: 0.8rem;
+}
+.pilot-choice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+.pilot-choice-head strong {
+  color: #ffe3a5;
+  font-size: 0.82rem;
+}
+.pilot-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.pilot-choice-options button {
+  text-align: left;
+  background: #fff2d9;
+  color: #1f2b33;
+}
+.pilot-choice-options button:hover {
+  background: #d7f2e9;
+}
+.pilot-choice-feedback {
+  margin: 0.4rem 0 0;
+  color: #ffb59e;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.pilot-predict {
+  margin: 0 0.8rem 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: #1b2a33;
+  border: 1px solid #5c8a85;
+  color: #f8edd9;
+  font-size: 0.82rem;
+}
+.pilot-predict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+.pilot-predict-head strong {
+  color: #ffe3a5;
+  font-size: 0.83rem;
+}
+.pilot-predict-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.pilot-predict-note.is-ok {
+  color: #9be8d4;
+}
+.pilot-predict-note.is-reveal {
+  color: #ffd38e;
+}
 .pilot-work button,
 .pilot-work select,
 .pilot-coach button {

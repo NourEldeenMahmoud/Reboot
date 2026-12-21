@@ -1,6 +1,15 @@
 import { editorPath, pilotTask, profileRule, respond, supportsCards, type Offer } from '../../learningPath';
 import { PilotEditor } from '../editors/PilotEditor';
-import { canStructure, lessonGoal, lessonTip, instructions, visibleEditor, type Mode } from '../editors/pilot';
+import {
+  canStructure,
+  instructions,
+  lessonGoal,
+  lessonTip,
+  visibleEditor,
+  type Mode,
+  type Task,
+} from '../editors/pilot';
+import { buildCartPrediction, shouldPredictBeforeRun } from '../editors/cartPrediction';
 import { cardsToSource } from '../editors/cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
@@ -321,9 +330,13 @@ export function Terminal({ world }: { world: GameWorld }) {
   const assistantOpen = useGame((s) => s.assistantOpen);
   const profile = useGame((s) => s.profile);
   const objectiveId = director?.view(world).objectives.find((o) => o.current)?.id;
+  const freePlay = director?.s.phase === 'free';
+  const isCart = Boolean(machine && (machine.kind === 'hauler' || machine.name.startsWith('Cart-')));
   const task =
-    machine?.name === 'Cart-1' && program && !program.readOnly
-      ? pilotTask(director?.mission?.id, objectiveId)
+    isCart && program && !program.readOnly
+      ? freePlay
+        ? 'free-play'
+        : pilotTask(director?.mission?.id, objectiveId)
       : null;
   const key = [task, program?.id, profile.age_band, profile.experience].join('/');
   const [choice, choose] = useState<{ key: string; mode: Mode; world: GameWorld } | null>(null);
@@ -353,9 +366,11 @@ export function Terminal({ world }: { world: GameWorld }) {
   }, [world, machine, mode, task]);
   if (!machine) return null;
   const missionIdx = director?.s.missionIndex ?? 0;
-  const freePlay = director?.s.phase === 'free';
   const showCardsTab = resolveShowCardsTab(profile, freePlay, missionIdx, Boolean(cards));
   const showHubTab = assistantEnabled();
+  // Outside a cart lesson the old Cards/Text view shows. Text only appears once the learner's rung
+  // on the ladder reaches Code, so a young learner never gets a text editor by accident.
+  const textAllowed = textUnlocked && (!path || editorPath(profile, 'cart-free', path).available.includes('Code'));
   const textMode = resolveTextMode({
     profile,
     incompatible: Boolean(incompatible),
@@ -363,7 +378,7 @@ export function Terminal({ world }: { world: GameWorld }) {
     hasProgram: Boolean(program),
     readOnly: Boolean(program?.readOnly),
     showCardsTab,
-    textUnlocked,
+    textUnlocked: textAllowed,
     textPref,
   });
   const select = (m: Mode) => {
@@ -397,7 +412,7 @@ export function Terminal({ world }: { world: GameWorld }) {
     play('click');
   };
   const showModeTabs = Boolean(
-    program && !program.readOnly && ((showCardsTab && textUnlocked) || showHubTab),
+    program && !program.readOnly && ((showCardsTab && textAllowed) || showHubTab),
   );
   const coach =
     program && !program.readOnly
@@ -499,19 +514,21 @@ export function Terminal({ world }: { world: GameWorld }) {
                     <Icon name="programs" size={18} /> Cards
                   </button>
                 )}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!assistantOpen && (textMode || !showCardsTab)}
-                  className={`${!assistantOpen && (textMode || !showCardsTab) ? 'on' : ''} ${!textPref && textUnlocked && showCardsTab ? 'is-new' : ''}`}
-                  onClick={() => {
-                    useGame.setState({ assistantOpen: false });
-                    if (showCardsTab) switchMode(true);
-                    else play('click');
-                  }}
-                >
-                  <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
-                </button>
+                {(!showCardsTab || textAllowed) && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!assistantOpen && (textMode || !showCardsTab)}
+                    className={`${!assistantOpen && (textMode || !showCardsTab) ? 'on' : ''} ${!textPref && textAllowed && showCardsTab ? 'is-new' : ''}`}
+                    onClick={() => {
+                      useGame.setState({ assistantOpen: false });
+                      if (showCardsTab) switchMode(true);
+                      else play('click');
+                    }}
+                  >
+                    <Icon name="text" size={18} /> {showCardsTab ? 'Edit as text' : 'Code'}
+                  </button>
+                )}
               </>
             )}{' '}
             {showHubTab && (
@@ -578,7 +595,14 @@ export function Terminal({ world }: { world: GameWorld }) {
                 coach={coach}
               />
             )}
-            <Controls world={world} machine={machine} program={program} />
+            <Controls
+              world={world}
+              machine={machine}
+              program={program}
+              task={task}
+              mode={mode}
+              isExpert={isExpertProfile(profile)}
+            />
             {textMode && <Watch world={world} machine={machine} rewindIndex={rewindIndex} />}
           </>
         ) : (
@@ -1186,10 +1210,16 @@ function Controls({
   world,
   machine,
   program,
+  task,
+  mode,
+  isExpert,
 }: {
   world: GameWorld;
   machine: Machine;
   program: Program;
+  task: Task | null;
+  mode: Mode | null;
+  isExpert: boolean;
 }) {
   const rt = machine.runtime;
   const running = machine.state === 'running' && rt && !rt.finished;
@@ -1200,7 +1230,18 @@ function Controls({
   const canRun =
     !incomplete && !program.readOnly && machine.state !== 'broken' && machine.state !== 'malfunction';
   const paused = world.paused;
-  const run = () => {
+  const needsPredict = shouldPredictBeforeRun(task, mode, isExpert);
+  const predictKey = `${task ?? ''}|${program.id}|${program.source}`;
+  const [predictOpen, setPredictOpen] = useState(false);
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
+  const [predictNote, setPredictNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [prevPredictKey, setPrevPredictKey] = useState(predictKey);
+  if (prevPredictKey !== predictKey) {
+    setPrevPredictKey(predictKey);
+    setPredictOpen(false);
+    setPredictNote(null);
+  }
+  const executeRun = () => {
     const res = world.runProgram(program.id);
     notifyProactiveRun(world, machine.name, program.source, res.diagnostics);
     if (!res.ok) {
@@ -1221,6 +1262,33 @@ function Controls({
     world.resume();
     useGame.setState({ rewindIndex: null });
     play('run');
+  };
+  const run = () => {
+    // No question when the answer is not certain: Run just runs.
+    if (needsPredict && task && answeredKey !== predictKey && buildCartPrediction(task, program.source)) {
+      setPredictOpen(true);
+      setPredictNote(null);
+      play('click');
+      return;
+    }
+    executeRun();
+  };
+  const prediction = predictOpen && task ? buildCartPrediction(task, program.source) : null;
+  const answerPrediction = (optionId: string) => {
+    if (!prediction) return;
+    const picked = prediction.options.find((o) => o.id === optionId);
+    const right = prediction.options.find((o) => o.correct);
+    setAnsweredKey(predictKey);
+    setPredictOpen(false);
+    if (picked?.correct) {
+      setPredictNote({ ok: true, text: `✓ Right! ${picked.label}` });
+    } else {
+      setPredictNote({
+        ok: false,
+        text: `Actually: ${right?.label ?? ''}. Running so you can watch!`,
+      });
+    }
+    executeRun();
   };
   const togglePause = () => {
     if (paused) world.resume();
@@ -1252,29 +1320,58 @@ function Controls({
     play('click');
   };
   return (
-    <div className="term-controls" role="toolbar" aria-label="Program controls">
-      <button
-        className="kit kit-teal run-btn"
-        onClick={run}
-        disabled={!canRun}
-        title="Run from the first line"
-      >
-        <Icon name={running ? 'repeat' : 'play'} size={20} />
-        {running ? 'Restart' : 'Run'}
-      </button>
-      <button className="kit kit-cream" onClick={togglePause} title="Pause or resume the world (Space)">
-        <Icon name={paused ? 'play' : 'pause'} size={18} />
-        {paused ? 'Resume' : 'Pause'}
-      </button>
-      <button className="kit kit-cream" onClick={step} disabled={!canRun} title="Run one line, then pause">
-        <Icon name="step" size={18} />
-        Step
-      </button>
-      <button className="kit kit-cream" onClick={stop} disabled={!rt} title="Stop this machine">
-        <Icon name="stop" size={18} />
-        Stop
-      </button>
-    </div>
+    <>
+      {prediction && (
+        <div className="pilot-predict" role="group" aria-label="Predict before running">
+          <div className="pilot-predict-head">
+            <strong>Before you run — what will the cart do?</strong>
+          </div>
+          <p className="pilot-predict-note">{prediction.prompt}</p>
+          <div className="bt-chip-row">
+            {prediction.options.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="snip-btn"
+                onClick={() => answerPrediction(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!prediction && predictNote && (
+        <div className="pilot-predict" role="status">
+          <p className={`pilot-predict-note ${predictNote.ok ? 'is-ok' : 'is-reveal'}`}>
+            {predictNote.text}
+          </p>
+        </div>
+      )}
+      <div className="term-controls" role="toolbar" aria-label="Program controls">
+        <button
+          className="kit kit-teal run-btn"
+          onClick={run}
+          disabled={!canRun}
+          title="Run from the first line"
+        >
+          <Icon name={running ? 'repeat' : 'play'} size={20} />
+          {running ? 'Restart' : 'Run'}
+        </button>
+        <button className="kit kit-cream" onClick={togglePause} title="Pause or resume the world (Space)">
+          <Icon name={paused ? 'play' : 'pause'} size={18} />
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+        <button className="kit kit-cream" onClick={step} disabled={!canRun} title="Run one line, then pause">
+          <Icon name="step" size={18} />
+          Step
+        </button>
+        <button className="kit kit-cream" onClick={stop} disabled={!rt} title="Stop this machine">
+          <Icon name="stop" size={18} />
+          Stop
+        </button>
+      </div>
+    </>
   );
 }
 

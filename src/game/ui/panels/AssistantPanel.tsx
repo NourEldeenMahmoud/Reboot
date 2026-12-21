@@ -317,7 +317,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
       <div className={`asst-embedded-offline ${embedded ? 'is-embedded' : ''}`}>
         <Badge speaker="hub" />
         <strong>HUB Assistant is offline</strong>
-        <p className="muted">Start the local AI server to chat with HUB directly inside the IDE.</p>
+        <p className="muted">HUB is offline. Start the local AI server to chat with HUB here.</p>
       </div>
     );
   }

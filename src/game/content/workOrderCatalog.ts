@@ -2,7 +2,18 @@
  * Extended work-order templates covering Chapters 1–9 (mandatory & optional).
  * Pure TypeScript: no React or Three.js.
  */
-import { gradeLampProgram, gradePumpPowerProgram, gradeScriptOrder } from '../sim/buildingEval';
+import {
+  countCalls,
+  gradeLampProgram,
+  gradePumpPowerProgram,
+  gradeScriptOrder,
+  hasCommand,
+  hasExpr,
+  hasStmt,
+  walkExprs,
+  walkStmts,
+} from '../sim/buildingEval';
+import type { Expr, Program } from '../../script';
 import { BALANCE } from '../sim/defs';
 import type { WorkOrderTemplate } from './workOrders';
 
@@ -76,30 +87,33 @@ export const GEN_STARTUP_ORDER: WorkOrderTemplate = {
       {
         id: 'no-all-at-once',
         label: { ar: 'مفيش "شغّل كله مرة واحدة"', en: 'Avoid "turn on all"' },
-        test: (s) => !/turn\s+on\s+all/i.test(s),
+        test: (_p, s) => !/turn\s+on\s+all/i.test(s),
       },
       {
         id: 'hub-before-lights',
         label: { ar: 'الـ Hub قبل النور', en: 'Hub before lights' },
-        test: (s) => {
-          const h = s.toLowerCase().indexOf('hub');
+        test: (p, s) => {
+          if (!hasCommand(p, 'turnOn')) return false;
+          const lower = s.toLowerCase();
+          const h = lower.indexOf('hub');
           const l = Math.min(
-            s.toLowerCase().indexOf('lamp') >= 0 ? s.toLowerCase().indexOf('lamp') : Infinity,
-            s.toLowerCase().indexOf('light') >= 0 ? s.toLowerCase().indexOf('light') : Infinity,
+            lower.indexOf('lamp') >= 0 ? lower.indexOf('lamp') : Infinity,
+            lower.indexOf('light') >= 0 ? lower.indexOf('light') : Infinity,
           );
-          return h >= 0 && l >= 0 && h < l;
+          return h >= 0 && l < Infinity && h < l;
         },
       },
       {
         id: 'camp-last',
         label: { ar: 'باقي الكامب في الآخر', en: 'Rest of camp last' },
-        test: (s) => {
+        test: (_p, s) => {
+          const lower = s.toLowerCase();
           const l = Math.min(
-            s.toLowerCase().indexOf('lamp') >= 0 ? s.toLowerCase().indexOf('lamp') : Infinity,
-            s.toLowerCase().indexOf('light') >= 0 ? s.toLowerCase().indexOf('light') : Infinity,
+            lower.indexOf('lamp') >= 0 ? lower.indexOf('lamp') : Infinity,
+            lower.indexOf('light') >= 0 ? lower.indexOf('light') : Infinity,
           );
-          const c = s.toLowerCase().indexOf('camp');
-          return c >= 0 && l < c;
+          const c = lower.indexOf('camp');
+          return c >= 0 && l < Infinity && l < c;
         },
       },
     ]),
@@ -167,19 +181,33 @@ export const PUMP_SITE_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.flags.has('machine_delivered_hub') && !w.workOrders.isSolved('pump-site'),
   grade: (source, difficulty) =>
     gradeScriptOrder('water', source, [
-      { id: 'pickup', label: { ar: 'خد خامات', en: 'Pick up materials' }, test: (s) => /pick\s+up/i.test(s) },
+      { id: 'pickup', label: { ar: 'خد خامات', en: 'Pick up materials' }, test: (p) => hasCommand(p, 'pickUp') },
       {
         id: 'to-site',
         label: { ar: 'الوجهة building site', en: 'Target building site' },
-        test: (s) => /building\s+site|water/i.test(s),
+        test: (p) =>
+          hasStmt(
+            p,
+            (st) =>
+              st.kind === 'command' &&
+              st.command === 'goTo' &&
+              Boolean(st.place && /building\s+site|water|site/i.test(st.place)),
+          ),
       },
-      { id: 'drop', label: { ar: 'نزّل الحمولة', en: 'Drop cargo' }, test: (s) => /drop/i.test(s) },
+      { id: 'drop', label: { ar: 'نزّل الحمولة', en: 'Drop cargo' }, test: (p) => hasCommand(p, 'drop') },
       ...(difficulty === 'coder'
         ? [
             {
               id: 'return-hub',
               label: { ar: 'ارجع للـ Hub في الآخر', en: 'Return to hub' },
-              test: (s: string) => /go\s+to\s+hub/i.test(s),
+              test: (p: Program) =>
+                hasStmt(
+                  p,
+                  (st) =>
+                    st.kind === 'command' &&
+                    st.command === 'goTo' &&
+                    Boolean(st.place && st.place.toLowerCase() === 'hub'),
+                ),
             },
           ]
         : []),
@@ -237,12 +265,25 @@ export const TWO_SITES_ORDER: WorkOrderTemplate = {
       {
         id: 'two-drops',
         label: { ar: 'عمليتين drop على الأقل', en: 'At least 2 drops' },
-        test: (s) => (s.match(/\bdrop\b/gi) ?? []).length >= 2,
+        test: (p) => {
+          let drops = 0;
+          walkStmts(p.body, (st) => {
+            if (st.kind === 'command' && st.command === 'drop') drops += 1;
+          });
+          return drops >= 2;
+        },
       },
       {
         id: 'site-mentioned',
         label: { ar: 'ذكر موقع البناء', en: 'Mentions building site' },
-        test: (s) => /building\s+site|site/i.test(s),
+        test: (p) =>
+          hasStmt(
+            p,
+            (st) =>
+              st.kind === 'command' &&
+              st.command === 'goTo' &&
+              Boolean(st.place && /building\s+site|site/i.test(st.place)),
+          ),
       },
     ]),
 };
@@ -301,19 +342,52 @@ export const TRIP_COUNTER_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.flags.has('used_variables') && !w.workOrders.isSolved('trip-counter'),
   grade: (source, difficulty) =>
     gradeScriptOrder('hub', source, [
-      { id: 'var-init', label: { ar: 'بداية المتغير 0', en: 'Init variable to 0' }, test: (s) => /set\s+\w+\s+to\s+0\b/i.test(s) },
+      {
+        id: 'var-init',
+        label: { ar: 'بداية المتغير 0', en: 'Init variable to 0' },
+        test: (p) =>
+          hasStmt(p, (st) => st.kind === 'set' && st.value.kind === 'num' && st.value.value === 0),
+      },
       {
         id: 'var-inc',
         label: { ar: 'زيادة المتغير +1', en: 'Increment variable +1' },
-        test: (s) => /set\s+(\w+)\s+to\s+\1\s*\+\s*1/i.test(s),
+        test: (p) =>
+          hasStmt(p, (st) => {
+            if (st.kind !== 'set' || st.value.kind !== 'bin' || st.value.op !== '+') return false;
+            const { left, right } = st.value;
+            const name = st.name.toLowerCase();
+            return (
+              (left.kind === 'var' &&
+                left.name.toLowerCase() === name &&
+                right.kind === 'num' &&
+                right.value === 1) ||
+              (right.kind === 'var' &&
+                right.name.toLowerCase() === name &&
+                left.kind === 'num' &&
+                left.value === 1)
+            );
+          }),
       },
-      { id: 'var-say', label: { ar: 'طباعة المتغير', en: 'Say variable' }, test: (s) => /say\s+(?!\d+\b)\w+/i.test(s) },
+      {
+        id: 'var-say',
+        label: { ar: 'طباعة المتغير', en: 'Say variable' },
+        test: (p) =>
+          hasStmt(p, (st) => st.kind === 'command' && st.command === 'say' && st.value?.kind === 'var'),
+      },
       ...(difficulty === 'coder'
         ? [
             {
               id: 'hub-check',
               label: { ar: 'التأكد من سعة الـ Hub', en: 'Check if Hub is full' },
-              test: (s: string) => /if\s+.*hub.*full/i.test(s),
+              test: (p: Program) =>
+                hasStmt(p, (st) => {
+                  if (st.kind !== 'if') return false;
+                  let ok = false;
+                  walkExprs(st.cond, (e: Expr) => {
+                    if (e.kind === 'placeState' && e.place.toLowerCase() === 'hub' && e.state === 'full') ok = true;
+                  });
+                  return ok;
+                }),
             },
           ]
         : []),
@@ -376,9 +450,44 @@ export const FARM_ROUTE_ORDER: WorkOrderTemplate = {
     w.buildings.some((b) => b.type === 'warehouse' && b.state === 'operational'),
   grade: (source) =>
     gradeScriptOrder('farm', source, [
-      { id: 'cond-hub', label: { ar: 'شرط الأكل في الـ Hub', en: 'Check Hub supplies' }, test: (s) => /if\s+.*(hub|supplies)/i.test(s) },
-      { id: 'to-hub', label: { ar: 'توجيه للـ Hub', en: 'Route to hub' }, test: (s) => /route\s+(output\s+)?to\s+hub/i.test(s) },
-      { id: 'to-wh', label: { ar: 'توجيه للمخزن', en: 'Route to warehouse' }, test: (s) => /route\s+(output\s+)?to\s+warehouse/i.test(s) },
+      {
+        id: 'cond-hub',
+        label: { ar: 'شرط الأكل في الـ Hub', en: 'Check Hub supplies' },
+        test: (p) =>
+          hasStmt(p, (st) => {
+            if (st.kind !== 'if') return false;
+            let ok = false;
+            walkExprs(st.cond, (e: Expr) => {
+              if (e.kind === 'stock' && (e.resource === 'supplies' || e.place?.toLowerCase() === 'hub')) ok = true;
+              if (e.kind === 'placeState' && e.place.toLowerCase() === 'hub') ok = true;
+            });
+            return ok;
+          }),
+      },
+      {
+        id: 'to-hub',
+        label: { ar: 'توجيه للـ Hub', en: 'Route to hub' },
+        test: (p) =>
+          hasStmt(
+            p,
+            (st) =>
+              st.kind === 'command' &&
+              st.command === 'route' &&
+              Boolean(st.place && st.place.toLowerCase() === 'hub'),
+          ),
+      },
+      {
+        id: 'to-wh',
+        label: { ar: 'توجيه للمخزن', en: 'Route to warehouse' },
+        test: (p) =>
+          hasStmt(
+            p,
+            (st) =>
+              st.kind === 'command' &&
+              st.command === 'route' &&
+              Boolean(st.place && st.place.toLowerCase() === 'warehouse'),
+          ),
+      },
     ]),
 };
 
@@ -435,15 +544,19 @@ export const TWO_CARTS_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.machines.some((m) => m.name === 'Cart-2') && !w.workOrders.isSolved('two-carts'),
   grade: (source, difficulty) =>
     gradeScriptOrder('workshop', source, [
-      { id: 'has-fn', label: { ar: 'تعريف function', en: 'Defines a function' }, test: (s) => /\bfunction\s+\w+\s*\(/i.test(s) },
+      {
+        id: 'has-fn',
+        label: { ar: 'تعريف function', en: 'Defines a function' },
+        test: (p) => p.functions.size > 0,
+      },
       {
         id: 'has-calls',
         label: { ar: 'استدعاء الدالة', en: 'Calls the function' },
-        test: (s) => {
-          const m = s.match(/\bfunction\s+(\w+)\s*\(/i);
-          if (!m) return false;
-          const calls = s.match(new RegExp(`\\b${m[1]}\\s*\\(`, 'g')) ?? [];
-          return calls.length >= 2;
+        test: (p) => {
+          for (const fn of p.functions.values()) {
+            if (countCalls(p, fn.name) >= 2) return true;
+          }
+          return false;
         },
       },
       ...(difficulty === 'coder'
@@ -451,7 +564,7 @@ export const TWO_CARTS_ORDER: WorkOrderTemplate = {
             {
               id: 'has-params',
               label: { ar: 'دالة بـ parameters', en: 'Function takes parameters' },
-              test: (s: string) => /\bfunction\s+\w+\s*\([^)]+\)/i.test(s),
+              test: (p: Program) => [...p.functions.values()].some((fn) => fn.params.length >= 1),
             },
           ]
         : []),
@@ -569,8 +682,16 @@ export const SITE_LIST_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.flags.has('used_functions') && !w.workOrders.isSolved('site-list'),
   grade: (source) =>
     gradeScriptOrder('substation', source, [
-      { id: 'has-list', label: { ar: 'استخدام list [...]', en: 'Uses a list [...]' }, test: (s) => /\[.+\]/.test(s) },
-      { id: 'has-foreach', label: { ar: 'استخدام for each', en: 'Uses for each' }, test: (s) => /for\s+each\b/i.test(s) },
+      {
+        id: 'has-list',
+        label: { ar: 'استخدام list [...]', en: 'Uses a list [...]' },
+        test: (p) => hasExpr(p, (e) => e.kind === 'list' && e.items.length >= 1),
+      },
+      {
+        id: 'has-foreach',
+        label: { ar: 'استخدام for each', en: 'Uses for each' },
+        test: (p) => hasStmt(p, (st) => st.kind === 'forEach'),
+      },
     ]),
 };
 
@@ -627,9 +748,35 @@ export const WAREHOUSE_FULL_ORDER: WorkOrderTemplate = {
   eligible: (w) => w.flags.has('used_lists') && !w.workOrders.isSolved('warehouse-full'),
   grade: (source) =>
     gradeScriptOrder('warehouse', source, [
-      { id: 'has-try', label: { ar: 'استخدام try:', en: 'Uses try:' }, test: (s) => /\btry\s*:/i.test(s) },
-      { id: 'has-onerror', label: { ar: 'استخدام on error:', en: 'Uses on error:' }, test: (s) => /on\s+error\s*:/i.test(s) },
-      { id: 'fallback-hub', label: { ar: 'التحويل للـ Hub', en: 'Fallback to hub' }, test: (s) => /hub/i.test(s) },
+      {
+        id: 'has-try',
+        label: { ar: 'استخدام try:', en: 'Uses try:' },
+        test: (p) => hasStmt(p, (st) => st.kind === 'try' && st.body.length > 0),
+      },
+      {
+        id: 'has-onerror',
+        label: { ar: 'استخدام on error:', en: 'Uses on error:' },
+        test: (p) => hasStmt(p, (st) => st.kind === 'try' && st.onError.length > 0),
+      },
+      {
+        id: 'fallback-hub',
+        label: { ar: 'التحويل للـ Hub', en: 'Fallback to hub' },
+        test: (p) =>
+          hasStmt(p, (st) => {
+            if (st.kind !== 'try') return false;
+            let toHub = false;
+            walkStmts(st.onError, (inner) => {
+              if (
+                inner.kind === 'command' &&
+                (inner.command === 'goTo' || inner.command === 'route') &&
+                inner.place?.toLowerCase() === 'hub'
+              ) {
+                toHub = true;
+              }
+            });
+            return toHub;
+          }),
+      },
     ]),
 };
 
@@ -688,11 +835,11 @@ export const WAREHOUSE_CALL_ORDER: WorkOrderTemplate = {
     w.buildings.some((b) => b.type === 'warehouse' && b.state === 'operational'),
   grade: (source) =>
     gradeScriptOrder('warehouse', source, [
-      { id: 'has-send', label: { ar: 'استخدام send', en: 'Uses send' }, test: (s) => /\bsend\b/i.test(s) },
+      { id: 'has-send', label: { ar: 'استخدام send', en: 'Uses send' }, test: (p) => hasCommand(p, 'send') },
       {
         id: 'has-when',
         label: { ar: 'استخدام when message', en: 'Uses when message' },
-        test: (s) => /when\s+(message|heard)/i.test(s),
+        test: (p) => hasStmt(p, (st) => st.kind === 'when' && st.message !== 'nadia returns'),
       },
     ]),
 };
@@ -738,24 +885,35 @@ export const NADIA_EXPLORE_ORDER: WorkOrderTemplate = {
   fallback: {
     kid: {
       ar: 'ابعتني أستكشف الوادي البعيد! واكتب "لما ترجع" تعمل إيه باللي جبته 🧭',
-      en: 'Send me to explore the Outer Valley, and handle my report with when nadia returns!',
+      en: 'Send me to explore the far valley, and decide what to do when I return!',
     },
     adult: {
-      ar: 'Ticket #12 · Delegation: dispatch nadia.explore(...) and handle results in when nadia returns:.',
-      en: 'Ticket #12 · Delegation: dispatch nadia.explore(...) and handle results in when nadia returns:.',
+      ar: 'Ticket #12 · Delegation: ابعت نادية للوادي البعيد وتصرّف لما ترجع.',
+      en: 'Ticket #12 · Delegation: dispatch Nadia to the far valley and handle her report on return.',
     },
   },
   celebration: { ar: 'الوادي كله على الخريطة وورشة الميكانيكي اتفتحت! 🗺️', en: 'Whole valley mapped — Garage unlocked!' },
   waitingForNight: { ar: 'نادية في رحلة الاستكشاف…', en: 'Nadia is out exploring...' },
   cooldownSeconds: BALANCE.dayNightSeconds,
-  eligible: (w) => w.flags.has('scout_unlocked') && !w.workOrders.isSolved('nadia-explore'),
+  eligible: (w) => w.flags.has('done_far-valley') && !w.workOrders.isSolved('nadia-explore'),
   grade: (source) =>
     gradeScriptOrder('garage', source, [
-      { id: 'has-explore', label: { ar: 'نداء nadia.explore', en: 'Calls nadia.explore' }, test: (s) => /nadia\.explore\s*\(/i.test(s) },
+      {
+        id: 'has-explore',
+        label: { ar: 'نداء nadia.explore("far valley")', en: 'Calls nadia.explore("far valley")' },
+        test: (p) =>
+          hasStmt(
+            p,
+            (st) =>
+              st.kind === 'call' &&
+              st.name.toLowerCase() === 'nadia.explore' &&
+              st.args.some((a) => a.kind === 'str' && a.value.toLowerCase().includes('far valley')),
+          ),
+      },
       {
         id: 'has-when-ret',
         label: { ar: 'استخدام when nadia returns:', en: 'Handles when nadia returns:' },
-        test: (s) => /when\s+nadia\s+returns\s*:/i.test(s),
+        test: (p) => hasStmt(p, (st) => st.kind === 'when' && st.message === 'nadia returns'),
       },
     ]),
 };

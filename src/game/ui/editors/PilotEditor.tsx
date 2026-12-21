@@ -3,19 +3,15 @@ import { useGame } from '../../store';
 import type { GameWorld } from '../../sim/world';
 import type { Machine, Program } from '../../sim/types';
 import {
-  addInputs,
-  addList,
-  addPickDest,
-  addToList,
+  applyGuidedChoice,
   guardDrop,
+  guidedChoice,
   repeatRoute,
-  routeToFunction,
   swapSteps,
-  wrapInForEach,
-  wrapInTry,
+  type GuidedHelperId,
   type Task,
 } from './pilot';
-import { isErrorTask, isFunctionTask, isListTask } from './blockProgram';
+import { constructionSites, isErrorTask, isFunctionTask, isListTask, toolTask } from './blockProgram';
 import '../styles/pilot.css';
 
 const actions = ['go to scrap pile', 'pick up materials', 'go to hub', 'drop all'];
@@ -59,7 +55,6 @@ const listLines: Record<string, string[]> = {
     ...actions,
   ],
   'list-sites': [
-    'set sites to ["solar 2 site", "shelter 3 site"]',
     'haul("north scrap pile", site)',
     'go to north scrap pile',
     'go to site',
@@ -98,6 +93,8 @@ export function PilotEditor({
   preview?: boolean;
 }) {
   const [history, setHistory] = useState<string[]>([]);
+  const [activeChoice, setActiveChoice] = useState<GuidedHelperId | null>(null);
+  const [choiceFeedback, setChoiceFeedback] = useState<string | null>(null);
   const source = program.source;
   const rows = source.split('\n');
   const rt = machine.runtime;
@@ -119,11 +116,18 @@ export function PilotEditor({
   const list = isListTask(task);
   const err = isErrorTask(task);
   const hasFunction = rows.some((l) => l.startsWith('function '));
-  const commands = fn
-    ? functionLines[task]
-    : list
-      ? listLines[task]
-      : err
+  // Requests borrow the lines of the lesson they build on; helpers below stay keyed on `task`.
+  const base = toolTask(task);
+  // Only sites the player has actually placed (F22): no made-up names.
+  const sites = constructionSites(world);
+  const siteList = 'set sites to [' + sites.map((s) => JSON.stringify(s)).join(', ') + ']';
+  const commands = isFunctionTask(base)
+    ? functionLines[base]
+    : base === 'list-sites'
+      ? [...(sites.length ? [siteList] : []), ...listLines['list-sites'], ...sites.map((s) => 'go to ' + s)]
+      : isListTask(base)
+        ? listLines[base]
+      : isErrorTask(base)
         ? errorLines
         : task === 'variables'
           ? ['go to east scrap pile', ...actions, ...counters]
@@ -132,65 +136,122 @@ export function PilotEditor({
             : task === 'order' || task === 'loop'
               ? actions
               : siteActions;
+  const openChoice = (id: GuidedHelperId) => {
+    setActiveChoice((cur) => (cur === id ? null : id));
+    setChoiceFeedback(null);
+  };
+  const pickOption = (id: GuidedHelperId, optionId: string) => {
+    const res = applyGuidedChoice(id, optionId, source, sites);
+    if (!res.ok) {
+      setChoiceFeedback(res.reason);
+      return;
+    }
+    setActiveChoice(null);
+    setChoiceFeedback(null);
+    commit(res.next);
+  };
+  const currentChoice = activeChoice ? guidedChoice(activeChoice, sites) : null;
   return (
     <div className="pilot-work guided">
       <div className="pilot-tools">
         {task === 'func-define' && !hasFunction && (
-          <button onClick={() => commit(routeToFunction(source))}>+ Turn route into a function</button>
+          <button
+            className={activeChoice === 'func-define' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'func-define'}
+            onClick={() => openChoice('func-define')}
+          >
+            + Turn route into a function
+          </button>
         )}
         {task === 'func-params' && hasFunction && !/^function \w+\(\w/m.test(source) && (
-          <button onClick={() => commit(addInputs(source))}>+ Give the function inputs</button>
+          <button
+            className={activeChoice === 'func-params' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'func-params'}
+            onClick={() => openChoice('func-params')}
+          >
+            + Give the function inputs
+          </button>
         )}
         {task === 'func-return' && !source.includes('function pick_dest') && (
-          <button onClick={() => commit(addPickDest(source))}>+ Add pick_dest()</button>
+          <button
+            className={activeChoice === 'func-return' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'func-return'}
+            onClick={() => openChoice('func-return')}
+          >
+            + Add pick_dest()
+          </button>
         )}
         {task === 'use-lists' && !hasList && (
-          <button onClick={() => commit(addList(source, 'piles', ['scrap pile', 'east scrap pile']))}>
+          <button
+            className={activeChoice === 'piles-list' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'piles-list'}
+            onClick={() => openChoice('piles-list')}
+          >
             + Add piles list
           </button>
         )}
         {task === 'use-lists' && !hasForEach && (
-          <button onClick={() => commit(wrapInForEach(source, 'pile', 'piles'))}>+ Add for each loop</button>
+          <button
+            className={activeChoice === 'piles-loop' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'piles-loop'}
+            onClick={() => openChoice('piles-loop')}
+          >
+            + Add for each loop
+          </button>
         )}
         {task === 'grow-list' && !source.includes('north scrap pile') && (
-          <button onClick={() => commit(addToList(source, 'north scrap pile'))}>
+          <button
+            className={activeChoice === 'grow-list' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'grow-list'}
+            onClick={() => openChoice('grow-list')}
+          >
             + Add &quot;north scrap pile&quot; to list
           </button>
         )}
-        {task === 'list-sites' && !source.includes('set sites to [') && (
-          <button onClick={() => commit(addList(source, 'sites', ['solar 2 site', 'shelter 3 site']))}>
+        {task === 'list-sites' && sites.length > 0 && !source.includes('set sites to [') && (
+          <button
+            className={activeChoice === 'sites-list' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'sites-list'}
+            onClick={() => openChoice('sites-list')}
+          >
             + Add sites list
           </button>
         )}
         {task === 'list-sites' && !source.includes('for each site in sites:') && (
-          <button onClick={() => commit(wrapInForEach(source, 'site', 'sites'))}>
+          <button
+            className={activeChoice === 'sites-loop' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'sites-loop'}
+            onClick={() => openChoice('sites-loop')}
+          >
             + Add for each site loop
           </button>
         )}
         {err && !hasTry && (
-          <select
-            aria-label="Choose a recovery action"
-            value=""
-            onChange={(e) =>
-              commit(
-                wrapInTry(source, e.target.value === 'wait' ? 'wait 2 seconds' : 'say "Skipping empty pile"'),
-              )
-            }
+          <button
+            className={activeChoice === 'try-error' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'try-error'}
+            onClick={() => openChoice('try-error')}
           >
-            <option value="" disabled>
-              Wrap in try / on error...
-            </option>
-            <option value="say">On error, say ?Skipping empty pile?</option>
-            <option value="wait">On error, wait 2 seconds</option>
-          </select>
+            + Wrap in try / on error
+          </button>
         )}
         {err && !hasList && (
-          <button onClick={() => commit(addList(source, 'piles', ['scrap pile', 'east scrap pile']))}>
+          <button
+            className={activeChoice === 'piles-list' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'piles-list'}
+            onClick={() => openChoice('piles-list')}
+          >
             + Add piles list
           </button>
         )}
         {err && hasList && !hasForEach && (
-          <button onClick={() => commit(wrapInForEach(source, 'pile', 'piles'))}>+ Add for each loop</button>
+          <button
+            className={activeChoice === 'piles-loop' ? 'is-active' : undefined}
+            aria-expanded={activeChoice === 'piles-loop'}
+            onClick={() => openChoice('piles-loop')}
+          >
+            + Add for each loop
+          </button>
         )}
         {task !== 'order' && !fn && !list && !err && !hasLoop && (
           <button onClick={() => commit(repeatRoute(source, 2))}>+ Repeat route</button>
@@ -239,11 +300,46 @@ export function PilotEditor({
           onClick={() => {
             world.setProgramSource(program.id, history[history.length - 1]);
             setHistory(history.slice(0, -1));
+            setActiveChoice(null);
+            setChoiceFeedback(null);
             useGame.getState().bump();
           }}
         >
           ↶ Undo
         </button>
+        {currentChoice && (
+          <div className="pilot-choice" role="group" aria-label={currentChoice.prompt}>
+            <div className="pilot-choice-head">
+              <strong>{currentChoice.prompt}</strong>
+              <button
+                type="button"
+                aria-label="Close choice"
+                onClick={() => {
+                  setActiveChoice(null);
+                  setChoiceFeedback(null);
+                }}
+              >
+                &times;
+              </button>
+            </div>
+            <div className="pilot-choice-options">
+              {currentChoice.options.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => pickOption(currentChoice.id, opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {choiceFeedback && (
+              <p className="pilot-choice-feedback" role="status">
+                {choiceFeedback}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {rows.map((raw, i) => {
         const line = raw.trim(),

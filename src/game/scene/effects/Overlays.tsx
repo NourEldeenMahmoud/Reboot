@@ -416,7 +416,7 @@ export function DependencyLinks({ world }: { world: GameWorld }) {
 
 /**
  * Outer-valley exploration beacons & soft fog-of-war domes around undiscovered sites.
- * Becomes visible once the Scout is unlocked (Chapter 10/11); each dome fades out on discovery.
+ * Becomes visible once the Scout is unlocked (Chapter 8/9); each dome fades out on discovery.
  */
 export function ExplorationBeacons({ world }: { world: GameWorld }) {
   useGame((s) => s.version);

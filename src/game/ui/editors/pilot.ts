@@ -23,6 +23,12 @@ export const goals: Record<string, string> = {
   'list-sites': 'Put two building sites in a list. Use one loop to deliver materials to both.',
   'catch-error':
     'Include empty "roadside scrap" and wrap the haul in try / on error so Cart-1 skips it and still delivers.',
+  'request-pump-site': 'Deliver materials from a scrap pile to the Water Pump building site.',
+  'request-two-carts': 'Share one haul function and call it twice so both carts reuse the same steps.',
+  'request-site-list': 'Put the waiting building sites in a list and supply them with for each.',
+  'request-warehouse-full': 'Wrap the warehouse drop in try / on error and fall back to the Hub.',
+  'log-machine': 'Add a say message so Cart-1 reports what it is doing in the Logs.',
+  'free-play': 'Program your carts however you like across the whole valley.',
 };
 export const tips: Record<string, string> = {
   order: 'Pick up at the scrap pile, then travel to the Hub before dropping.',
@@ -46,6 +52,12 @@ export const tips: Record<string, string> = {
   'list-sites': 'Place two buildings first, then list their site names and loop for each site in sites.',
   'catch-error':
     'Put risky haul steps under try: and a backup step under on error: so Cart-1 recovers from empty roadside scrap.',
+  'request-pump-site': 'Go to scrap pile, pick up materials, go to building site, then drop all.',
+  'request-two-carts': 'Define a function for the haul steps, then call it twice (with parameters for coders).',
+  'request-site-list': 'Create a list with the site names and loop for each site in the list.',
+  'request-warehouse-full': 'Inside on error:, send the cart to hub and drop all.',
+  'log-machine': 'Use say "..." inside your cart program, run it, and check the Logs (K).',
+  'free-play': 'Combine loops, functions, lists, and try / on error to automate the camp.',
 };
 export const instructions = {
   Cards: 'Move cards with the arrows.',
@@ -80,19 +92,19 @@ export function lessonGoal(task: Task, mode: Mode) {
       return 'Set trips above Repeat. Change trips after drop all, then choose trips in the say block.';
     if (task === 'conditions') return 'Put stop inside if Hub is full and drop all inside else.';
     if (task === 'func-define')
-      return 'Use "Turn route into a function", or drag a define block and put the trip inside. Then call it with a do block.';
+      return 'Add a function block (or drag define). Move the trip inside it, then snap the do block under When Run.';
     if (task === 'func-params')
       return 'Type source, dest in the define block. Drive to (source) and (dest) inside it, then do it for each pile.';
     if (task === 'func-return')
       return 'Make pick_dest return a place. Set dest to its answer, then haul to dest.';
     if (task === 'use-lists')
-      return 'Use "Loop over a list of piles", or snap a list block above "for each". Then use pile inside the loop.';
+      return 'Use "Loop over a list of piles", or snap a list block above "for each". Then click scrap pile in drive to and choose (pile).';
     if (task === 'grow-list')
       return 'Click the list block and add , north scrap pile at the end. Leave the loop alone.';
     if (task === 'list-sites')
       return 'Make a list named sites with your two building site names. Loop for each site in sites.';
     if (task === 'catch-error')
-      return 'Use "Wrap in try / on error", snap a backup block into "on error", and include roadside scrap so Cart-1 skips it and delivers.';
+      return 'Use "Wrap in try / on error", then snap a backup step (like say) into "on error".';
     if (task === 'loop')
       return 'Wrap the route in Repeat. Each trip brings 4 materials. How many trips bring 16?';
   }
@@ -240,4 +252,314 @@ export function swapSteps(source: string, a: number, b: number) {
     return source;
   [rows[a], rows[b]] = [rows[b], rows[a]];
   return rows.join('\n');
+}
+
+export type GuidedHelperId =
+  | 'func-define'
+  | 'func-params'
+  | 'func-return'
+  | 'piles-list'
+  | 'piles-loop'
+  | 'grow-list'
+  | 'sites-list'
+  | 'sites-loop'
+  | 'try-error';
+
+export interface GuidedOption {
+  id: string;
+  label: string;
+  correct: boolean;
+  /** Short explanation shown when a wrong option is picked. */
+  reason?: string;
+}
+
+export interface GuidedChoice {
+  id: GuidedHelperId;
+  buttonLabel: string;
+  prompt: string;
+  options: GuidedOption[];
+}
+
+/**
+ * Pure definition for each Guided helper's learner choice (Phase 3 Part 2).
+ * Every helper mixes 1-2 wrong options with the right choice so no lesson is solved in one blind click.
+ * For `sites-list`, `sites` must come from `constructionSites(world)`.
+ */
+export function guidedChoice(id: GuidedHelperId, sites: string[] = []): GuidedChoice {
+  switch (id) {
+    case 'func-define':
+      return {
+        id,
+        buttonLabel: '+ Turn route into a function',
+        prompt: 'Which lines belong inside function bring_scrap()?',
+        options: [
+          {
+            id: 'half',
+            label: 'Only the first 2 steps (go to scrap pile, pick up)',
+            correct: false,
+            reason: 'Without driving back and dropping off, calling the function leaves Cart-1 holding scrap.',
+          },
+          {
+            id: 'route',
+            label: 'All 4 route steps (go, pick up, go, drop)',
+            correct: true,
+          },
+          {
+            id: 'say-only',
+            label: 'Only "say trips"',
+            correct: false,
+            reason: 'A function should wrap the hauling steps you want to reuse, not just a message.',
+          },
+        ],
+      };
+    case 'func-params':
+      return {
+        id,
+        buttonLabel: '+ Give the function inputs',
+        prompt: 'Which words change between trips and should become inputs (source, dest)?',
+        options: [
+          {
+            id: 'actions',
+            label: 'The action words ("pick up" and "drop")',
+            correct: false,
+            reason: 'Every trip picks up and drops — only the place names change from call to call.',
+          },
+          {
+            id: 'copy',
+            label: 'Nothing — duplicate the function instead',
+            correct: false,
+            reason: 'Parameters let one function serve any pile and destination without copying code.',
+          },
+          {
+            id: 'places',
+            label: 'The place names (scrap pile and warehouse)',
+            correct: true,
+          },
+        ],
+      };
+    case 'func-return':
+      return {
+        id,
+        buttonLabel: '+ Add pick_dest()',
+        prompt: 'What should pick_dest() give back to the caller?',
+        options: [
+          {
+            id: 'return-store',
+            label: 'return "warehouse" if Hub is full, else return "hub"',
+            correct: true,
+          },
+          {
+            id: 'say-store',
+            label: 'say "warehouse" without return',
+            correct: false,
+            reason: 'say only prints a message; return sends the place name back so set dest can use it.',
+          },
+          {
+            id: 'return-pile',
+            label: 'Always return "scrap pile"',
+            correct: false,
+            reason: 'pick_dest() chooses where to deliver cargo, not where to collect scrap.',
+          },
+        ],
+      };
+    case 'piles-list':
+      return {
+        id,
+        buttonLabel: '+ Add piles list',
+        prompt: 'Which places belong in the piles list?',
+        options: [
+          {
+            id: 'stores',
+            label: '["hub", "warehouse"]',
+            correct: false,
+            reason: 'Hub and warehouse are drop-off stores, not scrap piles to collect from.',
+          },
+          {
+            id: 'piles',
+            label: '["scrap pile", "east scrap pile"]',
+            correct: true,
+          },
+          {
+            id: 'mixed-hub',
+            label: '["scrap pile", "hub"]',
+            correct: false,
+            reason: 'Hub is where you drop materials — putting "hub" in piles tries to mine scrap there.',
+          },
+        ],
+      };
+    case 'piles-loop':
+      return {
+        id,
+        buttonLabel: '+ Add for each loop',
+        prompt: 'How should the for each loop visit the list?',
+        options: [
+          {
+            id: 'single',
+            label: 'for each pile in "scrap pile":',
+            correct: false,
+            reason: 'for each loops over a list variable like piles, not a single place name.',
+          },
+          {
+            id: 'each-pile',
+            label: 'for each pile in piles: (around the haul steps)',
+            correct: true,
+          },
+          {
+            id: 'each-hub',
+            label: 'for each hub in piles:',
+            correct: false,
+            reason: 'Each item in piles is a scrap pile, not the hub.',
+          },
+        ],
+      };
+    case 'grow-list':
+      return {
+        id,
+        buttonLabel: '+ Add "north scrap pile" to list',
+        prompt: 'How should you include "north scrap pile"?',
+        options: [
+          {
+            id: 'add-hub',
+            label: 'Add "hub" to the piles list',
+            correct: false,
+            reason: 'Hub is a storage building, not the new north scrap pile.',
+          },
+          {
+            id: 'dup-loop',
+            label: 'Add a second for each loop below the first',
+            correct: false,
+            reason: 'With a list, you add one new place to the list and keep the same loop.',
+          },
+          {
+            id: 'append-north',
+            label: 'Add "north scrap pile" inside the piles list',
+            correct: true,
+          },
+        ],
+      };
+    case 'sites-list': {
+      const realList = '[' + sites.map((s) => JSON.stringify(s)).join(', ') + ']';
+      const firstSite = sites[0] ?? 'building site';
+      return {
+        id,
+        buttonLabel: '+ Add sites list',
+        prompt: 'Which places belong in the sites list?',
+        options: [
+          {
+            id: 'hub-scrap',
+            label: '["hub", "scrap pile"]',
+            correct: false,
+            reason: 'Those are a store and a scrap pile, not your waiting construction sites.',
+          },
+          {
+            id: 'real-sites',
+            label: realList,
+            correct: true,
+          },
+          {
+            id: 'with-hub',
+            label: `[${JSON.stringify(firstSite)}, "hub"]`,
+            correct: false,
+            reason: 'Hub is already built — only include your construction sites in sites.',
+          },
+        ],
+      };
+    }
+    case 'sites-loop':
+      return {
+        id,
+        buttonLabel: '+ Add for each site loop',
+        prompt: 'Which loop visits every construction site in sites?',
+        options: [
+          {
+            id: 'wrong-list',
+            label: 'for each site in piles:',
+            correct: false,
+            reason: 'piles holds scrap piles; to supply construction sites, loop over sites.',
+          },
+          {
+            id: 'each-site',
+            label: 'for each site in sites:',
+            correct: true,
+          },
+          {
+            id: 'wrong-var',
+            label: 'for each hub in sites:',
+            correct: false,
+            reason: 'Each item in sites is a building site, not the hub.',
+          },
+        ],
+      };
+    case 'try-error':
+      return {
+        id,
+        buttonLabel: '+ Wrap in try / on error',
+        prompt: 'What goes inside try: and what should on error: do?',
+        options: [
+          {
+            id: 'whole-stop',
+            label: 'Wrap the whole program in try:; on error, stop',
+            correct: false,
+            reason: 'Wrapping the whole loop or calling stop quits on the first empty pile instead of continuing.',
+          },
+          {
+            id: 'haul-say',
+            label: 'Protect the haul steps in try:; on error, say "Skipping empty pile"',
+            correct: true,
+          },
+          {
+            id: 'haul-wait',
+            label: 'Protect the haul steps in try:; on error, wait 2 seconds',
+            correct: true,
+          },
+          {
+            id: 'list-stop',
+            label: 'Protect only "set piles to [...]"; on error, stop',
+            correct: false,
+            reason: 'Creating the list does not fail — the risky part is hauling from an empty pile inside the loop.',
+          },
+        ],
+      };
+  }
+}
+
+/**
+ * Evaluates a learner's pick for a Guided helper.
+ * Wrong picks return a short reason and leave `source` unchanged; right picks apply the transform.
+ */
+export function applyGuidedChoice(
+  id: GuidedHelperId,
+  optionId: string,
+  source: string,
+  sites: string[] = [],
+): { ok: true; next: string } | { ok: false; reason: string } {
+  const choice = guidedChoice(id, sites);
+  const opt = choice.options.find((o) => o.id === optionId);
+  if (!opt) return { ok: false, reason: 'Pick one of the options above.' };
+  if (!opt.correct) {
+    return { ok: false, reason: opt.reason ?? 'Not quite — try another option.' };
+  }
+  switch (id) {
+    case 'func-define':
+      return { ok: true, next: routeToFunction(source) };
+    case 'func-params':
+      return { ok: true, next: addInputs(source) };
+    case 'func-return':
+      return { ok: true, next: addPickDest(source) };
+    case 'piles-list':
+      return { ok: true, next: addList(source, 'piles', ['scrap pile', 'east scrap pile']) };
+    case 'piles-loop':
+      return { ok: true, next: wrapInForEach(source, 'pile', 'piles') };
+    case 'grow-list':
+      return { ok: true, next: addToList(source, 'north scrap pile') };
+    case 'sites-list':
+      return { ok: true, next: addList(source, 'sites', sites) };
+    case 'sites-loop':
+      return { ok: true, next: wrapInForEach(source, 'site', 'sites') };
+    case 'try-error':
+      return {
+        ok: true,
+        next: wrapInTry(source, optionId === 'haul-wait' ? 'wait 2 seconds' : 'say "Skipping empty pile"'),
+      };
+  }
 }

@@ -464,17 +464,11 @@ export const FARM_NIGHT_LIGHT_ORDER: WorkOrderTemplate = {
   eligible: (world) => {
     if (!world.workOrders.isSolved('lamp-night')) return false;
     if (world.workOrders.isSolved('farm-night-light')) return false;
+    // Do not offer before the Floodlight step so it does not hijack the HUD during earlier Ch4 objectives (F11).
+    if (!world.flags.has('done_night-lamp')) return false;
     const farm = world.buildings.find((b) => b.type === 'farm' && b.state === 'operational');
     if (!farm) return false;
-    if (world.flags.has('done_night-lamp')) return true;
-    const hasLitLamp = world.buildings.some(
-      (b) =>
-        b.type === 'lamp' &&
-        b.state === 'operational' &&
-        distSq(b, farm) <= LAMP_LIGHT_RADIUS_SQ &&
-        world.lampHasNightRule(b),
-    );
-    return !hasLitLamp;
+    return true;
   },
   grade: (source, difficulty) => gradeLampProgram(source, { includeExpert: difficulty === 'coder' }),
 };
@@ -803,6 +797,28 @@ export class WorkOrderManager {
     const tpl = getWorkOrderTemplate(this.active.id);
     if (!tpl) return null;
     const result = tpl.grade(source, this.active.difficulty);
+    if (tpl.id === 'farm-night-light') {
+      const farm = world.buildings.find((b) => b.type === 'farm' && b.state === 'operational');
+      const nearLamp =
+        farm !== undefined &&
+        world.buildings.some(
+          (b) => b.type === 'lamp' && b.state === 'operational' && distSq(b, farm) <= LAMP_LIGHT_RADIUS_SQ,
+        );
+      if (!nearLamp) {
+        result.fixtures.push({
+          id: 'near-farm',
+          label: { ar: 'كشاف جنب المزرعة (≤ 24م)', en: 'Floodlight within 24m of Hydro Farm' },
+          isNight: true,
+          batteryPercent: 80,
+          startOn: false,
+          expectedOn: true,
+          actualOn: false,
+          pass: false,
+        });
+        result.failedIds.push('near-farm');
+        result.ok = false;
+      }
+    }
     this.active.failedFixtureIds = [...result.failedIds];
     if (result.ok) {
       this.solvedIds.add(this.active.id);

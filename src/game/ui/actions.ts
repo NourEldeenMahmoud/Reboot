@@ -14,7 +14,7 @@ export function openPanel(panel: Panel): void {
   useGame.setState({
     panel: next,
     briefOpen: false,
-    ...(next ? { terminalMachineId: null, terminalBuildingId: null, rewindIndex: null } : {}),
+    ...(next ? { terminalMachineId: null, terminalBuildingId: null, rewindIndex: null, ordersOpen: false } : {}),
   });
   play('click');
 }
@@ -64,6 +64,7 @@ export function openCode(world: GameWorld, machineId: string): void {
     briefOpen: false,
     terminalBuildingId: null,
     terminalMachineId: m.id,
+    ordersOpen: false,
     rewindIndex: null,
     selection: { kind: 'machine', id: m.id },
   });
@@ -75,7 +76,7 @@ export function openLibrary(entryId?: string, keepCode = false): void {
   useGame.setState({
     panel: 'library',
     briefOpen: false,
-    ...(keepCode ? {} : { terminalMachineId: null, terminalBuildingId: null }),
+    ...(keepCode ? {} : { terminalMachineId: null, terminalBuildingId: null, ordersOpen: false }),
     libraryEntry: entryId ?? useGame.getState().libraryEntry,
   });
   play('click');
@@ -171,8 +172,22 @@ export function workOrderActionLabel(tpl: WorkOrderTemplate, world?: GameWorld):
 }
 
 /** Debug-only auto-action shortcut (kept behind __REBOOT_DEBUG_AUTO_ACTION__ for tests). */
+/** Actions that only open a screen (code, Shop, puzzle, report, Library). They never do the task for the player. */
+const OPEN_ONLY = new Set<ObjectiveAction['kind']>([
+  'minigame',
+  'open-building-code',
+  'build',
+  'open-code',
+  'open-cart2',
+  'open-report',
+  'library',
+]);
+export const isOpenOnlyAction = (action?: ObjectiveAction): action is ObjectiveAction =>
+  !!action && OPEN_ONLY.has(action.kind);
+
 export function runObjectiveAction(world: GameWorld, action: ObjectiveAction): void {
-  if (!(window as { __REBOOT_DEBUG_AUTO_ACTION__?: boolean }).__REBOOT_DEBUG_AUTO_ACTION__) return;
+  const debug = (window as { __REBOOT_DEBUG_AUTO_ACTION__?: boolean }).__REBOOT_DEBUG_AUTO_ACTION__;
+  if (!debug && !OPEN_ONLY.has(action.kind)) return;
   const st = useGame.getState();
   switch (action.kind) {
     case 'gather-deliver': {
@@ -208,6 +223,7 @@ export function runObjectiveAction(world: GameWorld, action: ObjectiveAction): v
         panel: null,
         selection: { kind: 'building', id: b.id },
         terminalBuildingId: b.id,
+        ordersOpen: false,
         terminalMachineId: null,
       });
       focusOn(world, { kind: 'building', id: b.id });

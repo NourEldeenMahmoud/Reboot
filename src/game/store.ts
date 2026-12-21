@@ -103,7 +103,7 @@ export interface GameStore {
   terminalMachineId: string | null;
   /** Programmable building whose code is open in the building terminal. */
   terminalBuildingId: string | null;
-  /** Nadia's orders editor (Chapter 11). */
+  /** Nadia's orders editor (Chapter 9). */
   ordersOpen: boolean;
   panel: Panel;
   libraryEntry: string | null;

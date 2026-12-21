@@ -16,7 +16,7 @@ import { buildTerrainOracle } from './terrain';
 export type ChapterId = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'free';
 
 export const CHAPTER_PRESETS: Array<{ id: ChapterId; label: string; desc: string }> = [
-  { id: '1', label: 'Ch 1 · Wake up the Camp', desc: 'Hub Binary + Generator Logic Gates + Mara intro request' },
+  { id: '1', label: 'Ch 1 · Wake up the Camp', desc: 'Hub Binary + Generator Logic Gates' },
   { id: '2', label: 'Ch 2 · Fix the Hauler', desc: 'Stop/repair Hauler + Sequence with Cart-1 + Pump site' },
   { id: '3', label: 'Ch 3 · Routes & Decisions', desc: 'Loops → Variables → Conditions + Floodlight' },
   {
@@ -31,7 +31,7 @@ export const CHAPTER_PRESETS: Array<{ id: ChapterId; label: string; desc: string
   },
   { id: '6', label: 'Ch 6 · Supply Network', desc: 'Lists & "for each" loops + Site list' },
   { id: '7', label: 'Ch 7 · Never Stop', desc: 'Error Handling (try / on error) + Warehouse full' },
-  { id: '8', label: 'Ch 8 · Radio Tower', desc: 'Night Radio Encoding + Battery guard & Warehouse call' },
+  { id: '8', label: 'Ch 8 · Radio Tower', desc: 'Night Radio Encoding + Battery guard' },
   { id: '9', label: 'Ch 9 · Outer Valley', desc: 'nadia.explore + when nadia returns → Mechanic, Scout Truck' },
   { id: 'free', label: 'Free Play · Full Valley', desc: 'All buildings, machines & concepts unlocked' },
 ];
@@ -128,6 +128,7 @@ export function jumpToChapter(target: ChapterId): void {
     const hub = w.buildings.find((b) => b.type === 'hub');
     if (hub) {
       hub.stock.materials += 24;
+      // Ch 2–3 keep the tuned 16: Ch3's Conditions step is where the Hub is meant to fill up.
       hub.stock.supplies += 16;
     }
     w.addSettler('Mara', 'mara', 'p3-worker-builder-female', 2, 12);
@@ -178,7 +179,11 @@ export function jumpToChapter(target: ChapterId): void {
     }
     priorOrders.push('lamp-night');
     const hub = w.buildings.find((b) => b.type === 'hub');
-    if (hub) hub.stock.materials = 40;
+    if (hub) {
+      hub.stock.materials = 40;
+      // Ch 4+ jumps start with enough food for the farm lessons (F2).
+      hub.stock.supplies += 20;
+    }
   }
   // Ch 5+: All core camp buildings operational + Farm Floodlight lit (farm-night-light solved)
   if (idx >= 4) {
@@ -196,8 +201,7 @@ export function jumpToChapter(target: ChapterId): void {
     w.runBuildingCode(whB.id, 'say "Warehouse ready"');
     w.addBuilding('shelter', 26, 16, 0, 'operational');
     w.addBuilding('solar', 26, 4, 0, 'operational');
-    const wsB = w.addBuilding('workshop', -10, 12, 0, 'operational');
-    w.runBuildingCode(wsB.id, 'craft repair kit');
+    w.addBuilding('workshop', -10, 12, 0, 'operational');
     if (!w.buildings.some((b) => b.type === 'lamp')) {
       const lamp = w.addBuilding('lamp', -4, 8, 0, 'operational');
       w.runBuildingCode(lamp.id, 'if is_night:\n    turn on\nelse:\n    turn off');
@@ -230,11 +234,11 @@ export function jumpToChapter(target: ChapterId): void {
     w.unlock('lists');
     priorOrders.push('two-carts');
   }
-  // Chapter Select skips the player's Ch 6 route. Supply a working list, without the recovery step.
+  // Chapter Select skips the player's Ch 6 route. Supply a working list with empty roadside scrap first (F23).
   if (target === '7' && hauler?.programId) {
     w.setProgramSource(
       hauler.programId,
-      'set piles to ["scrap pile", "east scrap pile"]\nfor each pile in piles:\n    go to pile\n    pick up materials\n    go to hub\n    drop all',
+      'set piles to ["roadside scrap", "scrap pile", "east scrap pile"]\nfor each pile in piles:\n    go to pile\n    pick up materials\n    go to hub\n    drop all',
     );
   }
   // Ch 7+: Lists completed + Battery Bank built in Ch 6 (site-list solved), Error Handling unlocked
@@ -252,7 +256,6 @@ export function jumpToChapter(target: ChapterId): void {
   if (idx >= 7) {
     w.flags.add('used_errors');
     w.flags.add('bp-comms');
-    w.unlock('messages');
     priorOrders.push('warehouse-full');
     w.updatePower();
   }
@@ -260,6 +263,7 @@ export function jumpToChapter(target: ChapterId): void {
   if (idx >= 8) {
     w.addBuilding('comms', -14, -10, 0, 'operational');
     w.flags.add('radio_decoded');
+    w.unlock('encoding');
     w.flags.add('scout_unlocked');
     for (const lamp of w.buildings.filter((b) => b.type === 'lamp' && b.state === 'operational')) {
       w.runBuildingCode(lamp.id, 'if is_night and battery_percent >= 20:\n    turn on\nelse:\n    turn off');
@@ -268,14 +272,46 @@ export function jumpToChapter(target: ChapterId): void {
     priorOrders.push('lamp-battery');
     w.updatePower();
   }
-  // Free Play: all concepts, Nadia explored (nadia-explore solved), Garage & Cart-2 operational
+  // Free Play: all concepts, Nadia explored (nadia-explore solved), Garage, 2nd Shelter, food & Cart-2 operational (F36, G10)
   if (target === 'free') {
     w.flags.add('bp-garage');
     w.flags.add('mechanic_unlocked');
+    w.unlock('messages');
+    if (!w.buildings.some((b) => b.type === 'garage')) {
+      w.addBuilding('garage', 36, 20, 0, 'operational');
+    }
+    if (w.buildings.filter((b) => b.type === 'shelter').length < 2) {
+      w.addBuilding('shelter', 26, 28, 0, 'operational');
+    }
+    if (w.buildings.filter((b) => b.type === 'water').length < 2) {
+      w.addBuilding('water', 4, 34, 0, 'operational');
+    }
+    for (const pump of w.buildings.filter((b) => b.type === 'water' && b.state === 'operational')) {
+      w.runBuildingCode(pump.id, 'pump water');
+    }
+    const hub = w.buildings.find((b) => b.type === 'hub');
+    if (hub) hub.stock.supplies = Math.max(hub.stock.supplies, 40);
+    const wh = w.buildings.find((b) => b.type === 'warehouse');
+    if (wh) wh.stock.supplies = Math.max(wh.stock.supplies, 40);
+    w.assignHomes();
     priorOrders.push('nadia-explore');
     const c2 = w.machines.find((m) => m.name === 'Cart-2');
     if (c2) c2.state = 'idle';
     w.updatePower();
+  }
+
+  // Close optional work orders from earlier chapters so stale optional requests never appear after a jump (F16, F24, F26, F37).
+  const optionalByMinChapter: ReadonlyArray<[number, string]> = [
+    [1, 'gen-startup'],
+    [2, 'two-sites'],
+    [3, 'trip-counter'],
+    [4, 'workshop-materials'],
+    [4, 'farm-route'],
+    [5, 'pump-power'],
+    [8, 'warehouse-call'],
+  ];
+  for (const [chIdx, id] of optionalByMinChapter) {
+    if (idx >= chIdx || target === 'free') priorOrders.push(id);
   }
 
   // Mark all earlier chapters' mandatory settler requests solved so they never re-trigger or block later requests.

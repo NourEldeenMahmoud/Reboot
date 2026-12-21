@@ -46,7 +46,7 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
     badge: 'BUILDING CODE · WORKSHOP',
     quote: 'I turn 2 Materials into 1 Repair Kit — but I only craft when your code orders me to.',
     goal: 'Write "craft repair kit" (or guard it with "if materials > 10:") and press Run.',
-    why: 'Input: 2 Materials + 15 kW + Engineer. Output: 1 Repair Kit (used to repair broken haulers like Cart-2). You can also route output to "warehouse" or "hub".',
+    why: `Input: 2 Materials + ${BUILDING_DEFS.workshop.powerKw} kW + Engineer. Output: 1 Repair Kit (used to repair broken haulers like Cart-2). You can also route output to "warehouse" or "hub".`,
     docsPage: 'building-code',
     hints: [
       '# Hint 1: Tell the Workshop to craft a kit:  craft repair kit',
@@ -58,7 +58,7 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
     badge: 'BUILDING CODE · HYDRO FARM',
     quote: 'I grow Food from powered Water — tell me where to send my harvest.',
     goal: 'Route output to "warehouse" or "hub", or log batches with "say".',
-    why: 'Input: Powered Water Pump + 15 kW + Farmer. Output: Food (kept in the Farm buffer from Chapter 5+ until workers or trucks haul it).',
+    why: `Input: Powered Water Pump + ${BUILDING_DEFS.farm.powerKw} kW + Farmer. Output: Food (kept in the Farm buffer from Chapter 5+ until workers or trucks haul it).`,
     docsPage: 'building-code',
     hints: [
       '# Hint 1: Route Food output to storage:  route output to warehouse',
@@ -68,10 +68,9 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
   },
   lamp: {
     badge: 'BUILDING CODE · FLOODLIGHT',
-    quote:
-      'I draw 6 kW when ON and 0 kW when OFF. Switch me on at night to prevent the 50% darkness penalty!',
+    quote: `I draw ${BUILDING_DEFS.lamp.powerKw} kW when ON and 0 kW when OFF. Switch me on at night to prevent the 50% darkness penalty!`,
     goal: 'Use "if is_night:" to "turn on", and "else:" to "turn off" during the day.',
-    why: 'Buildings working in the dark at night run at 50% speed. A Floodlight lights everything within 24m, and turning it off in daytime saves 6 kW.',
+    why: `Buildings working in the dark at night run at 50% speed. A Floodlight lights everything within 24m, and turning it off in daytime saves ${BUILDING_DEFS.lamp.powerKw} kW.`,
     docsPage: 'conditionals',
     hints: [
       '# Hint 1: Check for night:  if is_night:',
@@ -83,7 +82,7 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
     badge: 'BUILDING CODE · WATER PUMP',
     quote: 'I supply pressurized Water to settlers and Hydro Farms.',
     goal: 'Run "pump water" or log status updates with "say".',
-    why: 'Input: 10 kW Power. Output: Pressurized Water required by every Hydro Farm.',
+    why: `Input: ${BUILDING_DEFS.water.powerKw} kW Power. Output: Pressurized Water required by every Hydro Farm.`,
     docsPage: 'building-code',
     hints: [
       '# Hint 1: Keep the pump active:  pump water',
@@ -92,20 +91,20 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
   },
   warehouse: {
     badge: 'BUILDING CODE · WAREHOUSE',
-    quote: 'I store extra camp stock and can broadcast alerts to your machines.',
-    goal: 'Use "send" to alert haulers or "say" to log storage status.',
-    why: 'Input: Stored Materials & Food. Output: Signals like send "low" so carts can respond automatically.',
-    docsPage: 'messages',
+    quote: 'I store extra camp stock and can report how much is left.',
+    goal: 'Use "say" to log storage status, and "if" to warn when stock is low.',
+    why: 'Input: Stored Materials & Food. Output: Status lines in the Console (K). Later, with a Comm Tower, it can send radio alerts.',
+    docsPage: 'building-code',
     hints: [
-      '# Hint 1: Send a signal message:  send "low"',
-      '# Hint 2: Log stock status to Console (K):  say "Warehouse ready"',
+      '# Hint 1: Log stock status to Console (K):  say "Warehouse ready"',
+      '# Hint 2: Warn when low:  if materials < 10:  then  say "Low on materials"',
     ],
   },
   solar: {
     badge: 'BUILDING CODE · SOLAR ARRAY',
     quote: 'I generate clean daytime power for the camp grid.',
     goal: 'Control power output with "turn on" / "turn off" or log with "say".',
-    why: 'Produces +20 kW during daylight to keep camp machines and buildings running smoothly.',
+    why: `Produces +${-BUILDING_DEFS.solar.powerKw} kW during daylight to keep camp machines and buildings running smoothly.`,
     docsPage: 'building-code',
     hints: [
       '# Hint 1: Keep the array online:  turn on',
@@ -125,11 +124,11 @@ const BUILDING_LESSONS: Partial<Record<BuildingType, BuildingLessonSpec>> = {
   },
   generator: {
     badge: 'BUILDING CODE · GENERATOR',
-    quote: 'I power the camp grid with 60 kW of steady electricity.',
+    quote: `I power the camp grid with ${-BUILDING_DEFS.generator.powerKw} kW of steady electricity.`,
     goal: 'Log generator status with "say" or follow any active camp request.',
     why: 'The main camp generator supplies base power to the Hub, lights, pumps, and workshops.',
     docsPage: 'building-code',
-    hints: ['# Hint 1: Log power status:  say "Generator steady at 60 kW"'],
+    hints: [`# Hint 1: Log power status:  say "Generator steady at ${-BUILDING_DEFS.generator.powerKw} kW"`],
   },
 };
 
@@ -158,7 +157,7 @@ function getCompletionsForBuilding(type: BuildingType) {
   }
   if (type === 'warehouse') {
     return {
-      commands: ['send "low"', 'say "Warehouse stock check"'],
+      commands: ['say "Warehouse stock check"', 'say "Low on materials"', 'send "low"'],
       keywords: ['if ', 'else:'],
       conditions: ['materials < 10:', 'supplies < 10:'],
       places: [],
@@ -331,7 +330,10 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     return syncAssistantLineHighlight(v, assistantLine.line, assistantLine.ts);
   }, [assistantLine, b, world]);
 
-  const canUseCards = Boolean(orderTpl && orderTpl.blocks.length > 0 && difficulty !== 'coder');
+  const canUseCards = Boolean(
+    difficulty !== 'coder' &&
+      ((orderTpl && orderTpl.blocks.length > 0) || getSnippetsForBuilding(b?.type ?? 'water').length > 0),
+  );
   useEffect(() => {
     if (!b) return;
     visibleBuildingEditor.set(world, { id: b.id, mode: canUseCards && editorMode === 'cards' ? 'Cards' : 'Code' });
@@ -863,6 +865,47 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
               </div>
             )}
 
+            {/* Clean cream field-kit card composer for building lessons without a work order */}
+            {canUseCards && editorMode === 'cards' && !orderTpl && (
+              <div className="bt-cards-panel" aria-label="Building command cards">
+                <div className="bt-card-step">
+                  <div className="bt-card-label">Choose commands to add to {def.label}:</div>
+                  <div className="bt-chip-row">
+                    {snippets.map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        className={`snip-btn ${doc.includes(s.code.trim()) ? 'is-on' : ''}`}
+                        onClick={() => {
+                          const trimmed = s.code.trim();
+                          const next = doc.trim().startsWith('#') && !doc.split('\n').some((l) => l.trim() && !l.trim().startsWith('#'))
+                            ? `${doc.trimEnd()}\n${trimmed}\n`
+                            : doc.includes(trimmed)
+                              ? doc
+                              : `${doc.trimEnd()}\n${trimmed}\n`;
+                          syncSourceToEditor(next);
+                          play('click');
+                        }}
+                      >
+                        + {s.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="snip-btn"
+                      onClick={() => {
+                        syncSourceToEditor(world.defaultBuildingCode(b));
+                        play('click');
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                {doc.trim() && <pre className="bt-cards-preview">{doc}</pre>}
+              </div>
+            )}
+
             {editorMode === 'code' && (
               <div className="term-snippets">
                 <span className="snip-label">Insert:</span>
@@ -1003,7 +1046,7 @@ function lampStep(
   return {
     kind: 'done',
     tone: 'ok',
-    text: `✓ The light switches itself. Now: ${b.switchedOff ? 'OFF · 0 kW' : 'ON · 6 kW'} (${world.isNightNow() ? 'night' : 'day'}).`,
+    text: `✓ The light switches itself. Now: ${b.switchedOff ? 'OFF · 0 kW' : `ON · ${BUILDING_DEFS.lamp.powerKw} kW`} (${world.isNightNow() ? 'night' : 'day'}).`,
   };
 }
 

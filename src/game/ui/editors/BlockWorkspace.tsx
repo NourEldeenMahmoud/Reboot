@@ -7,8 +7,10 @@ import type { GameWorld } from '../../sim/world';
 import type { Machine, Program } from '../../sim/types';
 import { useGame } from '../../store';
 import {
+  constructionSites,
   defineLabel,
   isErrorTask,
+  isSiteName,
   isFunctionTask,
   isListTask,
   parts,
@@ -28,6 +30,8 @@ B.setLocale(
 const dropdown = (options: string[][]) => ({ type: 'field_dropdown', name: 'VALUE', options });
 const text = (name: string, value: string) => ({ type: 'field_input', name, text: value, spellcheck: false });
 const placeLabel = (p: string) => (p === 'hub' ? 'Hub' : p);
+/** Construction sites that exist right now ("solar 2 site"), refreshed when the workspace opens. */
+let liveSites: string[] = [];
 const definitions = Object.entries(parts).map(([key, [label, group]]) => {
   const args0 =
     key === 'drive'
@@ -114,8 +118,9 @@ if (!B.Blocks.cart_run) {
               .map((b) => String(b.getFieldValue('ITEM') ?? '').trim())
               .filter((v) => /^[A-Za-z_]\w*$/.test(v));
             const current = this.getValue();
-            return [...new Set([...places, ...inputs, ...loopVars, ...(current ? [current] : [])])].map(
-              (p) => [places.includes(p) ? placeLabel(p) : '(' + p + ')', p],
+            const named = [...places, ...liveSites];
+            return [...new Set([...named, ...inputs, ...loopVars, ...(current ? [current] : [])])].map(
+              (p) => [named.includes(p) || isSiteName(p) ? placeLabel(p) : '(' + p + ')', p],
             );
           }),
           'VALUE',
@@ -155,28 +160,42 @@ function wrap(ws: B.WorkspaceSvg | null, task: Task) {
     B.Events.setGroup(false);
   }
 }
-// Move the When Run stack into a new "define bring_scrap" block and call it from When Run.
-function wrapInFunction(ws: B.WorkspaceSvg) {
+// Phase 3.2: adds new blocks beside the program, unconnected. The player moves the steps in
+// and snaps them under When Run, so no lesson is solved by one button press.
+function addLoose(ws: B.WorkspaceSvg, types: string[]): B.BlockSvg[] {
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
-  const first = run?.getNextBlock();
-  if (!run || !first) return;
+  const at = run?.getRelativeToSurfaceXY() ?? new B.utils.Coordinate(0, 0);
+  const width = run ? run.getHeightWidth().width : 160;
+  const made: B.BlockSvg[] = [];
+  let y = at.y + 20;
   B.Events.setGroup(true);
   try {
-    first.previousConnection?.disconnect();
-    const def = ws.newBlock('cart_define');
-    def.initSvg();
-    def.render();
-    def.moveBy(240, 20);
-    def.getInput('BODY')!.connection!.connect(first.previousConnection!);
-    const call = ws.newBlock('cart_call');
-    call.initSvg();
-    call.render();
-    run.nextConnection!.connect(call.previousConnection!);
+    for (const type of types) {
+      const block = ws.newBlock(type);
+      block.initSvg();
+      block.render();
+      const prev = made[made.length - 1];
+      if (prev?.nextConnection && block.previousConnection) prev.nextConnection.connect(block.previousConnection);
+      else {
+        block.moveTo(new B.utils.Coordinate(at.x + width + 60, y));
+        // Leave room under an empty frame so the steps can be dropped inside it.
+        y += block.getHeightWidth().height + 70;
+      }
+      made.push(block);
+    }
+    made[0]?.select();
   } finally {
     B.Events.setGroup(false);
   }
+  return made;
 }
-// Put a piles list above When Run's steps and wrap those steps in "for each pile in piles:".
+// An empty "define bring_scrap" and a loose call: move the route inside, then snap the call under When Run.
+function wrapInFunction(ws: B.WorkspaceSvg) {
+  // The call goes on top: the define frame grows downward as the route moves in, so it never covers the call.
+  addLoose(ws, ['cart_call', 'cart_define']);
+}
+// Wrap When Run's steps in "for each pile in piles:" under a piles list. The player still picks
+// (pile) in "drive to": that choice is the lesson (Phase 3.2).
 function wrapInList(ws: B.WorkspaceSvg) {
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
   const first = run?.getNextBlock();
@@ -197,7 +216,8 @@ function wrapInList(ws: B.WorkspaceSvg) {
     B.Events.setGroup(false);
   }
 }
-// Wrap the for-each body (or When Run stack) in "try / on error", leaving "on error" for the player to fill.
+// Wrap the for-each body (or When Run stack) in "try / on error". "on error" stays empty and Run
+// stays locked until the player chooses a backup step (F23, Phase 3.2).
 function wrapInTry(ws: B.WorkspaceSvg) {
   const run = ws.getTopBlocks(false).find((b) => b.type === 'cart_run');
   if (!run) return;
@@ -231,6 +251,7 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
     (machine.runtime && !machine.runtime.finished ? machine.runtime.currentLine : 0);
   useEffect(() => {
     const node = host.current!;
+    liveSites = constructionSites(world);
     const ws = B.inject(node, {
       renderer: 'zelos',
       toolbox: toolbox(task),
@@ -348,7 +369,7 @@ export default function BlockWorkspace({ world, program, machine, task, preview 
             {task === 'conditions'
               ? 'Wrap drop in If / Else'
               : isFunctionTask(task)
-                ? 'Turn route into a function'
+                ? 'Add a function block'
                 : isListTask(task)
                   ? 'Loop over a list of piles'
                   : isErrorTask(task)

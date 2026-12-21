@@ -13,7 +13,7 @@ import { doneFlag, LEARNED, seenFlag } from './lessons';
 import '../styles/conceptCard.css';
 
 /** Library page (and its diagram) for each concept: the same drawing the Docs show. */
-const CONCEPT_PAGE: Record<string, string> = {
+export const CONCEPT_PAGE: Record<string, string> = {
   order: 'sequence',
   loop: 'loops',
   variables: 'variables',
@@ -23,7 +23,9 @@ const CONCEPT_PAGE: Record<string, string> = {
   'func-return': 'return-values',
   'use-lists': 'lists',
   'catch-error': 'errors',
-  'order-when': 'messages',
+  'order-explore': 'delegation',
+  'order-bring': 'delegation',
+  'order-when': 'delegation',
   'program-workshop': 'building-code',
 };
 
@@ -35,7 +37,7 @@ interface ChapterVisualSpec {
   summary: string;
 }
 
-const CHAPTER_VISUALS: Record<string, ChapterVisualSpec> = {
+export const CHAPTER_VISUALS: Record<string, ChapterVisualSpec> = {
   '1': {
     customVisual: 'ch1-binary-gates',
     docsPage: 'guide-power',
@@ -55,10 +57,10 @@ const CHAPTER_VISUALS: Record<string, ChapterVisualSpec> = {
     summary: 'Repeat trips automatically, count them in a variable, and check before acting.',
   },
   '4': {
-    diagramId: 'conditionals',
-    docsPage: 'conditionals',
-    badges: ['Conditions', 'Building Code'],
-    summary: 'Rules like "if night" let buildings and carts react to the camp automatically.',
+    diagramId: 'dependency',
+    docsPage: 'building-code',
+    badges: ['Building Code', 'Dependencies'],
+    summary: 'Each building runs its own code: the pump feeds the farm, power feeds everything, and the camp runs itself.',
   },
   '5': {
     diagramId: 'functions',
@@ -79,13 +81,12 @@ const CHAPTER_VISUALS: Record<string, ChapterVisualSpec> = {
     summary: 'Catch full stores or empty piles gracefully so your camp never stalls.',
   },
   '8': {
-    diagramId: 'messages',
-    docsPage: 'messages',
-    badges: ['Encoding', 'Signals & Events'],
-    summary: 'Encode messages and react automatically whenever a signal arrives.',
+    docsPage: 'encoding',
+    badges: ['Encoding', 'Letters as Numbers', 'Shift Cipher'],
+    summary: 'Letters are stored as numbers (A=1 … Z=26). You decoded numbers and undid a shift cipher.',
   },
   '9': {
-    diagramId: 'messages',
+    diagramId: 'delegation',
     docsPage: 'delegation',
     badges: ['Events', 'Delegation'],
     summary: 'Coordinate explorers and automated routes across the entire valley.',
@@ -371,6 +372,13 @@ export function detectConceptLines(source: string, conceptKey: string): number[]
     const idx = lines.findIndex((l) => l.trim().length > 0 && !l.trim().startsWith('#'));
     return idx >= 0 ? [idx + 1] : [1];
   };
+  const textLine = (re: RegExp) => {
+    const idx = lines.findIndex((l) => !l.trim().startsWith('#') && re.test(l));
+    return idx >= 0 ? [idx + 1] : firstNonEmpty();
+  };
+  if (conceptKey === 'order-explore') return textLine(/\bnadia\.explore\(/);
+  if (conceptKey === 'order-bring') return textLine(/\bnadia\.bring\(/);
+  if (conceptKey === 'program-workshop') return textLine(/^\s*(craft|make)\b/);
   let body: Stmt[];
   let functions: { line: number; body: Stmt[]; params: string[] }[];
   try {
@@ -457,6 +465,18 @@ export function detectConceptLines(source: string, conceptKey: string): number[]
   return firstNonEmpty();
 }
 
+/** Where the learned code lives: Nadia's orders, the Workshop, or Cart-1 (F15/F32). */
+function getConceptSource(world: GameWorld, key: string | null): { source: string; label: string } {
+  if (key?.startsWith('order-') && world.ordersSource.trim()) {
+    return { source: world.ordersSource, label: 'Nadia · Your orders' };
+  }
+  if (key === 'program-workshop') {
+    const shop = world.buildings.find((b) => b.type === 'workshop' && b.codeSource?.trim());
+    if (shop?.codeSource) return { source: shop.codeSource, label: 'Workshop · Your program' };
+  }
+  return { source: getPlayerSource(world), label: 'Cart-1 · Your program' };
+}
+
 function getPlayerSource(world: GameWorld): string {
   const cart = world.machines.find((m) => m.name === 'Cart-1');
   if (cart?.programId) {
@@ -495,7 +515,10 @@ export function ConceptCard({ world }: { world: GameWorld }) {
 
   const isCoder = profileRule(profile).freeSwitch;
   const isKid = !isCoder && profile.age_band === 'under_10';
-  const source = useMemo(() => (activeKey ? getPlayerSource(world) : ''), [activeKey, world]);
+  const { source, label: sourceLabel } = useMemo(
+    () => (activeKey ? getConceptSource(world, learnedKey) : { source: '', label: '' }),
+    [activeKey, learnedKey, world],
+  );
   const lines = useMemo(() => (source ? source.split('\n') : []), [source]);
   const targetLines = useMemo(() => {
     if (!learnedKey || !source) return [];
@@ -643,7 +666,7 @@ export function ConceptCard({ world }: { world: GameWorld }) {
                   <span className="concept-dot" />
                   <span className="concept-dot" />
                   <span className="concept-dot" />
-                  <small>Cart-1 · Your program</small>
+                  <small>{sourceLabel}</small>
                 </div>
                 <div className="concept-lines">
                   {lines.map((txt, idx) => {

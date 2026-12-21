@@ -737,6 +737,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                     panel: null,
                     selection: { kind: 'building', id: b.id },
                     terminalBuildingId: b.id,
+                    ordersOpen: false,
                     terminalMachineId: null,
                   });
                   play('click');

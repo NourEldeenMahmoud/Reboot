@@ -534,13 +534,13 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
 // ───────────────────── Mini-Game 3: Night Radio Encoding Decoder (Comm Tower) ─────────────────────
 // Teaches Encoding (computers store letters as numbers, and ciphers shift those numbers).
 // Each night brings a new message from world.radioSignal():
-//   Stage 1: word 1 arrives as numbers in a REVERSED code (Z=1 … A=26) -> letters.
+//   Stage 1: word 1 arrives as numbers in the letter code (A=1 … Z=26) -> letters.
 //   Stage 2: word 2 arrives shifted (Caesar). Turn the wheel until it reads; it names who is coming.
 //   Stage 3: the survivor's position is decoded -> they walk in at dawn.
 // Hints explain the method; the answer itself only shows after 3 wrong tries.
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const REV_ALPHABET = [...ALPHABET].reverse().join(''); // Z=1, Y=2 ... A=26
+// Letter code: A=1, B=2 ... Z=26 (the Encoding page in the Library uses the same table).
 const SHOW_ANSWER_AFTER = 3;
 
 /** Shifts letters back by `shift` (decoding). */
@@ -554,9 +554,9 @@ function shiftText(text: string, shift: number): string {
     .join('');
 }
 
-/** Encodes a word in the reversed number code (Z=1 … A=26). */
+/** Encodes a word in the letter code (A=1 … Z=26). */
 function toReversedNumbers(word: string): number[] {
-  return [...word].map((ch) => REV_ALPHABET.indexOf(ch) + 1);
+  return [...word].map((ch) => ALPHABET.indexOf(ch) + 1);
 }
 
 function RadioDecoderMiniGame({
@@ -577,7 +577,7 @@ function RadioDecoderMiniGame({
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'info' | 'warn' | 'good'; text: string }>({
     tone: 'info',
-    text: `Stage 1: numbers came in. In this code Z=1, Y=2 … A=26. Turn ${nums.join(' · ')} into letters.`,
+    text: `Stage 1: numbers came in. In this code A=1, B=2 … Z=26. Turn ${nums.join(' · ')} into letters.`,
   });
 
   const decodedCaesar = shiftText(cipher, shift);
@@ -597,7 +597,7 @@ function RadioDecoderMiniGame({
       setMisses((m) => m + 1);
       setFeedback({
         tone: 'warn',
-        text: `Not quite ("${word.trim().toUpperCase() || 'empty'}"). Look up each number in the buttons below (1=Z … 26=A).`,
+        text: `Not quite ("${word.trim().toUpperCase() || 'empty'}"). Look up each number in the buttons below (1=A … 26=Z).`,
       });
     }
   };
@@ -624,8 +624,8 @@ function RadioDecoderMiniGame({
   const hintText =
     stage === 0
       ? misses >= SHOW_ANSWER_AFTER
-        ? `Answer: ${nums.map((n) => `${n}=${REV_ALPHABET[n - 1]}`).join(', ')} → ${signal.first}.`
-        : 'Each number is one letter. Count from Z: 1=Z, 2=Y, 3=X… Click the matching buttons in order.'
+        ? `Answer: ${nums.map((n) => `${n}=${ALPHABET[n - 1]}`).join(', ')} → ${signal.first}.`
+        : 'Each number is one letter. Count from A: 1=A, 2=B, 3=C… Click the matching buttons in order.'
       : stage === 1
         ? misses >= SHOW_ANSWER_AFTER
           ? `Answer: shift ${signal.shift} → ${signal.second}.`
@@ -645,7 +645,7 @@ function RadioDecoderMiniGame({
         <div className="mg-stage-bar">
           <span className="label">
             {stage === 0
-              ? 'Stage 1 of 3 · Numbers → Letters (Z=1 … A=26)'
+              ? 'Stage 1 of 3 · Numbers → Letters (A=1 … Z=26)'
               : stage === 1
                 ? 'Stage 2 of 3 · Shifted Letters'
                 : 'Stage 3 of 3 · Who is coming'}
@@ -686,7 +686,7 @@ function RadioDecoderMiniGame({
               </div>
             </div>
             <div className="bin-equation radio-letters">
-              {[...REV_ALPHABET].map((ch, i) => (
+              {[...ALPHABET].map((ch, i) => (
                 <button
                   key={ch}
                   type="button"

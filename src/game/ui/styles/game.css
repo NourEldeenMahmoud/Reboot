@@ -5521,9 +5521,9 @@ kbd {
 /* With a code panel open on the right, sit beside it so it never covers Run / Stop. */
 body:has(.terminal) .log-console {
   left: auto;
-  right: calc(min(32rem, 42vw) + 1.8rem);
+  right: calc(min(34rem, 46vw) + var(--panel-gap) + 0.8rem);
   transform: none;
-  width: min(40rem, calc(100vw - min(32rem, 42vw) - 3rem));
+  width: min(36rem, calc(100vw - min(34rem, 46vw) - var(--panel-gap) - 2rem));
   min-width: 0;
 }
 .log-head {
@@ -8145,8 +8145,11 @@ textarea::-webkit-scrollbar-thumb:hover,
 
 /* Keep LogConsole, SpeechCard, and RoverBar cleanly clear of IDE & modals */
 .hud.has-terminal .log-console {
-  left: calc(50% - min(16rem, 21vw));
-  width: min(36rem, calc(100vw - min(32rem, 42vw) - 2.6rem));
+  left: auto;
+  right: calc(min(34rem, 46vw) + var(--panel-gap) + 0.8rem);
+  transform: none;
+  width: min(36rem, calc(100vw - min(34rem, 46vw) - var(--panel-gap) - 2rem));
+  min-width: 0;
 }
 .hud.has-terminal .speech {
   left: calc(50% - min(16rem, 21vw));

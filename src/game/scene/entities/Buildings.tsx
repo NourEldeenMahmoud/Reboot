@@ -176,7 +176,17 @@ export function BuildingView({
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   useEffect(() => {
     const m = new THREE.AnimationMixer(model.scene);
-    for (const clip of gltf.animations) m.clipAction(clip).play();
+    // Some models ship tracks for nodes they no longer contain (radar_main, RoofFan): skip those
+    // tracks so three.js doesn't warn on every mount (F41).
+    for (const clip of gltf.animations) {
+      const tracks = clip.tracks.filter((t) => {
+        const node = THREE.PropertyBinding.parseTrackName(t.name).nodeName;
+        return !node || !!model.scene.getObjectByName(node);
+      });
+      if (tracks.length === 0) continue;
+      const playable = tracks.length === clip.tracks.length ? clip : new THREE.AnimationClip(clip.name, clip.duration, tracks);
+      m.clipAction(playable).play();
+    }
     mixerRef.current = m;
     return () => {
       mixerRef.current = null;

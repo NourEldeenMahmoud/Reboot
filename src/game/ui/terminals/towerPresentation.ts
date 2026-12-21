@@ -1,7 +1,7 @@
 import type { LearnerProfile } from '../../assistant/profile';
 
 /**
- * Non-cryptographic status states of the Comm Tower (Chapter 10).
+ * Non-cryptographic status states of the Comm Tower (Chapter 8).
  * This module intentionally handles only presentation, accessible navigation,
  * and age-appropriate wording around the existing tower activity.
  */

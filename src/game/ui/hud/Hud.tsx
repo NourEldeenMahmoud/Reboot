@@ -18,10 +18,12 @@ import {
 } from '../../content/workOrders';
 import {
   focusOn,
+  isOpenOnlyAction,
   openCode,
   openLibrary,
   openPanel,
   openWorkOrderRequest,
+  runObjectiveAction,
   showObjectiveOnMap,
   togglePause,
   workOrderActionLabel,
@@ -274,7 +276,11 @@ export function TopBar({ world }: { world: GameWorld }) {
           })()}
         <div
           className={`stat stat-water ${waterShort ? 'is-warn' : ''}`}
-          title={`Water used / capacity (${Math.round(water.pressure * 100)}% pressure)`}
+          title={
+            waterShort
+              ? `Water needed / pumped: short by ${Math.round(water.demand - water.produced)} L (${Math.round(water.pressure * 100)}% pressure). Keep a farmer at the pump or build another Water Pump.`
+              : `Water needed / pumped (${Math.round(water.pressure * 100)}% pressure)`
+          }
         >
           <span className="stat-icon">
             <Icon name="water" size={26} />
@@ -794,6 +800,7 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
           panel: null,
           terminalMachineId: null,
           terminalBuildingId: placed.id,
+          ordersOpen: false,
           selection: { kind: 'building', id: placed.id },
         });
         focusOn(world, { kind: 'building', id: placed.id });
@@ -933,6 +940,32 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                           onClick={() => openWorkOrderRequest(world, reqTpl)}
                         >
                           {workOrderActionLabel(reqTpl, world)}
+                        </button>
+                        {o.target && (
+                          <button
+                            type="button"
+                            className="kit-sq kit-cream goal-map-btn"
+                            title="Show on Map"
+                            aria-label="Show on Map"
+                            onClick={() => showObjectiveOnMap(world, o.target, o.howTo)}
+                          >
+                            <Icon name="target" size={16} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
+                  // G2: a goal that opens a screen gets that as its main button; Show on Map stays beside it.
+                  if (isOpenOnlyAction(o.action)) {
+                    const action = o.action;
+                    return (
+                      <div className="goal-cta-stack">
+                        <button
+                          type="button"
+                          className="kit kit-teal kit-sm goal-go"
+                          onClick={() => runObjectiveAction(world, action)}
+                        >
+                          {action.label}
                         </button>
                         {o.target && (
                           <button

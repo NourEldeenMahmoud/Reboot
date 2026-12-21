@@ -132,6 +132,13 @@ const FLOWS: Record<string, VisualFlowSpec> = {
       { node: { kind: 'cart', label: 'Cart-2', tag: 'when message', tagTone: 'teal' } },
     ],
   },
+  delegation: {
+    steps: [
+      { node: { kind: 'hub', label: 'Your orders', tag: 'nadia.explore', tagTone: 'amber' }, arrow: 'she walks' },
+      { node: { kind: 'role_scout', label: 'Nadia', tag: 'You keep going', tagTone: 'teal' }, arrow: 'later' },
+      { node: { kind: 'scrap', label: 'Rail Yard', tag: 'when nadia returns', tagTone: 'teal' } },
+    ],
+  },
   'building-code': {
     steps: [
       { node: { kind: 'scrap', label: '2 Materials' }, arrow: 'input' },

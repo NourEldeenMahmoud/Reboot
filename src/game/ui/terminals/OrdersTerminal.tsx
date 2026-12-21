@@ -37,7 +37,7 @@ function ordersOfferPrompt(offer: Offer): string {
 }
 
 /**
- * Chapter 11 (Delegation): adaptive OrdersTerminal for Nadia.
+ * Chapter 9 (Delegation): adaptive OrdersTerminal for Nadia.
  * Orders return at once and she works while the code goes on, so results arrive later in
  * "when nadia returns:".
  */
