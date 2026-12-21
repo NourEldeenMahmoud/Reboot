@@ -234,6 +234,17 @@ flowchart TD
 
 **What happens without the server?** The campaign, local programming runtime, mission checks, library and My Journey still work. Live HUB conversations require a connection. With voice enabled, players can speak to HUB or listen to its replies.
 
+### Our own small model (experimental)
+
+We also fine-tuned **our own tutor model** for HUB's easy, repetitive questions: "what do I do now?", mission facts, and first-level lesson help. It runs **beside** the cloud HUB, not instead of it.
+
+- **Qwen2.5-1.5B + QLoRA**, trained in **14 minutes** on a 6 GB gaming GPU, on 600 examples written from the game's own mission data.
+- **About 1 GB on disk, and it runs on a CPU** with no GPU and no internet: a median of 1.6 s per reply.
+- **Good replies rose from 32% to 68%** on 150 new questions, in a blind A/B test against the base model. It now says "I don't have that detail" instead of inventing one (1 → 39 of 50 questions).
+- **Faster and cheaper than the cloud on the same 120 questions:** 1.6 s against 2.6 s, and near-zero cost against about $1.70 per 1,000 questions. It still has limits: programming concepts stay with the cloud.
+
+It is not wired into the game yet. Details, results and how to chat with it: [`ml/hub-tutor`](ml/hub-tutor/README.md).
+
 ### How we test the learning experience
 
 The [chapter contract](docs/chapter-authoring.md) records each objective's actor, expected outcome, allowed tools and evidence. Tests check alternate valid programs, tempting wrong solutions and save migration. The [HUB evaluation suite](ai-server/tests/evals/README.md) pairs questions in English and Arabic with game snapshots to check language, tool choice, error-line references, locked concepts and solution leakage.
@@ -249,6 +260,7 @@ npx playwright test tests/e2e/my-journey.spec.ts tests/e2e/ui-panels-rtl.spec.ts
 |---|---|
 | **Game** | React, Three.js with React Three Fiber and drei, Zustand, Blockly, CodeMirror 6 (the in-game code editor), Vite |
 | **AI tutor** | Python, FastAPI, LangGraph, LiteLLM, SQLite or D1 memory, ReplyGuard and code guard |
+| **Own model** | Qwen2.5-1.5B fine-tuned with QLoRA (PEFT, bitsandbytes, Transformers), served on CPU with llama.cpp (GGUF Q4_K_M) |
 | **3D assets** | Authored with [Kiln](https://www.npmjs.com/package/@instruktlabs/kiln), optimized with glTF Transform + Meshopt, through a 2-gate human-approved asset catalog. Sky, terrain and the far city are procedural. |
 | **Hosting** | Cloudflare Workers for static game assets and a Python Worker for HUB |
 | **Testing** | Vitest, Playwright, pytest |
@@ -316,6 +328,7 @@ The game connects to `ws://127.0.0.1:8787/ws`. Without the server, the game is f
 src/game/        the game: scene, simulation, code runtime, UI, HUB client, chapters and library
 ai-server/       HUB, the AI tutor (FastAPI + LangGraph), deployed as a Python Worker
 shared/          protocol and tool definitions shared by the game and HUB
+ml/hub-tutor/    our own fine-tuned HUB model: data, training, evaluation, local chat
 src/previewer/   standalone 3D asset previewer
 assets/          asset catalog, briefs, references, Kiln sources and renders
 public/models/   optimized GLBs used by the game
@@ -330,6 +343,7 @@ docs/            design, production, style and tech documentation
 - **Game design:** [`docs/design/GAME_DESIGN_PLAN.md`](docs/design/GAME_DESIGN_PLAN.md)
 - **Architecture:** [`docs/tech/ARCHITECTURE.md`](docs/tech/ARCHITECTURE.md), with the stack in [`docs/tech/TECH_STACK.md`](docs/tech/TECH_STACK.md)
 - **AI tutor plan:** [`docs/tech/ai-assistant`](docs/tech/ai-assistant/README.md)
+- **Own tutor model:** [`ml/hub-tutor`](ml/hub-tutor/README.md), with the [error analysis](ml/hub-tutor/V2_ERROR_ANALYSIS.md) and the [local vs cloud comparison](ml/hub-tutor/results/compare/REPORT.md)
 - **Visual style:** [`docs/style/VISUAL_STYLE_LOCK.md`](docs/style/VISUAL_STYLE_LOCK.md) and [`docs/style/STYLE_GUIDE.md`](docs/style/STYLE_GUIDE.md)
 - **Asset pipeline & approvals:** [`docs/pipeline/ASSET_PIPELINE.md`](docs/pipeline/ASSET_PIPELINE.md)
 - **Kiln setup:** [`docs/tech/kiln.md`](docs/tech/kiln.md)
