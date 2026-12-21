@@ -71,7 +71,6 @@ export const arEgJourney: TranslationDict = {
   'journey.card.programSource': 'مصدر البرنامج',
   'journey.card.programMissing': 'البرنامج غير متاح (الرابط مفقود — نعرض الإحصائيات من غير تخمين الكود)',
   'journey.card.sourcePlayer': 'برنامج اللاعب',
-  'journey.card.sourceShared': 'برنامج مشترك ({count} عربيات)',
   'journey.card.sourceTemplate': 'قالب درس جاهز (مستبعد من مشاريعي)',
   'journey.card.sourceReadOnly': 'كود MERIDIAN الأصلي (للقراءة فقط)',
   'journey.card.trips': 'إجمالي الرحلات',
@@ -142,7 +141,7 @@ export const arEgJourney: TranslationDict = {
   'journey.prog.q1Title': 'وصلت لفين؟',
   'journey.prog.campaignTrack': 'مسار الفصول التسعة (1–9)',
   'journey.prog.freePlayBadge': 'اللعب الحر مفتوح (مفصول عن الحملة)',
-  'journey.prog.chCompleted': 'مكتمل',
+  'journey.prog.chCompleted': 'فصل سابق',
   'journey.prog.chCurrent': 'الفصل الحالي ({done}/{total})',
   'journey.prog.chUpcoming': 'قادم',
   'journey.prog.reqPreviewOnly': 'طلب نجح في المعاينة',
@@ -207,7 +206,7 @@ export const arEgJourney: TranslationDict = {
     'مستوى المساعدة المسجّل في المهام المكتملة غير عدد الأسئلة. السؤال عن مفهوم ما يقلّلش الاستقلالية، ووجود سؤال قبل نجاح لاحق ما يثبتش إن HUB صلّح الخطأ. مفيش نسبة اعتماد على الذكاء الاصطناعي.',
 
   // Approved Extra 2: Solved Settler Requests
-  'journey.prog.requestsTitle': 'طلبات السكان اللي اتحلّت',
+  'journey.prog.requestsTitle': 'طلبات السكان اللي اتحلّت، بما فيها الطلبات اللي اتفتحت تلقائيًا باختيار الفصل',
   'journey.prog.requestsEmpty': 'لسه مفيش طلبات سكان محلولة في الحفظة دي.',
   'journey.prog.reqStatusCompleted': 'اتنفّذ في المدينة',
   'journey.prog.reqStatusPreview': 'نجح في المعاينة',
@@ -218,9 +217,9 @@ export const arEgJourney: TranslationDict = {
   'journey.parent.title': 'ملخّص لولي الأمر',
   'journey.parent.localOnly': 'ملخّص محلي 100%',
   'journey.parent.saveSummary':
-    'آخر حفظة بتوضح إكمال {done} من {total} فصول في الحملة (مع {requests} طلبات سكان محلولة).',
+    'عدد الفصول السابقة في الحفظة {done} من {total}. اختيار فصل متقدّم ممكن يفتح الفصول والطلبات السابقة تلقائيًا.',
   'journey.parent.saveSummaryFree':
-    'آخر حفظة وصلت للعب الحر بعد إكمال كل الفصول التسعة ({total} فصول، و{requests} طلبات سكان محلولة).',
+    'اللعب الحر مفتوح. اختيار فصل متقدّم ممكن يفتح الفصول والطلبات السابقة تلقائيًا.',
   'journey.parent.journalSummary':
     'سجل الجهاز مسجّل {time} إجمالي وقت لعب على الجهاز (مفصول عن المدينة المعروضة).',
   'journey.parent.journalMissing': 'وقت اللعب في سجل الجهاز غير متاح.',

@@ -71,7 +71,6 @@ export const enJourney: TranslationDict = {
   'journey.card.programSource': 'Source',
   'journey.card.programMissing': 'Program unavailable (link missing — stats shown without guessing code)',
   'journey.card.sourcePlayer': 'Player program',
-  'journey.card.sourceShared': 'Shared program ({count} machines)',
   'journey.card.sourceTemplate': 'Lesson template (excluded from My Projects)',
   'journey.card.sourceReadOnly': 'MERIDIAN legacy script (read-only)',
   'journey.card.trips': 'Total trips',
@@ -142,7 +141,7 @@ export const enJourney: TranslationDict = {
   'journey.prog.q1Title': 'Where am I?',
   'journey.prog.campaignTrack': 'Campaign (Chapters 1–9)',
   'journey.prog.freePlayBadge': 'Free Play Active (separate from 9-chapter campaign)',
-  'journey.prog.chCompleted': 'Completed',
+  'journey.prog.chCompleted': 'Past chapter',
   'journey.prog.chCurrent': 'In Progress ({done}/{total})',
   'journey.prog.chUpcoming': 'Upcoming',
   'journey.prog.reqPreviewOnly': 'Request passed in preview',
@@ -207,7 +206,7 @@ export const enJourney: TranslationDict = {
     'Mission help levels are distinct from HUB question counts. Asking about a concept does not reduce independence, and a question before a later success does not prove HUB fixed the error. No AI dependency percentage is computed.',
 
   // Approved Extra 2: Solved Settler Requests
-  'journey.prog.requestsTitle': 'Solved Settler Requests',
+  'journey.prog.requestsTitle': 'Solved Settler Requests · Includes requests unlocked by chapter selection',
   'journey.prog.requestsEmpty': 'No settler requests solved in this save yet.',
   'journey.prog.reqStatusCompleted': 'Completed in City',
   'journey.prog.reqStatusPreview': 'Passed in Preview',
@@ -218,9 +217,9 @@ export const enJourney: TranslationDict = {
   'journey.parent.title': 'Parent Summary',
   'journey.parent.localOnly': '100% Local Summary',
   'journey.parent.saveSummary':
-    'Last save shows {done} of {total} campaign chapters completed ({requests} solved settler requests).',
+    'Campaign position: {done} of {total} chapters behind you. Chapter selection can prefill prior chapters and requests.',
   'journey.parent.saveSummaryFree':
-    'Last save has reached Free Play after all {total} campaign chapters ({requests} solved settler requests).',
+    'Free Play is open. Chapter selection can prefill prior chapters and requests.',
   'journey.parent.journalSummary':
     'Device journal records {time} total play time across local sessions (kept separate from the saved city).',
   'journey.parent.journalMissing': 'Device journal time is unavailable.',

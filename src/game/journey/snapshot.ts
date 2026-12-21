@@ -235,7 +235,6 @@ export interface JourneyProjectItem {
   programName: string;
   source: string;
   draftSource?: string;
-  sharedCount: number;
   statusNote?: string;
 }
 
@@ -258,7 +257,6 @@ export function collectPlayerProjects(world: GameWorld): JourneyProjectItem[] {
       programName: `${b.name}`,
       source: applied,
       draftSource: draft && draft !== applied ? b.codeDraft : undefined,
-      sharedCount: 1,
       statusNote: b.codeStatus,
     });
   }
@@ -267,7 +265,6 @@ export function collectPlayerProjects(world: GameWorld): JourneyProjectItem[] {
     if (!m.programId) continue;
     const prog = world.program(m.programId);
     if (!prog || !isPlayerAuthoredProgram(prog)) continue;
-    const sharedMachines = world.machines.filter((x) => x.programId === prog.id);
     items.push({
       id: `machine:${m.id}`,
       kind: 'machine',
@@ -276,7 +273,6 @@ export function collectPlayerProjects(world: GameWorld): JourneyProjectItem[] {
       subtitle: prog.name,
       programName: prog.name,
       source: prog.source,
-      sharedCount: Math.max(1, sharedMachines.length),
     });
   }
 
@@ -290,7 +286,6 @@ export function collectPlayerProjects(world: GameWorld): JourneyProjectItem[] {
       subtitle: 'Orders',
       programName: 'Nadia Orders',
       source: world.ordersSource,
-      sharedCount: 1,
     });
   }
 
@@ -608,7 +603,6 @@ interface SkillCatalogRow {
   journalConcept: string;
   specConcepts: Concept[];
   teachChapter: string;
-  worldFlags: string[];
 }
 
 const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
@@ -618,7 +612,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'sequence',
     specConcepts: ['sequence'],
     teachChapter: '2',
-    worldFlags: ['machine_delivered_hub', 'used_sequence'],
   },
   {
     id: 'loops',
@@ -626,7 +619,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'loops',
     specConcepts: ['loop'],
     teachChapter: '3',
-    worldFlags: ['used_loops'],
   },
   {
     id: 'variables',
@@ -634,7 +626,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'variables',
     specConcepts: ['variable'],
     teachChapter: '3',
-    worldFlags: ['used_variables'],
   },
   {
     id: 'conditionals',
@@ -642,7 +633,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'conditionals',
     specConcepts: ['condition'],
     teachChapter: '3',
-    worldFlags: ['used_conditionals'],
   },
   {
     id: 'building-code',
@@ -650,7 +640,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'building-code',
     specConcepts: [],
     teachChapter: '5',
-    worldFlags: ['programmed_workshop', 'programmed_building'],
   },
   {
     id: 'functions',
@@ -658,7 +647,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'functions',
     specConcepts: ['function'],
     teachChapter: '5',
-    worldFlags: ['used_functions'],
   },
   {
     id: 'lists',
@@ -666,7 +654,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'lists',
     specConcepts: ['list'],
     teachChapter: '6',
-    worldFlags: ['used_lists'],
   },
   {
     id: 'errors',
@@ -674,7 +661,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'errors',
     specConcepts: ['error'],
     teachChapter: '7',
-    worldFlags: ['used_errors', 'caught_runtime_error'],
   },
   {
     id: 'encoding',
@@ -682,7 +668,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'encoding',
     specConcepts: ['encoding'],
     teachChapter: '8',
-    worldFlags: ['radio_decoded'],
   },
   {
     id: 'delegation',
@@ -690,7 +675,6 @@ const JOURNEY_SKILLS: readonly SkillCatalogRow[] = [
     journalConcept: 'delegation',
     specConcepts: ['delegation'],
     teachChapter: '9',
-    worldFlags: ['ran_orders', 'used_nadia_explore'],
   },
 ];
 
@@ -781,7 +765,6 @@ export function buildJourneyAnalytics(
   const previewOnlyRequestsCount = solvedRequests.filter((r) => r.status === 'solved-preview').length;
 
   const lp: LearningPath = director.s.learningPath;
-  const completedMissionSet = new Set(chapters.filter((c) => c.status === 'completed').map((c) => c.id));
 
   // Build skills evidence strictly distinguishing Save evidence vs Device Journal usage.
   const skills: JourneySkillEvidence[] = JOURNEY_SKILLS.map((def) => {
@@ -796,13 +779,7 @@ export function buildJourneyAnalytics(
         saveChaptersSet.add(spec.chapter);
       }
     }
-    if (
-      completedMissionSet.has(def.teachChapter) ||
-      def.worldFlags.some((f) => world.flags.has(f))
-    ) {
-      saveChaptersSet.add(def.teachChapter);
-    }
-
+    // Chapter selection seeds flags without a player attempt. Only use recorded evidence.
     const journalUsage = journal.conceptUsage[def.journalConcept];
     const journalChapters = (journalUsage?.usedInChapters ?? []).filter((ch) =>
       MISSIONS.some((m) => m.id === ch),

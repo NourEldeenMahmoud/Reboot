@@ -168,7 +168,6 @@ export function JourneyEntityCard({
       : m.state;
 
     const prog = m.programId ? world.program(m.programId) : undefined;
-    const sharedCount = prog ? world.machines.filter((x) => x.programId === prog.id).length : 0;
 
     let programSourceLabel = t('journey.card.unavailable', undefined, 'Unavailable');
     if (prog) {
@@ -176,8 +175,6 @@ export function JourneyEntityCard({
         programSourceLabel = t('journey.card.sourceReadOnly', undefined, 'MERIDIAN legacy script (read-only)');
       } else if (prog.isTemplate) {
         programSourceLabel = t('journey.card.sourceTemplate', undefined, 'Lesson template (excluded from My Projects)');
-      } else if (sharedCount > 1) {
-        programSourceLabel = t('journey.card.sourceShared', { count: sharedCount }, 'Shared program ({count} machines)');
       } else {
         programSourceLabel = t('journey.card.sourcePlayer', undefined, 'Player program');
       }

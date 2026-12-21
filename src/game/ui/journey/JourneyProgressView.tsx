@@ -70,6 +70,7 @@ export function JourneyProgressView({
   onInspectEntity: (ref: EntityRef) => void;
 }) {
   const locale = useLocale();
+  const chapterLabel = locale === 'ar-EG' ? 'فصل' : 'Ch';
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const achievementsRef = useRef<HTMLDivElement>(null);
   const requestsRef = useRef<HTMLDivElement>(null);
@@ -189,7 +190,7 @@ export function JourneyProgressView({
                       total: analytics.saveSource.totalChapters,
                       requests: analytics.solvedRequests.length,
                     },
-                    'Last save has reached Free Play after all {total} campaign chapters ({requests} solved settler requests).',
+                    'Free Play is open. Chapter selection can prefill prior chapters and requests.',
                   )
                 : t(
                     'journey.parent.saveSummary',
@@ -198,7 +199,7 @@ export function JourneyProgressView({
                       total: analytics.saveSource.totalChapters,
                       requests: analytics.solvedRequests.length,
                     },
-                    'Last save shows {done} of {total} campaign chapters completed ({requests} solved settler requests).',
+                    'Campaign position: {done} of {total} chapters behind you. Chapter selection can prefill prior chapters and requests.',
                   )}
             </p>
             <p style={{ margin: 0, lineHeight: 1.45 }} className="muted">
@@ -275,7 +276,7 @@ export function JourneyProgressView({
               {analytics.chapters.map((ch) => (
                 <div key={ch.id} className={`j-ch-tile is-${ch.status}`}>
                   <div className="j-ch-top">
-                    <b>Ch {ch.number}</b>
+                    <b>{chapterLabel} {ch.number}</b>
                     <span>
                       {ch.status === 'completed'
                         ? t('journey.prog.chCompleted', undefined, 'Completed')
@@ -340,7 +341,7 @@ export function JourneyProgressView({
                       <small>
                         {t(
                           'journey.prog.saveChapters',
-                          { list: skill.saveChapters.map((c) => `Ch ${c}`).join(', ') },
+                          { list: skill.saveChapters.map((c) => `${chapterLabel} ${c}`).join(', ') },
                           'Save chapters: {list}',
                         )}
                       </small>
@@ -349,7 +350,7 @@ export function JourneyProgressView({
                       <small className="muted">
                         {t(
                           'journey.prog.journalChapters',
-                          { list: skill.journalChapters.map((c) => `Ch ${c}`).join(', ') },
+                          { list: skill.journalChapters.map((c) => `${chapterLabel} ${c}`).join(', ') },
                           'Device journal chapters: {list}',
                         )}
                       </small>
@@ -399,7 +400,7 @@ export function JourneyProgressView({
                       >
                         <div>
                           <b>
-                            Ch {ach.chapter} · {objectiveLabel(ach.objectiveId)}
+                            {chapterLabel} {ach.chapter} · {objectiveLabel(ach.objectiveId)}
                           </b>
                           <small className="muted" style={{ display: 'block' }}>
                             {t('journey.prog.runsCount', { runs: ach.runs }, '{runs} run(s)')}
@@ -649,7 +650,7 @@ export function JourneyProgressView({
                       >
                         <div className="j-skill-head">
                           <b>
-                            Ch {req.chapter} · {speakerName}
+                            {chapterLabel} {req.chapter} · {speakerName}
                           </b>
                           <span
                             className={`j-tag-pill ${req.status === 'completed' ? 'is-recorded' : 'is-preview'}`}

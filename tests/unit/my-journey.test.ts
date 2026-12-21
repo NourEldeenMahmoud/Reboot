@@ -296,7 +296,7 @@ describe('My Journey read-only snapshot, economy & analytics', () => {
     expect(econ.water.workerBonusDeferred).toBe(true);
   });
 
-  it('excludes templates and prologue scripts from My Projects, tracks unrun drafts and shared programs', () => {
+  it('excludes templates and prologue scripts from My Projects, tracks unrun drafts and linked programs', () => {
     const saveFile = makeRichSaveData();
     const storage = makeMemoryStorage({ [JOURNEY_SAVE_KEY]: JSON.stringify(saveFile) });
     const snap = loadJourneySaveSnapshot(storage);
@@ -317,8 +317,18 @@ describe('My Journey read-only snapshot, economy & analytics', () => {
     expect(whProj?.source).toBe('say "Warehouse ready"');
     expect(whProj?.draftSource).toBe('say "Draft not run yet"');
 
-    const cartProj = projects.find((p) => p.kind === 'machine' && p.title === 'Cart-1');
-    expect(cartProj?.sharedCount).toBe(2);
+    expect(projects.some((p) => p.kind === 'machine' && p.title === 'Cart-1')).toBe(true);
+  });
+
+  it('does not award skills for a jump to free play or prefilled unlock flags', () => {
+    const storage = makeMemoryStorage({ [JOURNEY_SAVE_KEY]: JSON.stringify(makeRichSaveData()) });
+    const snap = loadJourneySaveSnapshot(storage);
+    if (snap.status !== 'ready') throw new Error('Expected a valid snapshot');
+    snap.director.s.phase = 'free';
+    snap.director.s.learningPath.evidence = {};
+    snap.world.flags.add('used_loops');
+    const report = buildJourneyAnalytics(snap, emptyJournal(Date.now()));
+    expect(report.skills.every((skill) => skill.status === 'not_yet')).toBe(true);
   });
 
   it('computes evidence-based analytics, separates journal from save, and builds both approved extras', () => {
