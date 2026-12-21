@@ -8,7 +8,7 @@ import {
   type AgeBand,
   type Experience,
 } from '../../assistant/profile';
-import { LOCALE_OPTIONS, t, tp, useLocale, type Locale } from '../../i18n';
+import { LOCALE_OPTIONS, t, tp, useLocale, type CodeLanguage, type Locale } from '../../i18n';
 import {
   buildingIoInputs,
   buildingIoOutputs,
@@ -1412,6 +1412,18 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
             ))}
           </select>
         </label>
+        {locale === 'ar-EG' && (
+          <label className="field">
+            <span>{t('settings.codeLanguage', undefined, 'Coding language')}</span>
+            <select
+              value={settings.codeLanguage}
+              onChange={(e) => update({ codeLanguage: e.target.value as CodeLanguage })}
+            >
+              <option value="ar">{t('settings.codeLanguage.ar', undefined, 'عربي')}</option>
+              <option value="en">{t('settings.codeLanguage.en', undefined, 'English (إنجليزي)')}</option>
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>{t('settings.textSize', undefined, 'Text size')}</span>
           <input

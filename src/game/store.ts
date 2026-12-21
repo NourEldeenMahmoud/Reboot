@@ -7,7 +7,14 @@ import {
   saveStoredProfile,
   type LearnerProfile,
 } from './assistant/profile';
-import { isValidLocale, setLocale, type Locale } from './i18n';
+import {
+  isValidCodeLanguage,
+  isValidLocale,
+  setCodeLanguage,
+  setLocale,
+  type CodeLanguage,
+  type Locale,
+} from './i18n';
 import type { CampaignDirector, HighlightId } from './content/missions';
 import type { BeforeAfterSummary } from './content/workOrders';
 import type { BuildingType } from './sim/defs';
@@ -51,6 +58,7 @@ export interface Settings {
   /** Show the mic button so the player can talk to HUB. */
   hubMic: boolean;
   locale: Locale;
+  codeLanguage: CodeLanguage;
 }
 
 const SETTINGS_KEY = 'reboot-game-settings';
@@ -68,11 +76,13 @@ function loadSettings(): Settings {
     hubChatVoice: false,
     hubMic: true,
     locale: 'en',
+    codeLanguage: 'en',
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) {
       setLocale(defaults.locale);
+      setCodeLanguage(defaults.codeLanguage);
       return defaults;
     }
     const parsed = JSON.parse(raw) as Partial<Settings>;
@@ -80,11 +90,14 @@ function loadSettings(): Settings {
       ...defaults,
       ...parsed,
       locale: isValidLocale(parsed.locale) ? parsed.locale : defaults.locale,
+      codeLanguage: isValidCodeLanguage(parsed.codeLanguage) ? parsed.codeLanguage : defaults.codeLanguage,
     };
     setLocale(merged.locale);
+    setCodeLanguage(merged.codeLanguage);
     return merged;
   } catch {
     setLocale(defaults.locale);
+    setCodeLanguage(defaults.codeLanguage);
     return defaults;
   }
 }
@@ -253,7 +266,9 @@ export const useGame = create<GameStore>()((set, get) => ({
   updateSettings: (patch) => {
     const next = { ...get().settings, ...patch };
     if (!isValidLocale(next.locale)) next.locale = 'en';
+    if (!isValidCodeLanguage(next.codeLanguage)) next.codeLanguage = 'en';
     setLocale(next.locale);
+    setCodeLanguage(next.codeLanguage);
     try {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
       window.localStorage.setItem('reboot-quality-preset', next.quality);

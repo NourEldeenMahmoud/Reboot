@@ -40,6 +40,9 @@ export const enUi: TranslationDict = {
 
   'settings.title': 'Settings',
   'settings.language': 'Language / اللغة',
+  'settings.codeLanguage': 'Coding language',
+  'settings.codeLanguage.ar': 'عربي',
+  'settings.codeLanguage.en': 'English (إنجليزي)',
   'settings.textSize': 'Text size',
   'settings.volume': 'Volume',
   'settings.hubVoice': 'HUB speaks aloud (text stays on screen)',

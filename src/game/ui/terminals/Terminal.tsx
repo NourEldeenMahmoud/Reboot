@@ -11,7 +11,7 @@ import {
   type Task,
 } from '../editors/pilot';
 import { localizeQuickFixLabel, localizeScriptError } from '../editors/scriptErrorI18n';
-import { t, tp, useLocale } from '../../i18n';
+import { displayInlineCode, t, tp, useCodeLanguage, useLocale } from '../../i18n';
 import { buildCartPrediction, shouldPredictBeforeRun } from '../editors/cartPrediction';
 import { cardsToSource } from '../editors/cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -24,7 +24,14 @@ import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { CardEditor } from '../editors/CardEditor';
 import { sourceToCards } from '../editors/cards';
-import { createRebootEditor, setExecLine, syncAssistantLineHighlight } from '../editors/rebootEditor';
+import {
+  applyEditorQuickFix,
+  createRebootEditor,
+  insertEditorSnippet,
+  setExecLine,
+  syncAssistantLineHighlight,
+  syncEditorDoc,
+} from '../editors/rebootEditor';
 import { Icon } from '../Icons';
 import { Toolbox } from '../editors/Toolbox';
 import { assistantEnabled } from '../../assistant/assistantBridge';
@@ -1114,6 +1121,7 @@ function CodePane({
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const assistantLine = useGame((s) => s.assistantHighlightLine);
+  const codeLang = useCodeLanguage();
   const [diagInfo, setDiagInfo] = useState<{
     errors: number;
     warnings: number;
@@ -1137,6 +1145,7 @@ function CodePane({
     const v = createRebootEditor(host.current, {
       doc: program.source,
       readOnly: Boolean(program.readOnly),
+      codeLanguage: codeLang,
       onChange: (doc) => {
         if (!program.readOnly) {
           program.isTemplate = false;
@@ -1155,12 +1164,7 @@ function CodePane({
     });
     view.current = v;
     const insert = (text: string) => {
-      const sel = v.state.selection.main;
-      v.dispatch({
-        changes: { from: sel.from, to: sel.to, insert: text },
-        selection: { anchor: sel.from + text.length },
-      });
-      v.focus();
+      insertEditorSnippet(v, text);
     };
     useGame.setState({ editorInsert: program.readOnly ? null : insert });
     summarize(world.analyze(program.source, Boolean(program.readOnly)));
@@ -1171,17 +1175,13 @@ function CodePane({
     };
     // The editor owns the text after mount, so source edits must not recreate it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [program.id, program.readOnly, world]);
+  }, [program.id, program.readOnly, world, codeLang]);
 
   // Sync external updates (e.g. clicking "Load example" in LessonCoach).
   useEffect(() => {
     const v = view.current;
     if (!v) return;
-    if (v.state.doc.toString() !== program.source) {
-      v.dispatch({
-        changes: { from: 0, to: v.state.doc.length, insert: program.source },
-      });
-    }
+    syncEditorDoc(v, program.source);
   }, [program.source, version]);
 
   // Execution arrow: live line, rewind line, or error line.
@@ -1217,26 +1217,14 @@ function CodePane({
   const insertSnippet = (snippet: string) => {
     const v = view.current;
     if (!v || program.readOnly) return;
-    const sel = v.state.selection.main;
-    v.dispatch({
-      changes: { from: sel.from, to: sel.to, insert: snippet },
-      selection: { anchor: sel.from + snippet.length },
-    });
-    v.focus();
+    insertEditorSnippet(v, snippet);
     play('click');
   };
 
   const applyQuickFix = (d: Diagnostic) => {
     const v = view.current;
     if (!v || !d.fix) return;
-    const lineObj = v.state.doc.line(Math.max(1, Math.min(d.line, v.state.doc.lines)));
-    const from = lineObj.from + Math.min(d.from, lineObj.length);
-    const to = lineObj.from + Math.min(d.to, lineObj.length);
-    v.dispatch({
-      changes: { from, to, insert: d.fix.replacement },
-      selection: { anchor: from + d.fix.replacement.length },
-    });
-    v.focus();
+    applyEditorQuickFix(v, d);
     play('objective');
   };
 
@@ -1276,7 +1264,7 @@ function CodePane({
               className={`snip-btn ${s.isNew ? 'is-new' : ''}`}
               onClick={() => insertSnippet(s.code)}
             >
-              + {s.label}
+              + {codeLang === 'ar' ? (s.label === 'set var' ? 'خلّي متغيّر' : s.label === 'try / error' ? 'جرّب / مشكلة' : s.label === 'function(a, b)' ? 'دالة(أ، ب)' : displayInlineCode(s.label, codeLang)) : s.label}
             </button>
           ))}
           <button

@@ -15,6 +15,20 @@ import {
 
 export type { Locale, LocaleOption, PluralCategory, PluralEntry, TranslationDict, TranslationValue, TranslationVars };
 export { LOCALE_OPTIONS };
+export {
+  displayCode,
+  displayInlineCode,
+  displayPlace,
+  displayQuotedText,
+  getCodeLanguage,
+  getEffectiveCodeLanguage,
+  isArabicCode,
+  isValidCodeLanguage,
+  setCodeLanguage,
+  subscribeCodeLanguage,
+  useCodeLanguage,
+  type CodeLanguage,
+} from './codeLang';
 
 const DICTS: Record<Locale, TranslationDict> = {
   en,

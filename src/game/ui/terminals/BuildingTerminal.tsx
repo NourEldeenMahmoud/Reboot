@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { Diagnostic } from '../../../script';
-import { t, useLocale } from '../../i18n';
+import { displayCode, displayInlineCode, t, useCodeLanguage, useLocale } from '../../i18n';
 import { visibleBuildingEditor } from '../../assistant/summarize';
 import { assistantEnabled } from '../../assistant/assistantBridge';
 import { play } from '../../audio/sfx';
@@ -28,7 +28,14 @@ import {
 import { closeTerminal, focusOn, openLibrary } from '../actions';
 import { BuildingIntroCard } from './BuildingIntroCard';
 import { describeBuilding } from './buildingInfo';
-import { createRebootEditor, syncAssistantLineHighlight } from '../editors/rebootEditor';
+import {
+  appendEditorLine,
+  createRebootEditor,
+  getEditorEnglishDoc,
+  insertEditorSnippet,
+  syncAssistantLineHighlight,
+  syncEditorDoc,
+} from '../editors/rebootEditor';
 import { localizeScriptError } from '../editors/scriptErrorI18n';
 import { BUILDING_ICON } from '../iconMaps';
 import { Icon } from '../Icons';
@@ -308,12 +315,14 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     setThreshold(firstThresh ?? (b?.type === 'workshop' ? 10 : 20));
   }
 
+  const codeLang = useCodeLanguage();
   useEffect(() => {
     if (!b || !host.current) return;
     const analyze = (src: string) => world.analyze(src, false);
     const v = createRebootEditor(host.current, {
-      doc: initialSource,
+      doc: b.codeDraft ?? initialSource,
       readOnly: false,
+      codeLanguage: codeLang,
       onChange: (src) => {
         // A draft: the building only follows code after Run.
         b.codeDraft = src;
@@ -330,8 +339,9 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
       completions: () => getCompletionsForBuilding(b.type),
     });
     view.current = v;
-    setDoc(initialSource);
-    const errs = analyze(initialSource).filter((d) => d.severity === 'error');
+    const currentEn = b.codeDraft ?? initialSource;
+    setDoc(currentEn);
+    const errs = analyze(currentEn).filter((d) => d.severity === 'error');
     setDiag(errs[0] ?? null);
     setRunMsg(b.codeStatus ?? null);
     world.voiceContext = { ...world.voiceContext, editorOpen: true };
@@ -341,7 +351,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
       view.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [b?.id, world, assistantOpen]);
+  }, [b?.id, world, assistantOpen, codeLang]);
 
   useEffect(() => {
     const v = view.current;
@@ -371,9 +381,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
     b.codeDraft = src;
     setDoc(src);
     const v = view.current;
-    if (v && v.state.doc.toString() !== src) {
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: src } });
-    }
+    if (v) syncEditorDoc(v, src);
     const errs = world.analyze(src, false).filter((d) => d.severity === 'error');
     setDiag(errs[0] ?? null);
   };
@@ -402,12 +410,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
   const insertSnippet = (snippet: string) => {
     const v = view.current;
     if (!v) return;
-    const sel = v.state.selection.main;
-    v.dispatch({
-      changes: { from: sel.from, to: sel.to, insert: snippet },
-      selection: { anchor: sel.from + snippet.length },
-    });
-    v.focus();
+    insertEditorSnippet(v, snippet);
     play('click');
   };
 
@@ -415,19 +418,17 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
   const appendLine = (line: string) => {
     const v = view.current;
     if (!v) return;
-    const text = v.state.doc.toString();
-    const insert = (text.length > 0 && !text.endsWith('\n') ? '\n' : '') + line + '\n';
-    v.dispatch({
-      changes: { from: text.length, insert },
-      selection: { anchor: text.length + insert.length },
-    });
-    v.focus();
+    appendEditorLine(v, line);
     play('click');
   };
 
   const runCode = () => {
     const src =
-      editorMode === 'cards' ? doc : (view.current?.state.doc.toString() ?? b.codeDraft ?? initialSource);
+      editorMode === 'cards'
+        ? doc
+        : view.current
+          ? getEditorEnglishDoc(view.current)
+          : (b.codeDraft ?? initialSource);
     const res = world.runBuildingCode(b.id, src);
     notifyProactiveRun(world, b.name, src, res.diagnostics);
     setRunMsg(res.status);
@@ -971,7 +972,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                           play('click');
                         }}
                       >
-                        + {s.label}
+                        + {displayInlineCode(s.label, codeLang)}
                       </button>
                     ))}
                     <button
@@ -986,7 +987,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                     </button>
                   </div>
                 </div>
-                {doc.trim() && <pre className="bt-cards-preview">{doc}</pre>}
+                {doc.trim() && <pre className="bt-cards-preview">{displayCode(doc, codeLang)}</pre>}
               </div>
             )}
 
@@ -995,7 +996,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                 <span className="snip-label">{t('term.insertLabel', undefined, 'Insert:')}</span>
                 {snippets.map((s) => (
                   <button key={s.label} className="snip-btn" onClick={() => insertSnippet(s.code)}>
-                    + {s.label}
+                    + {displayInlineCode(s.label, codeLang)}
                   </button>
                 ))}
                 <button

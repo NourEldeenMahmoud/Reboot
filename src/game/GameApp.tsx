@@ -61,6 +61,7 @@ export function GameApp() {
     const localeOpt = getLocaleOption(settings.locale);
     root.lang = localeOpt.htmlLang;
     root.classList.toggle('is-rtl', localeOpt.dir === 'rtl');
+    root.classList.toggle('is-ar-code', settings.locale === 'ar-EG' && settings.codeLanguage === 'ar');
     root.style.setProperty('--ui-scale', String(settings.textScale));
     root.classList.toggle('easy-read', settings.dyslexicFont);
     root.classList.toggle('reduced-motion', settings.reducedMotion);

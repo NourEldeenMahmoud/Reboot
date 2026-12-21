@@ -61,6 +61,9 @@ export const arEgUi: TranslationDict = {
 
   'settings.title': 'الإعدادات',
   'settings.language': 'اللغة / Language',
+  'settings.codeLanguage': 'لغة البرمجة',
+  'settings.codeLanguage.ar': 'عربي',
+  'settings.codeLanguage.en': 'English (إنجليزي)',
   'settings.textSize': 'حجم الكلام',
   'settings.volume': 'الصوت',
   'settings.hubVoice': 'HUB يتكلم بصوت عالي (والكلام يفضل على الشاشة)',

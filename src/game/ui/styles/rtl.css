@@ -535,3 +535,61 @@ html.is-rtl .bar {
 html.is-rtl .term-coach :is(.coach-head-row, .coach-quote, .coach-line, .coach-actions-row, button) {
   direction: rtl;
 }
+
+/* ---------- 5. Arabic programming mode (html.is-rtl.is-ar-code) ----------
+   Only active when the user enables Arabic code in Settings while in Arabic UI.
+   Panels and toolbars keep their places; only code editors and code blocks run RTL. */
+
+html.is-rtl.is-ar-code :where(
+  code,
+  pre,
+  .cm-editor,
+  .cm-content,
+  .cm-scroller,
+  .code-peek pre,
+  .code-line,
+  .concept-code-frame,
+  .concept-lines,
+  .concept-line,
+  .concept-line code,
+  .guided .pilot-row,
+  .guided select,
+  .tbx-chip,
+  .tbx-code,
+  .doc-code,
+  .doc-diff-code
+) {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+html.is-rtl.is-ar-code.easy-read .cm-content {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+/* Keep the execution arrow pointing left (toward the Arabic line) in RTL CodeMirror. */
+html.is-rtl.is-ar-code .cm-exec-arrow-exec,
+html.is-rtl.is-ar-code .cm-exec-arrow-rewind {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* Bidi isolation marks inside Arabic CodeMirror (no invisible chars in document). */
+html.is-rtl.is-ar-code .cm-bidi-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+html.is-rtl.is-ar-code .cm-bidi-iso {
+  unicode-bidi: isolate;
+}
+
+/* Keep CodeMirror autocomplete tooltip readable RTL in Arabic code mode. */
+html.is-rtl.is-ar-code .cm-tooltip-autocomplete ul li {
+  direction: rtl;
+  text-align: right;
+}
