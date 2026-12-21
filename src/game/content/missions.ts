@@ -118,9 +118,9 @@ function applyLesson(w: GameWorld, l: PendingLesson): void {
   const m = cart1(w);
   if (!m) return;
   if (l.fillHub) {
-    // Fill the Hub to the brim so the next run really hits a full store.
+    // Fill the Hub completely so `if hub is full:` triggers before `drop all` overflows.
     const hub = w.buildings.find((b) => b.type === 'hub');
-    if (hub) hub.stock.materials += Math.max(0, w.freeSpace(hub) - 1);
+    if (hub) hub.stock.materials += w.freeSpace(hub);
   }
   if (m.state === 'running') w.stopMachine(m.id);
   // The player's own code is the starting point: never overwrite it with pre-written lesson code.
