@@ -52,15 +52,23 @@ describe('Phase 6 — Chapter Select jumps & request timing', () => {
     expect(w.buildings.some((b) => b.type === 'garage' && b.state === 'operational')).toBe(true);
     expect(w.buildings.filter((b) => b.type === 'shelter' && b.state === 'operational').length).toBeGreaterThanOrEqual(2);
     expect(w.totalStock('supplies')).toBeGreaterThanOrEqual(40);
-    // The extra Free Play buildings stand where the player could have placed them.
-    for (const name of ['garage', 'shelter 2', 'water pump 2']) {
-      const b = w.buildings.find((x) => x.name === name)!;
-      expect(w.canPlace(b.type, b.x, b.z, b.rotDeg, b.id), name).toEqual({ ok: true });
-    }
     expect(w.workOrders.isSolved('workshop-materials')).toBe(true);
     expect(w.workOrders.isSolved('nadia-explore')).toBe(true);
     for (let i = 0; i < 10; i++) w.tick();
     expect(w.water.produced).toBeGreaterThanOrEqual(w.water.demand);
+  });
+
+  it('puts every jump building where the player could have placed it: off roads, piles and other buildings', () => {
+    const wrong: string[] = [];
+    for (const target of ['3', '4', '5', '7', '9', 'free'] as ChapterId[]) {
+      const { w } = setupJump(target);
+      for (const b of w.buildings) {
+        if (b.type === 'hub' || b.type === 'generator') continue;
+        const check = w.canPlace(b.type, b.x, b.z, b.rotDeg, b.id);
+        if (!check.ok) wrong.push(`${target}: ${b.name} — ${check.reason}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('gates farm-night-light until done_night-lamp and nadia-explore until done_far-valley', () => {

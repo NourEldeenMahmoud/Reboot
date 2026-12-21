@@ -150,7 +150,7 @@ export function jumpToChapter(target: ChapterId): void {
     w.unlock('bp-water');
     w.flags.add('bp-water');
     if (!w.buildings.some((b) => b.type === 'water')) {
-      w.addBuilding('water', 4, 24, 0, 'operational');
+      w.addBuilding('water', 4, 26, 0, 'operational');
     }
     priorOrders.push('pump-site');
     const p = w.addProgram('Cart-1 program', 'go to scrap pile\npick up materials\ngo to hub\ndrop all', [
@@ -193,20 +193,20 @@ export function jumpToChapter(target: ChapterId): void {
     w.unlock('guide-food');
     w.unlock('guide-homes');
     const waterB =
-      w.buildings.find((b) => b.type === 'water') ?? w.addBuilding('water', 4, 24, 0, 'operational');
+      w.buildings.find((b) => b.type === 'water') ?? w.addBuilding('water', 4, 26, 0, 'operational');
     if (!waterB.codeSource) w.runBuildingCode(waterB.id, 'pump water');
-    const farmB = w.addBuilding('farm', 16, 24, 0, 'operational');
+    const farmB = w.addBuilding('farm', 16, 30, 0, 'operational');
     w.runBuildingCode(farmB.id, 'route output to hub');
-    const whB = w.addBuilding('warehouse', -10, 24, 0, 'operational');
+    const whB = w.addBuilding('warehouse', -8, 26, 0, 'operational');
     w.runBuildingCode(whB.id, 'say "Warehouse ready"');
-    w.addBuilding('shelter', 26, 16, 0, 'operational');
+    w.addBuilding('shelter', 26, 20, 0, 'operational');
     w.addBuilding('solar', 26, 4, 0, 'operational');
-    w.addBuilding('workshop', -10, 12, 0, 'operational');
+    w.addBuilding('workshop', -20, 10, 0, 'operational');
     if (!w.buildings.some((b) => b.type === 'lamp')) {
       const lamp = w.addBuilding('lamp', -4, 8, 0, 'operational');
       w.runBuildingCode(lamp.id, 'if is_night:\n    turn on\nelse:\n    turn off');
     }
-    const farmLamp = w.addBuilding('lamp', 12, 18, 0, 'operational');
+    const farmLamp = w.addBuilding('lamp', 12, 22, 0, 'operational');
     w.runBuildingCode(farmLamp.id, 'if is_night:\n    turn on\nelse:\n    turn off');
     priorOrders.push('farm-night-light');
     const wh = w.buildings.find((b) => b.type === 'warehouse');
@@ -284,7 +284,7 @@ export function jumpToChapter(target: ChapterId): void {
       w.addBuilding('shelter', 26, 28, 0, 'operational');
     }
     if (w.buildings.filter((b) => b.type === 'water').length < 2) {
-      w.addBuilding('water', 4, 34, 0, 'operational');
+      w.addBuilding('water', 4, 36, 0, 'operational');
     }
     for (const pump of w.buildings.filter((b) => b.type === 'water' && b.state === 'operational')) {
       w.runBuildingCode(pump.id, 'pump water');
