@@ -2538,6 +2538,35 @@ kbd {
   font-size: 0.74rem;
   text-shadow: 0 1px 2px var(--ui-ink);
 }
+.title-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ui-cream) 28%, transparent);
+  background: color-mix(in srgb, var(--ui-ink) 55%, transparent);
+  backdrop-filter: blur(6px);
+}
+.title-lang-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.24rem 0.65rem;
+  background: transparent;
+  color: var(--ui-text-light-muted);
+  font: 700 0.74rem var(--font);
+  cursor: pointer;
+  text-shadow: none;
+  transition: background 140ms ease, color 140ms ease;
+}
+.title-lang-btn:hover {
+  color: var(--ui-cream);
+}
+.title-lang-btn.is-active {
+  background: var(--ui-amber);
+  color: var(--ui-ink);
+}
 
 .title-modal {
   position: absolute;

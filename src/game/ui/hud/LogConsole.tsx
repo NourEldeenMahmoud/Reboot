@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { play } from '../../audio/sfx';
-import { useI18n } from '../../i18n';
+import { translateMessage, useI18n } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { Icon } from '../Icons';
@@ -99,7 +99,7 @@ export function LogConsole({ world }: { world: GameWorld }) {
                 D{e.day} {e.clock}
               </span>
               <span className="log-src">{e.source}</span>
-              <span className="log-msg">{e.message}</span>
+              <span className="log-msg">{translateMessage(e.message, e.key, e.vars)}</span>
             </div>
           ))
         )}

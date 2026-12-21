@@ -444,8 +444,8 @@ html.is-rtl .cart-intro ol {
   padding-right: 1.35rem;
 }
 
-/* HUB voice state Arabic subtitle */
-html.is-rtl .hv-console .hub-voice-state-ar {
+/* HUB voice state Arabic label */
+html.is-rtl .hv-console .hub-voice-state-label {
   direction: rtl;
   text-align: right;
 }
