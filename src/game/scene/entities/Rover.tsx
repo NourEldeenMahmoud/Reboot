@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import type { GameWorld } from '../sim/world';
-import { buildScoutBuggyScene } from './scoutBuggyMesh';
-import { burst } from './vfxQueue';
-import { PooledLight, type LightHandle } from './lightPool';
-import { mergeInPlace, setOutlinesVisible } from './mergedModel';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import type { GameWorld } from '../../sim/world';
+import { buildScoutBuggyScene } from '../meshes/scoutBuggyMesh';
+import { burst } from '../effects/vfxQueue';
+import { PooledLight, type LightHandle } from '../effects/lightPool';
+import { mergeInPlace, setOutlinesVisible } from '../mergedModel';
 
 const HEADLIGHT_COLOR = new THREE.Color(STYLE_TOKENS.lighting.key.color).lerp(
   new THREE.Color(getPaletteHex('safety-amber')),

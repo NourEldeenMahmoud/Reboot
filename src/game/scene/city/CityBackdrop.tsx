@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { getPaletteHex, type PaletteToken } from '../../style/tokens';
-import { seeded, type FarBlock } from '../cinematic/city';
+import { getPaletteHex, type PaletteToken } from '../../../style/tokens';
+import { seeded, type FarBlock } from '../../cinematic/city';
 import { WINDOW_WARM, type DistrictLights } from './cityLooks';
 
 const col = (t: PaletteToken) => new THREE.Color(getPaletteHex(t));

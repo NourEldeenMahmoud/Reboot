@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeInPlace } from './mergedModel';
-import { getPaletteHex } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import type { ResourceNode } from '../sim/types';
-import { ASSETS, clonePart, useModel } from './models';
+import { mergeInPlace } from '../mergedModel';
+import { getPaletteHex } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import type { ResourceNode } from '../../sim/types';
+import { ASSETS, clonePart, useModel } from '../models';
 
 /** Creates a rich, layered industrial scrap-salvage heap whose chunks vanish as it depletes. */
 function buildScrapChunks(resScene: THREE.Object3D, rnd: () => number): THREE.Object3D[] {

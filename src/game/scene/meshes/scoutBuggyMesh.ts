@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
 
 /**
  * Showpiece REBOOT 4x4 Expedition Scout Buggy / Trophy Rover.

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
-import { filmRuntime } from '../cinematic/runtime';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
+import { filmRuntime } from '../../cinematic/runtime';
 
 const VERT = /* glsl */ `
 varying vec3 vDir;

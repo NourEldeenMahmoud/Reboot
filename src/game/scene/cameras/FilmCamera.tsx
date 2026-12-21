@@ -1,21 +1,21 @@
 import { useEffect, useRef } from 'react';
-import { SHARED_SILHOUETTE_MAT } from '../../render/outlines';
+import { SHARED_SILHOUETTE_MAT } from '../../../render/outlines';
 import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import * as THREE from 'three';
-import { filmGroundHeight } from '../cinematic/ground';
-import { play } from '../audio/sfx';
-import { OPENING_FILM } from '../cinematic/opening';
+import { filmGroundHeight } from '../../cinematic/ground';
+import { play } from '../../audio/sfx';
+import { OPENING_FILM } from '../../cinematic/opening';
 import {
   beginFilmClock,
   filmElapsed,
   filmRuntime,
   filmWaitingToStart,
   finishOpeningFilm,
-} from '../cinematic/runtime';
-import { eventsBetween, sampleCamera, sampleCutscene } from '../cinematic/sample';
-import type { GameWorld } from '../sim/world';
-import { useGame } from '../store';
+} from '../../cinematic/runtime';
+import { eventsBetween, sampleCamera, sampleCutscene } from '../../cinematic/sample';
+import type { GameWorld } from '../../sim/world';
+import { useGame } from '../../store';
 
 /** While the opening film plays: a perspective camera on the film's track, and the hero on its path. */
 export function FilmDriver({

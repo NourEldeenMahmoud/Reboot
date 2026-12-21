@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { STYLE_TOKENS } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import { useGame } from '../store';
-import { isTypingTarget } from './sceneUtils';
-import { cameraShake } from './vfxQueue';
+import { STYLE_TOKENS } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import { useGame } from '../../store';
+import { isTypingTarget } from '../sceneUtils';
+import { cameraShake } from '../effects/vfxQueue';
 
 const MIN_ZOOM = 9;
 const MAX_ZOOM = 44;

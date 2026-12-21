@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getPaletteHex } from '../../style/tokens';
-import type { ResourceKind } from '../../script';
+import { getPaletteHex } from '../../../style/tokens';
+import type { ResourceKind } from '../../../script';
 import {
   AVENUE_TILES,
   CITY_BUILDINGS,
@@ -21,18 +21,18 @@ import {
   haulerPose,
   pedestrianPoses,
   toWorld,
-} from '../cinematic/city';
-import { CITY_ORIGIN } from '../cinematic/ground';
-import { OPENING_FILM } from '../cinematic/opening';
-import { filmElapsed, filmRuntime } from '../cinematic/runtime';
-import { sampleCutscene } from '../cinematic/sample';
-import type { CharacterClip } from '../sim/types';
-import { useGame } from '../store';
-import { CharacterAgent } from './Characters';
+} from '../../cinematic/city';
+import { CITY_ORIGIN } from '../../cinematic/ground';
+import { OPENING_FILM } from '../../cinematic/opening';
+import { filmElapsed, filmRuntime } from '../../cinematic/runtime';
+import { sampleCutscene } from '../../cinematic/sample';
+import type { CharacterClip } from '../../sim/types';
+import { useGame } from '../../store';
+import { CharacterAgent } from '../entities/Characters';
 import { FarCity, Hills } from './CityBackdrop';
 import { LAMP_HEAD, LAMP_POLE, LAMP_REACH, POOL_TEXTURE, WINDOW_WARM, makeDistrictLights } from './cityLooks';
-import { ASSETS, boundsOf, clonePart, cloneScene, useModel } from './models';
-import { PooledLight, type LightHandle } from './lightPool';
+import { ASSETS, boundsOf, clonePart, cloneScene, useModel } from '../models';
+import { PooledLight, type LightHandle } from '../effects/lightPool';
 
 /** Window materials that show a lit room; each district gets its own copy so it can go dark alone. */
 const LIT_WINDOWS = new Set(['MI_FakeInterior_1', 'MI_FakeInterior_2', 'MI_FakeInterior_3']);

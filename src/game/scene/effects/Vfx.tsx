@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { FEEDBACK_COLORS } from '../../style/feedbackColors';
-import { getPaletteHex } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import type { GameWorld } from '../sim/world';
+import { FEEDBACK_COLORS } from '../../../style/feedbackColors';
+import { getPaletteHex } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import type { GameWorld } from '../../sim/world';
 import { pulseQueue, vfxQueue as queue } from './vfxQueue';
 
 interface Particle {

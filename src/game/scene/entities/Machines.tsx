@@ -1,14 +1,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import type { Machine } from '../sim/types';
-import { ASSETS, clonePart, cloneScene, useModel } from './models';
-import { burst } from './vfxQueue';
-import { PooledLight, type LightHandle } from './lightPool';
-import { mergedTemplate } from './mergedModel';
-import { applyRebootSurfaceStyle } from '../../render/outlines';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import type { Machine } from '../../sim/types';
+import { ASSETS, clonePart, cloneScene, useModel } from '../models';
+import { burst } from '../effects/vfxQueue';
+import { PooledLight, type LightHandle } from '../effects/lightPool';
+import { mergedTemplate } from '../mergedModel';
+import { applyRebootSurfaceStyle } from '../../../render/outlines';
 
 const STATE_COLORS: Record<Machine['state'], THREE.Color> = {
   running: new THREE.Color(getPaletteHex('tech-cyan')),

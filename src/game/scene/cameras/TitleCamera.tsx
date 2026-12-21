@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import * as THREE from 'three';
-import { SHARED_SILHOUETTE_MAT } from '../../render/outlines';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import { toWorld } from '../cinematic/city';
-import { OPENING_FILM } from '../cinematic/opening';
-import { filmRuntime } from '../cinematic/runtime';
-import { sampleCutscene } from '../cinematic/sample';
-import { useGame } from '../store';
+import { SHARED_SILHOUETTE_MAT } from '../../../render/outlines';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import { toWorld } from '../../cinematic/city';
+import { OPENING_FILM } from '../../cinematic/opening';
+import { filmRuntime } from '../../cinematic/runtime';
+import { sampleCutscene } from '../../cinematic/sample';
+import { useGame } from '../../store';
 
 /** Bright late-morning light for the Home Valley overlook shot. */
 const VALLEY_HOUR = 10.5;

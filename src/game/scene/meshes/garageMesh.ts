@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getPaletteHex } from '../../style/tokens';
+import { getPaletteHex } from '../../../style/tokens';
 
 /**
  * Procedural REBOOT stylized 3D Vehicle Garage (10x8m footprint).

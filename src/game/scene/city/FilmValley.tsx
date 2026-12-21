@@ -1,12 +1,12 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getPaletteHex } from '../../style/tokens';
-import { farCityBlocks } from '../cinematic/city';
-import { OPENING_FILM } from '../cinematic/opening';
-import { filmElapsed, filmRuntime } from '../cinematic/runtime';
-import { sampleCutscene } from '../cinematic/sample';
-import { useGame } from '../store';
+import { getPaletteHex } from '../../../style/tokens';
+import { farCityBlocks } from '../../cinematic/city';
+import { OPENING_FILM } from '../../cinematic/opening';
+import { filmElapsed, filmRuntime } from '../../cinematic/runtime';
+import { sampleCutscene } from '../../cinematic/sample';
+import { useGame } from '../../store';
 import { FarCity, Hills } from './CityBackdrop';
 import { makeDistrictLights } from './cityLooks';
 

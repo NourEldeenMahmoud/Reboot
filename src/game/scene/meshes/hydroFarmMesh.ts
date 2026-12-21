@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getPaletteHex } from '../../style/tokens';
+import { getPaletteHex } from '../../../style/tokens';
 
 /**
  * Upgraded stylized 3D Hydro Farm greenhouse built strictly with REBOOT's locked palette.

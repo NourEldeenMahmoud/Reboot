@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getPaletteHex, type PaletteToken } from '../../style/tokens';
-import { DISTRICT_COUNT } from '../cinematic/city';
+import { getPaletteHex, type PaletteToken } from '../../../style/tokens';
+import { DISTRICT_COUNT } from '../../cinematic/city';
 
 /** Shared looks for the opening film's city: window light, street lamps and their light pools. */
 

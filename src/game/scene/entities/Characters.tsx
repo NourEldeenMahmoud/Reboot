@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { applyRebootSurfaceStyle } from '../../render/outlines';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
-import { filmGroundHeight, onCitySet } from '../cinematic/ground';
-import type { ResourceKind } from '../../script';
-import type { CharacterClip, Mover } from '../sim/types';
-import { useGame } from '../store';
-import { ASSETS, characterUrl, clonePart, cloneScene, useModel } from './models';
-import { PooledLight, type LightHandle } from './lightPool';
+import { applyRebootSurfaceStyle } from '../../../render/outlines';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
+import { filmGroundHeight, onCitySet } from '../../cinematic/ground';
+import type { ResourceKind } from '../../../script';
+import type { CharacterClip, Mover } from '../../sim/types';
+import { useGame } from '../../store';
+import { ASSETS, characterUrl, clonePart, cloneScene, useModel } from '../models';
+import { PooledLight, type LightHandle } from '../effects/lightPool';
 
 const HERO_RING_COLOR = new THREE.Color(getPaletteHex('safety-amber'));
 const HERO_LANTERN_COLOR = new THREE.Color(STYLE_TOKENS.lighting.key.color).lerp(HERO_RING_COLOR, 0.32);

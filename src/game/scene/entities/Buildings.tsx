@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { SHARED_SILHOUETTE_MAT } from '../../render/outlines';
-import { FEEDBACK_COLORS } from '../../style/feedbackColors';
-import { getPaletteHex, STYLE_TOKENS } from '../../style/tokens';
-import { sampleWorldHeight } from '../../world/mapTerrain';
-import { BUILDING_DEFS } from '../sim/defs';
-import type { Building } from '../sim/types';
-import { useGame } from '../store';
-import { buildFloodlightScene } from './floodlightMesh';
-import { buildGarageScene } from './garageMesh';
-import { buildHydroFarmScene } from './hydroFarmMesh';
-import { ASSETS, boundsOf, buildingUrl, cloneScene, useModel } from './models';
-import { PooledLight, type LightHandle } from './lightPool';
-import { mergedGltf, mergedTemplate, setOutlinesVisible } from './mergedModel';
+import { SHARED_SILHOUETTE_MAT } from '../../../render/outlines';
+import { FEEDBACK_COLORS } from '../../../style/feedbackColors';
+import { getPaletteHex, STYLE_TOKENS } from '../../../style/tokens';
+import { sampleWorldHeight } from '../../../world/mapTerrain';
+import { BUILDING_DEFS } from '../../sim/defs';
+import type { Building } from '../../sim/types';
+import { useGame } from '../../store';
+import { buildFloodlightScene } from '../meshes/floodlightMesh';
+import { buildGarageScene } from '../meshes/garageMesh';
+import { buildHydroFarmScene } from '../meshes/hydroFarmMesh';
+import { ASSETS, boundsOf, buildingUrl, cloneScene, useModel } from '../models';
+import { PooledLight, type LightHandle } from '../effects/lightPool';
+import { mergedGltf, mergedTemplate, setOutlinesVisible } from '../mergedModel';
 
 /** Smooth 0..1 night-light factor: fades in across sunset (16:45..18:45), fades out at dawn (05:30..07:30). */
 function nightLightFactor(hour: number): number {

@@ -3,7 +3,7 @@ import { play } from './audio/sfx';
 import { requestSettlerLine } from './assistant/settlerLineClient';
 import { libraryEntry } from './content/library';
 import { MISSIONS } from './content/missions';
-import { burst, pulseRing, shakeCamera } from './scene/vfxQueue';
+import { burst, pulseRing, shakeCamera } from './scene/effects/vfxQueue';
 import { noteMissionCompleted, noteMissionStarted, noteRuntimeError } from './report/learningJournal';
 import { saveGame } from './session';
 import { BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL } from './sim/defs';
