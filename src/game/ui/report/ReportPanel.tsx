@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { play } from '../../audio/sfx';
 import { loadVault } from '../../content/scriptVault';
+import { t, useI18n } from '../../i18n';
 import { BALANCE, BUILDING_DEFS, PROFESSION_META } from '../../sim/defs';
 import type { Building, Profession } from '../../sim/types';
 import type { GameWorld } from '../../sim/world';
@@ -25,33 +26,36 @@ interface CardDetail {
 
 function buildingDetails(world: GameWorld, b: Building): CardDetail {
   const def = BUILDING_DEFS[b.type];
+  const defOutputs = t(`building.${b.type}.io.outputs`, undefined, def.io.outputs);
   if (b.state === 'construction') {
     const pct = Math.round(b.progress * 100);
+    const left = Math.max(0, b.required - b.delivered);
     return {
-      headline: `${pct}% built`,
-      inputs: `${b.delivered}/${b.required} Mat`,
-      outputs: def.io.outputs,
+      headline: t('report.bd.headline.built', { pct }),
+      inputs: t('report.bd.inputs.matProgress', { delivered: b.delivered, required: b.required }),
+      outputs: defOutputs,
       specs: [
-        ['Needed', `${Math.max(0, b.required - b.delivered)} Materials left`],
-        ['Code name', `“${b.name}”`],
+        [t('report.bd.spec.needed'), t('report.bd.val.matLeft', { left })],
+        [t('report.bd.spec.codeName'), `“${b.name}”`],
       ],
       fillPct: pct,
       advice:
         b.delivered < b.required
-          ? { text: `Haul ${b.required - b.delivered} Mat → go to ${b.name}`, tone: 'amber' }
-          : { text: 'Materials ready — builders finishing up', tone: 'good' },
+          ? { text: t('report.bd.adv.haulMat', { left, name: b.name }), tone: 'amber' }
+          : { text: t('report.bd.adv.matReady'), tone: 'good' },
     };
   }
   if (b.state === 'damaged') {
+    const left = Math.max(0, b.required - b.delivered);
     return {
-      headline: 'Damaged',
-      inputs: `${b.delivered}/${b.required} Mat`,
-      outputs: def.io.outputs,
+      headline: t('report.bd.headline.damaged'),
+      inputs: t('report.bd.inputs.matProgress', { delivered: b.delivered, required: b.required }),
+      outputs: defOutputs,
       specs: [
-        ['Repair', `${Math.max(0, b.required - b.delivered)} Materials`],
-        ['Code name', `“${b.name}”`],
+        [t('report.bd.spec.repair'), t('report.bd.val.matCount', { left })],
+        [t('report.bd.spec.codeName'), `“${b.name}”`],
       ],
-      advice: { text: 'Deliver Materials & boot/repair it', tone: 'rust' },
+      advice: { text: t('report.bd.adv.repairIt'), tone: 'rust' },
     };
   }
 
@@ -61,66 +65,74 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
   const assignedSettlers =
     def.jobs > 0 ? world.settlers.filter((s) => s.task.kind === 'work' && s.task.buildingId === b.id) : [];
   const wAssigned = assignedSettlers.length;
-  const workerNames = assignedSettlers.map((s) => s.name).join(', ') || 'None';
+  const workerNames = assignedSettlers.map((s) => s.name).join(', ') || t('report.none');
 
   switch (b.type) {
     case 'hub':
     case 'warehouse': {
       const used = b.stock.materials + b.stock.supplies + b.stock.repairKits;
       const pct = Math.min(100, Math.round((used / Math.max(1, def.storage)) * 100));
+      const free = def.storage - used;
       return {
         headline: `${used}/${def.storage} (${pct}%)`,
-        inputs: `${def.powerKw} kW · Cargo`,
-        outputs: `${def.storage - used} free slots`,
+        inputs: t('report.bd.inputs.kwCargo', { kw: def.powerKw }),
+        outputs: t('report.bd.outputs.freeSlots', { slots: free }),
         specs: [
-          ['Stock', `Mat ${b.stock.materials} · Food ${b.stock.supplies} · Kits ${b.stock.repairKits}`],
-          ['Code name', `“${b.name}”`],
+          [
+            t('report.bd.spec.stock'),
+            t('report.bd.val.stockSummary', {
+              mat: b.stock.materials,
+              food: b.stock.supplies,
+              kits: b.stock.repairKits,
+            }),
+          ],
+          [t('report.bd.spec.codeName'), `“${b.name}”`],
         ],
         fillPct: pct,
         advice:
           pct >= 85
             ? {
-                text:
-                  b.type === 'hub'
-                    ? 'Nearly full → route haulers to warehouse'
-                    : 'Nearly full → build 2nd Warehouse',
+                text: b.type === 'hub' ? t('report.bd.adv.nearFullHub') : t('report.bd.adv.nearFullWarehouse'),
                 tone: 'rust',
               }
-            : { text: `Healthy buffer · ${def.storage - used} slots open`, tone: 'good' },
+            : { text: t('report.bd.adv.healthyBuffer', { slots: free }), tone: 'good' },
       };
     }
     case 'generator': {
       const margin = Math.round(world.power.produced - world.power.demand);
       return {
         headline: `+${-def.powerKw} kW`,
-        inputs: '24/7 Base Fuel',
-        outputs: `+${-def.powerKw} kW Grid`,
+        inputs: t('report.bd.inputs.baseFuel'),
+        outputs: t('report.bd.outputs.kwGrid', { kw: -def.powerKw }),
         specs: [
-          ['Grid Load', `${Math.round(world.power.demand)} / ${Math.round(world.power.produced)} kW`],
-          ['Surplus', `${margin >= 0 ? '+' : ''}${margin} kW`],
+          [
+            t('report.bd.spec.gridLoad'),
+            `${Math.round(world.power.demand)} / ${Math.round(world.power.produced)} kW`,
+          ],
+          [t('report.bd.spec.surplus'), `${margin >= 0 ? '+' : ''}${margin} kW`],
         ],
         fillPct: Math.min(100, Math.round((world.power.demand / Math.max(1, world.power.produced)) * 100)),
         advice:
           margin < 10
-            ? { text: 'Grid tight → build Solar Array (+25 kW by day)', tone: 'amber' }
-            : { text: 'Steady day & night base power', tone: 'good' },
+            ? { text: t('report.bd.adv.gridTight'), tone: 'amber' }
+            : { text: t('report.bd.adv.steadyPower'), tone: 'good' },
       };
     }
     case 'solar': {
       const cur = Math.round(-def.powerKw * (isDay ? 1 : BALANCE.solarNightFactor));
       return {
         headline: `+${cur} kW`,
-        inputs: isDay ? 'Sunlight (100%)' : 'Night (0%)',
-        outputs: `+${cur} kW Grid`,
+        inputs: isDay ? t('report.bd.inputs.sunlight') : t('report.bd.inputs.night0'),
+        outputs: t('report.bd.outputs.kwGrid', { kw: cur }),
         specs: [
-          ['Day / Night', `+${-def.powerKw} kW / 0 kW`],
-          ['Workers', 'Auto (0 needed)'],
+          [t('report.bd.spec.dayNight'), t('report.bd.val.dayNight', { kw: -def.powerKw })],
+          [t('report.bd.spec.workers'), t('report.bd.val.auto0')],
         ],
         fillPct: isDay ? 100 : 0,
         advice:
           world.power.batteryCap === 0
-            ? { text: '0 kW at night → build Battery Bank to store surplus', tone: 'amber' }
-            : { text: 'Charges Battery Banks during the day', tone: 'good' },
+            ? { text: t('report.bd.adv.buildBattery'), tone: 'amber' }
+            : { text: t('report.bd.adv.chargesBattery'), tone: 'good' },
       };
     }
     case 'substation': {
@@ -129,20 +141,28 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
           ? Math.round((world.power.batteryStored / world.power.batteryCap) * 100)
           : 0;
       const flow = Math.round(world.power.batteryFlowKw);
-      const flowLabel = flow > 0 ? `+${flow} kW charging` : flow < 0 ? `${flow} kW discharging` : 'Standby';
+      const flowLabel =
+        flow > 0
+          ? t('report.bd.flow.charging', { flow })
+          : flow < 0
+            ? t('report.bd.flow.discharging', { flow })
+            : t('report.bd.flow.standby');
       return {
         headline: `${pct}% (${Math.round(world.power.batteryStored)} kWh)`,
-        inputs: 'Daytime Surplus kW',
-        outputs: `Up to +${BALANCE.batteryRateKwPerBank} kW Night`,
+        inputs: t('report.bd.inputs.daySurplus'),
+        outputs: t('report.bd.outputs.nightRate', { rate: BALANCE.batteryRateKwPerBank }),
         specs: [
-          ['Camp Charge', `${Math.round(world.power.batteryStored)} / ${world.power.batteryCap} kWh`],
-          ['Flow', flowLabel],
+          [
+            t('report.bd.spec.campCharge'),
+            `${Math.round(world.power.batteryStored)} / ${world.power.batteryCap} kWh`,
+          ],
+          [t('report.bd.spec.flow'), flowLabel],
         ],
         fillPct: pct,
         advice:
           pct < 20
-            ? { text: 'Charge low — add Solar Arrays to recharge faster', tone: 'rust' }
-            : { text: 'Automatically powers camp after sunset', tone: 'good' },
+            ? { text: t('report.bd.adv.chargeLow'), tone: 'rust' }
+            : { text: t('report.bd.adv.autoNightPower'), tone: 'good' },
       };
     }
     case 'water': {
@@ -151,19 +171,19 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
       const pct = Math.round(world.water.pressure * 100);
       return {
         headline: `+${lit}/${maxLit} L`,
-        inputs: `${def.powerKw} kW · ${wAssigned}/${def.jobs} Worker`,
-        outputs: `+${lit} L Water`,
+        inputs: t('report.bd.inputs.kwWorkers', { kw: def.powerKw, have: wAssigned, need: def.jobs }),
+        outputs: t('report.bd.outputs.water', { lit }),
         specs: [
-          ['Workers', `${wAssigned}/${def.jobs} (${workerNames})`],
-          ['Camp Need', `${Math.round(world.water.demand)} L (${pct}% pressure)`],
+          [t('report.bd.spec.workers'), `${wAssigned}/${def.jobs} (${workerNames})`],
+          [t('report.bd.spec.campNeed'), t('report.bd.val.campNeed', { demand: Math.round(world.water.demand), pct })],
         ],
         fillPct: Math.min(100, Math.round((lit / maxLit) * 100)),
         advice:
           wAssigned === 0
-            ? { text: `Assign 1 worker → +${BALANCE.waterPumpWorkerBonus} L more water`, tone: 'amber' }
+            ? { text: t('report.bd.adv.assignWaterWorker', { bonus: BALANCE.waterPumpWorkerBonus }), tone: 'amber' }
             : pct < 100
-              ? { text: 'Pressure low → build another Water Pump', tone: 'rust' }
-              : { text: 'Full pressure · supports 2+ Hydro Farms', tone: 'good' },
+              ? { text: t('report.bd.adv.pressureLow'), tone: 'rust' }
+              : { text: t('report.bd.adv.fullPressure'), tone: 'good' },
       };
     }
     case 'farm': {
@@ -171,107 +191,126 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
       const maxRate = def.jobs * BALANCE.waterSuppliesPerWorkerPerDay;
       const eff = Math.round((rate / Math.max(1, maxRate)) * 100);
       const feeds = (rate / BALANCE.supplyPerSettlerPerDay).toFixed(1);
+      const target = b.outputTarget ?? 'hub';
       return {
-        headline: `+${rate}/${maxRate} d (${eff}%)`,
-        inputs: `${def.powerKw} kW · ${BALANCE.waterDemandPerFarm} L · ${wAssigned}/${def.jobs} W`,
-        outputs: `+${rate} Food/d (~${feeds} crew)`,
+        headline: t('report.bd.headline.farm', { rate, maxRate, eff }),
+        inputs: t('report.bd.inputs.farm', {
+          kw: def.powerKw,
+          water: BALANCE.waterDemandPerFarm,
+          have: wAssigned,
+          need: def.jobs,
+        }),
+        outputs: t('report.bd.outputs.farm', { rate, feeds }),
         specs: [
-          ['Workers', `${wAssigned}/${def.jobs} (${workerNames})`],
+          [t('report.bd.spec.workers'), `${wAssigned}/${def.jobs} (${workerNames})`],
           [
-            buffered ? 'Out Buffer' : 'Route',
+            buffered ? t('report.bd.spec.outBuffer') : t('report.bd.spec.route'),
             buffered
-              ? `${b.stock.supplies}/${BALANCE.bufferCapacity} Food → ${b.outputTarget ?? 'hub'}`
-              : `→ ${b.outputTarget ?? 'hub'}`,
+              ? t('report.bd.val.farmBuffer', {
+                  stock: b.stock.supplies,
+                  cap: BALANCE.bufferCapacity,
+                  target,
+                })
+              : `→ ${target}`,
           ],
         ],
         fillPct: eff,
         advice: info.why
           ? { text: info.why.fix ?? info.why.label, tone: 'rust' }
           : buffered && b.stock.supplies >= BALANCE.bufferCapacity - 2
-            ? { text: `Buffer full → haul: go to ${b.name} / pick up food`, tone: 'rust' }
+            ? { text: t('report.bd.adv.bufferFull', { name: b.name }), tone: 'rust' }
             : world.water.pressure < 0.99
               ? {
-                  text: `Water at ${Math.round(world.water.pressure * 100)}% → staff Pump for +${maxRate - rate} Food/d`,
+                  text: t('report.bd.adv.waterLowFood', {
+                    pct: Math.round(world.water.pressure * 100),
+                    extra: maxRate - rate,
+                  }),
                   tone: 'amber',
                 }
-              : { text: `Full speed · Code name: “${b.name}”`, tone: 'good' },
+              : { text: t('report.bd.adv.fullSpeedCode', { name: b.name }), tone: 'good' },
       };
     }
     case 'workshop': {
       const rate = Math.round(wAssigned * BALANCE.workshopKitsPerWorkerPerDay * 10) / 10;
       const maxRate = def.jobs * BALANCE.workshopKitsPerWorkerPerDay;
+      const target = b.outputTarget ?? 'hub';
       return {
-        headline: `+${rate}/${maxRate} Kits/d`,
-        inputs: `${def.powerKw} kW · 2 Mat · ${wAssigned}/${def.jobs} W`,
-        outputs: `+${rate} Kits/d → ${b.outputTarget ?? 'hub'}`,
+        headline: t('report.bd.headline.workshop', { rate, maxRate }),
+        inputs: t('report.bd.inputs.workshop', { kw: def.powerKw, have: wAssigned, need: def.jobs }),
+        outputs: t('report.bd.outputs.workshop', { rate, target }),
         specs: [
-          ['Workers', `${wAssigned}/${def.jobs} (${workerNames})`],
+          [t('report.bd.spec.workers'), `${wAssigned}/${def.jobs} (${workerNames})`],
           [
-            buffered ? 'Buffers' : 'Recipe',
+            buffered ? t('report.bd.spec.buffers') : t('report.bd.spec.recipe'),
             buffered
-              ? `In ${b.stock.materials}/${BALANCE.bufferCapacity} Mat · Out ${b.stock.repairKits}/${BALANCE.bufferCapacity} Kits`
-              : '2 Materials → 1 Repair Kit',
+              ? t('report.bd.val.workshopBuffers', {
+                  inStock: b.stock.materials,
+                  outStock: b.stock.repairKits,
+                  cap: BALANCE.bufferCapacity,
+                })
+              : t('report.bd.val.workshopRecipe'),
           ],
         ],
         fillPct: Math.round((rate / Math.max(1, maxRate)) * 100),
         advice: info.why
-          ? { text: info.why.fix ?? 'Click Code → write "craft repair kit"', tone: 'rust' }
+          ? { text: info.why.fix ?? t('report.bd.adv.writeCraft'), tone: 'rust' }
           : buffered && b.stock.materials < 2
-            ? { text: `Needs scrap → go to ${b.name} / drop all`, tone: 'amber' }
-            : { text: `Code name: “${b.name}” · Route → ${b.outputTarget ?? 'hub'}`, tone: 'good' },
+            ? { text: t('report.bd.adv.needsScrap', { name: b.name }), tone: 'amber' }
+            : { text: t('report.bd.adv.codeAndRoute', { name: b.name, target }), tone: 'good' },
       };
     }
     case 'shelter': {
       const usedBeds = world.settlers.length;
       const totalBeds = world.housingCapacity();
+      const free = Math.max(0, totalBeds - usedBeds);
       return {
-        headline: `+${def.housing} Beds`,
-        inputs: `${def.powerKw} kW Power`,
-        outputs: `+${def.housing} Settler Beds`,
+        headline: t('report.bd.headline.beds', { beds: def.housing }),
+        inputs: t('report.bd.inputs.kwPower', { kw: def.powerKw }),
+        outputs: t('report.bd.outputs.settlerBeds', { beds: def.housing }),
         specs: [
-          ['Camp Beds', `${usedBeds} / ${totalBeds} occupied`],
-          ['Free Beds', `${Math.max(0, totalBeds - usedBeds)} available`],
+          [t('report.bd.spec.campBeds'), t('report.bd.val.occupiedBeds', { used: usedBeds, total: totalBeds })],
+          [t('report.bd.spec.freeBeds'), t('report.bd.val.availableBeds', { free })],
         ],
         fillPct: Math.min(100, Math.round((usedBeds / Math.max(1, totalBeds)) * 100)),
         advice:
           usedBeds >= totalBeds
-            ? { text: 'Beds full → build another Shelter for workers', tone: 'amber' }
-            : { text: `${totalBeds - usedBeds} free beds for newcomers`, tone: 'good' },
+            ? { text: t('report.bd.adv.bedsFull'), tone: 'amber' }
+            : { text: t('report.bd.adv.freeBeds', { free }), tone: 'good' },
       };
     }
     case 'comms':
       return {
-        headline: 'Radio Online',
-        inputs: `${def.powerKw} kW Power`,
-        outputs: 'Machine Signals',
+        headline: t('report.bd.headline.radioOnline'),
+        inputs: t('report.bd.inputs.kwPower', { kw: def.powerKw }),
+        outputs: t('report.bd.outputs.machineSignals'),
         specs: [
-          ['Commands', 'send / when message'],
-          ['Workers', 'Auto (0 needed)'],
+          [t('report.bd.spec.commands'), 'send / when message'],
+          [t('report.bd.spec.workers'), t('report.bd.val.auto0')],
         ],
-        advice: { text: 'Connects all haulers over radio', tone: 'good' },
+        advice: { text: t('report.bd.adv.connectsHaulers'), tone: 'good' },
       };
     case 'lamp': {
       const isNight =
         world.clockHours < BALANCE.solarDayStartHour || world.clockHours >= BALANCE.solarDayEndHour;
       return {
         headline: b.switchedOff
-          ? 'OFF (Code)'
+          ? t('report.bd.headline.offCode')
           : b.powered
             ? isNight
-              ? 'Lit (Night)'
-              : 'ON (Day)'
-            : 'No Power',
-        inputs: b.switchedOff ? '0 kW (OFF)' : `${def.powerKw} kW Power`,
-        outputs: '100% Night Speed',
+              ? t('report.bd.headline.litNight')
+              : t('report.bd.headline.onDay')
+            : t('report.bd.headline.noPower'),
+        inputs: b.switchedOff ? t('report.bd.inputs.lampOff') : t('report.bd.inputs.kwPower', { kw: def.powerKw }),
+        outputs: t('report.bd.outputs.nightSpeed'),
         specs: [
-          ['Radius', '24m Work Light'],
-          ['Control', 'turn on / turn off'],
+          [t('report.bd.spec.radius'), t('report.bd.val.radius')],
+          [t('report.bd.spec.control'), 'turn on / turn off'],
         ],
         advice: b.switchedOff
-          ? { text: 'Switched OFF by code (saving 6 kW)', tone: 'good' }
+          ? { text: t('report.bd.adv.lampOffSaved'), tone: 'good' }
           : b.powered
-            ? { text: 'Lights nearby Farms & Workshops at night', tone: 'good' }
-            : { text: 'Needs 6 kW power to light up at night', tone: 'rust' },
+            ? { text: t('report.bd.adv.lampLights'), tone: 'good' }
+            : { text: t('report.bd.adv.lampNeedsPower'), tone: 'rust' },
       };
     }
     case 'garage': {
@@ -280,17 +319,17 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
       ).length;
       const doneCount = Object.values(world.roverUpgrades).filter(Boolean).length;
       return {
-        headline: `${doneCount}/3 Upgrades`,
-        inputs: `${def.powerKw} kW · 1 Mechanic`,
-        outputs: 'Buggy Upgrades',
+        headline: t('report.bd.headline.upgrades', { done: doneCount }),
+        inputs: t('report.bd.inputs.garage', { kw: def.powerKw }),
+        outputs: t('report.bd.outputs.buggyUpgrades'),
         specs: [
-          ['Mechanic', `${wAssigned}/1 assigned`],
-          ['Upgrades', `${doneCount} / 3 installed`],
+          [t('report.bd.spec.mechanic'), t('report.bd.val.assigned', { assigned: wAssigned })],
+          [t('report.bd.spec.upgrades'), t('report.bd.val.installed', { done: doneCount })],
         ],
         advice:
           wAssigned > 0
-            ? { text: 'Click Garage in map to install Buggy upgrades', tone: 'good' }
-            : { text: 'Needs 🔩 Mechanic (discover in Exploration)', tone: 'amber' },
+            ? { text: t('report.bd.adv.garageReady'), tone: 'good' }
+            : { text: t('report.bd.adv.garageNeedsMechanic'), tone: 'amber' },
       };
     }
   }
@@ -298,6 +337,7 @@ function buildingDetails(world: GameWorld, b: Building): CardDetail {
 
 /** Visual 3-tab Camp Report with rich decision metrics, flippable 3D building cards & Camp Advisor. */
 export function ReportPanel({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   useGame((s) => s.version);
   const [tab, setTab] = useState<ReportTab>('buildings');
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
@@ -343,7 +383,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
       return sum + Math.round(w * world.water.pressure * BALANCE.waterSuppliesPerWorkerPerDay);
     }, 0);
   const foodNet = foodProd - foodUse;
-  const foodDays = foodUse > 0 ? `${(food / foodUse).toFixed(1)}d` : '∞';
+  const foodDays = foodUse > 0 ? `${(food / foodUse).toFixed(1)}${t('report.daysSuffix')}` : '∞';
 
   const pwrProd = Math.round(world.power.produced);
   const pwrDem = Math.round(world.power.demand);
@@ -382,59 +422,63 @@ export function ReportPanel({ world }: { world: GameWorld }) {
   // ── Smart Camp Advisor (actionable build / don't-build verdicts) ──
   const adviceList: Array<{ area: string; tone: 'good' | 'amber' | 'rust'; text: string }> = [
     {
-      area: 'Food',
+      area: t('report.adv.food'),
       tone: foodNet < 0 ? 'rust' : foodNet < 6 ? 'amber' : 'good',
       text:
         foodNet < 0
-          ? `Deficit (${foodNet}/d) — assign Farm workers or build a Hydro Farm.`
+          ? t('report.adv.foodDeficit', { net: foodNet })
           : foodNet < 6
-            ? `Thin margin (+${foodNet}/d) — add a Farm before building more Shelters.`
-            : `Healthy (+${foodProd}/d vs ${foodUse}/d) — no Farm needed right now.`,
+            ? t('report.adv.foodThin', { net: foodNet })
+            : t('report.adv.foodOk', { prod: foodProd, use: foodUse }),
     },
     {
-      area: 'Power',
+      area: t('report.adv.power'),
       tone: pwrDem > pwrProd ? 'rust' : pwrDem > nightCap ? 'amber' : 'good',
       text:
         pwrDem > pwrProd
-          ? `Overloaded (${pwrDem}/${pwrProd} kW) — build Solar Arrays or Battery Banks.`
+          ? t('report.adv.powerOver', { dem: pwrDem, prod: pwrProd })
           : pwrDem > nightCap
-            ? `Day OK, but Night cap is ${nightCap} kW (Solar sleeps at night) — build a Battery Bank.`
+            ? t('report.adv.powerNight', { cap: nightCap })
             : batteryBanks > 0
-              ? `Safe day & night · Batteries at ${batteryPct}% (${Math.round(world.power.batteryStored)}/${Math.round(world.power.batteryCap)} kWh).`
-              : `Safe day & night (Night cap ${nightCap} kW vs ${pwrDem} kW demand).`,
+              ? t('report.adv.powerBat', {
+                  pct: batteryPct,
+                  stored: Math.round(world.power.batteryStored),
+                  cap: Math.round(world.power.batteryCap),
+                })
+              : t('report.adv.powerOk', { cap: nightCap, dem: pwrDem }),
     },
     {
-      area: 'Water',
+      area: t('report.adv.water'),
       tone: waterDem > waterProd ? 'rust' : waterDem > 0 && waterProd - waterDem < 6 ? 'amber' : 'good',
       text:
         waterDem > waterProd
-          ? `Shortage (${waterProd}/${waterDem} L · ${waterPct}%) — staff Pump or build another.`
-          : `OK (${waterProd}/${waterDem} L) — ${Math.max(0, waterProd - waterDem)} L spare.`,
+          ? t('report.adv.waterShort', { prod: waterProd, dem: waterDem, pct: waterPct })
+          : t('report.adv.waterOk', { prod: waterProd, dem: waterDem, spare: Math.max(0, waterProd - waterDem) }),
     },
     {
-      area: 'Workforce',
+      area: t('report.adv.workforce'),
       tone: workers < totalJobs ? 'amber' : 'good',
       text:
         workers < totalJobs
-          ? `${workers} workers for ${totalJobs} job slots — build Shelter (+3 beds) for more crew.`
-          : `All ${totalJobs} job slots covered (${workers} workers, ${settlers}/${beds} beds).`,
+          ? t('report.adv.workforceShort', { workers, jobs: totalJobs })
+          : t('report.adv.workforceOk', { jobs: totalJobs, workers, settlers, beds }),
     },
     {
-      area: 'Storage',
+      area: t('report.adv.storage'),
       tone: storagePct >= 85 ? 'rust' : storagePct >= 65 ? 'amber' : 'good',
       text:
         storagePct >= 85
-          ? `Almost full (${storagePct}%) — build a Warehouse or craft kits.`
-          : `${storageCap - storageUsed} slots free (${storagePct}% used) — no Warehouse needed yet.`,
+          ? t('report.adv.storageFull', { pct: storagePct })
+          : t('report.adv.storageOk', { free: storageCap - storageUsed, pct: storagePct }),
     },
   ];
 
   return (
-    <section className="sheet sheet-wide card report-sheet" role="dialog" aria-label="Camp Report">
+    <section className="sheet sheet-wide card report-sheet" role="dialog" aria-label={t('report.aria')}>
       <header className="sheet-head">
         <Icon name="storage" size={24} />
-        <h2>Camp Report · Day {world.day}</h2>
-        <button className="kit-sq kit-rust" onClick={close} aria-label="Close" title="Close (Esc)">
+        <h2>{t('report.title', { day: world.day })}</h2>
+        <button className="kit-sq kit-rust" onClick={close} aria-label={t('common.close')} title={t('panel.closeEsc')}>
           <Icon name="close" size={18} />
         </button>
       </header>
@@ -449,7 +493,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Buildings <small>{world.buildings.length}</small>
+          {t('report.tab.buildings')} <small>{world.buildings.length}</small>
         </button>
         <button
           role="tab"
@@ -460,7 +504,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Economy & Advisor
+          {t('report.tab.overview')}
         </button>
         <button
           role="tab"
@@ -471,7 +515,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          People <small>{world.settlers.length}</small>
+          {t('report.tab.people')} <small>{world.settlers.length}</small>
         </button>
         <button
           role="tab"
@@ -482,7 +526,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Fleet & Code <small>{world.machines.length}</small>
+          {t('report.tab.fleet')} <small>{world.machines.length}</small>
         </button>
       </div>
 
@@ -491,19 +535,24 @@ export function ReportPanel({ world }: { world: GameWorld }) {
         {tab === 'buildings' && (
           <>
             <div className="rep-strip">
-              <span className="rep-pill is-good">{bRunning} Running</span>
-              {bStopped > 0 && <span className="rep-pill is-rust">{bStopped} Needs Attention</span>}
+              <span className="rep-pill is-good">{t('report.runningCount', { count: bRunning })}</span>
+              {bStopped > 0 && (
+                <span className="rep-pill is-rust">{t('report.attentionCount', { count: bStopped })}</span>
+              )}
               <span className="rep-pill is-amber">
-                {workers}/{totalJobs} Jobs · {settlers}/{beds} Beds
+                {t('report.jobsBedsPill', { workers, jobs: totalJobs, settlers, beds })}
               </span>
               <span className="rep-pill is-good">
-                Food {foodNet >= 0 ? `+${foodNet}` : foodNet}/d · Power{' '}
-                {pwrProd - pwrDem >= 0 ? `+${pwrProd - pwrDem}` : pwrProd - pwrDem} kW
+                {t('report.foodPowerPill', {
+                  food: foodNet >= 0 ? `+${foodNet}` : foodNet,
+                  power: pwrProd - pwrDem >= 0 ? `+${pwrProd - pwrDem}` : pwrProd - pwrDem,
+                })}
               </span>
             </div>
             <div className="rep-bld-grid">
               {world.buildings.map((b) => {
                 const def = BUILDING_DEFS[b.type];
+                const bLabel = t(`building.${b.type}.label`, undefined, def.label);
                 const info = describeBuilding(world, b);
                 const detail = buildingDetails(world, b);
                 const tone =
@@ -514,12 +563,12 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                       : 'is-good';
                 const statusLabel =
                   b.state === 'construction'
-                    ? 'Building'
+                    ? t('report.status.building')
                     : b.state === 'damaged'
-                      ? 'Damaged'
+                      ? t('report.status.damaged')
                       : info.why
                         ? info.why.short
-                        : 'Running';
+                        : t('report.status.running');
                 const isFlipped = Boolean(flipped[b.id]);
                 const missing = info.needs.filter((n) => !n.ok && n.recipe).map((n) => n.recipe!);
                 return (
@@ -535,7 +584,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                         toggleFlip(b.id);
                       }
                     }}
-                    aria-label={`${def.label} — click to flip for details`}
+                    aria-label={t('report.flipAria', { label: bLabel })}
                   >
                     <div className="rep-flip-inner">
                       {/* ── FRONT FACE ── */}
@@ -543,24 +592,24 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                         className={`rep-bld-card rep-face rep-front ${tone === 'is-rust' ? 'has-issue' : ''}`}
                       >
                         <div className="rep-bld-pic">
-                          <BuildingThumbnail type={b.type} label={def.label} />
-                          <span className="rep-flip-hint" title="Click card to flip">
-                            ↻ Details
+                          <BuildingThumbnail type={b.type} label={bLabel} />
+                          <span className="rep-flip-hint" title={t('report.flipHintTitle')}>
+                            {t('report.flipHint')}
                           </span>
                           <span className={`rep-pill rep-bld-badge ${tone}`}>{statusLabel}</span>
                         </div>
                         <div className="rep-bld-info">
                           <div className="rep-bld-head">
-                            <b>{def.label}</b>
+                            <b>{bLabel}</b>
                             <strong className="rep-bld-val">{detail.headline}</strong>
                           </div>
                           <div className="rep-io-bar">
                             <span className="rep-io-in">
-                              <small>IN</small> {detail.inputs}
+                              <small>{t('buildMenu.in')}</small> {detail.inputs}
                             </span>
                             <span className="rep-io-arrow">→</span>
                             <span className="rep-io-out">
-                              <small>OUT</small> {detail.outputs}
+                              <small>{t('buildMenu.out')}</small> {detail.outputs}
                             </span>
                           </div>
                           <div className="rep-specs">
@@ -593,7 +642,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                                   play('click');
                                 }}
                               >
-                                Code
+                                {t('programs.code')}
                               </button>
                             )}
                             <button
@@ -604,7 +653,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                                 play('click');
                               }}
                             >
-                              Find
+                              {t('programs.find')}
                             </button>
                           </div>
                         </div>
@@ -616,10 +665,10 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                       >
                         <div className="rep-back-head">
                           <div>
-                            <b>{def.label}</b>
-                            <small>Code: “{b.name}”</small>
+                            <b>{bLabel}</b>
+                            <small>{t('report.codeLabel', { name: b.name })}</small>
                           </div>
-                          <span className="rep-flip-hint is-back">↺ Back</span>
+                          <span className="rep-flip-hint is-back">{t('report.flipBack')}</span>
                         </div>
                         <p className="rep-back-does">{info.does}</p>
                         <div className="rep-back-recipe">
@@ -649,7 +698,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                                 play('click');
                               }}
                             >
-                              Code
+                              {t('programs.code')}
                             </button>
                           )}
                           {b.type !== 'hub' && b.type !== 'generator' && (
@@ -664,7 +713,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                                 play('click');
                               }}
                             >
-                              Move
+                              {t('bcard.move')}
                             </button>
                           )}
                           <button
@@ -675,7 +724,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                               play('click');
                             }}
                           >
-                            Find
+                            {t('programs.find')}
                           </button>
                         </div>
                       </div>
@@ -694,14 +743,14 @@ export function ReportPanel({ world }: { world: GameWorld }) {
               <div className="rep-res-tile">
                 <Icon name={RESOURCE_ICON.materials} size={28} />
                 <div>
-                  <small>Materials</small>
+                  <small>{t('resource.materials')}</small>
                   <b>{materials}</b>
                 </div>
               </div>
               <div className={`rep-res-tile ${hungry > 0 || foodNet < 0 ? 'is-warn' : ''}`}>
                 <Icon name={RESOURCE_ICON.supplies} size={28} />
                 <div>
-                  <small>Food ({foodDays} left)</small>
+                  <small>{t('report.foodLeft', { days: foodDays })}</small>
                   <b>{food}</b>
                   <span className={foodNet >= 0 ? 'rep-pos' : 'rep-neg'}>
                     {foodNet >= 0 ? `+${foodNet}/d` : `${foodNet}/d`}
@@ -711,7 +760,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
               <div className="rep-res-tile">
                 <Icon name={RESOURCE_ICON.repairKits} size={28} />
                 <div>
-                  <small>Repair Kits</small>
+                  <small>{t('resource.repairKits')}</small>
                   <b>{kits}</b>
                 </div>
               </div>
@@ -721,7 +770,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
               <div className={`rep-gauge ${pwrDem > pwrProd ? 'is-warn' : ''}`}>
                 <div className="rep-g-top">
                   <span>
-                    <Icon name="power" size={18} /> Power
+                    <Icon name="power" size={18} /> {t('report.power')}
                   </span>
                   <b>
                     {pwrDem} / {pwrProd} kW
@@ -731,9 +780,18 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                   <i style={{ width: `${pwrPct}%` }} />
                 </div>
                 <small>
-                  {isDay ? 'Day (Solar 100%)' : 'Night (Solar 0%)'} · Night Cap: {nightCap} kW
+                  {isDay ? t('report.daySolar') : t('report.nightSolar')}
+                  {t('report.nightCap', { kw: nightCap })}
                   {world.power.batteryCap > 0
-                    ? ` · Battery ${batteryPct}% (${world.power.batteryFlowKw > 0.5 ? `+${Math.round(world.power.batteryFlowKw)}` : world.power.batteryFlowKw < -0.5 ? Math.round(world.power.batteryFlowKw) : '0'} kW)`
+                    ? t('report.batteryPct', {
+                        pct: batteryPct,
+                        flow:
+                          world.power.batteryFlowKw > 0.5
+                            ? `+${Math.round(world.power.batteryFlowKw)}`
+                            : world.power.batteryFlowKw < -0.5
+                              ? Math.round(world.power.batteryFlowKw)
+                              : '0',
+                      })
                     : ''}
                 </small>
               </div>
@@ -741,7 +799,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
               <div className={`rep-gauge ${waterPct < 100 && waterDem > 0 ? 'is-warn' : ''}`}>
                 <div className="rep-g-top">
                   <span>
-                    <Icon name="water" size={18} /> Water
+                    <Icon name="water" size={18} /> {t('report.water')}
                   </span>
                   <b>
                     {waterDem} / {waterProd} L
@@ -750,13 +808,13 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                 <div className="rep-bar">
                   <i style={{ width: `${waterPct}%` }} />
                 </div>
-                <small>Pressure {waterPct}% · Farms scale by pressure</small>
+                <small>{t('report.waterSub', { pct: waterPct })}</small>
               </div>
 
               <div className="rep-gauge">
                 <div className="rep-g-top">
                   <span>
-                    <Icon name="storage" size={18} /> Storage
+                    <Icon name="storage" size={18} /> {t('report.storage')}
                   </span>
                   <b>
                     {storageUsed} / {storageCap}
@@ -765,25 +823,22 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                 <div className="rep-bar">
                   <i style={{ width: `${storagePct}%` }} />
                 </div>
-                <small>
-                  {storageCap - storageUsed} free slots ({storagePct}% full)
-                </small>
+                <small>{t('report.storageSub', { free: storageCap - storageUsed, pct: storagePct })}</small>
               </div>
 
               <div className={`rep-gauge ${hungry > 0 ? 'is-warn' : ''}`}>
                 <div className="rep-g-top">
                   <span>
-                    <Icon name="people" size={18} /> Crew & Jobs
+                    <Icon name="people" size={18} /> {t('report.crewJobs')}
                   </span>
-                  <b>
-                    {workers}/{totalJobs} Jobs
-                  </b>
+                  <b>{t('report.jobsCount', { workers, jobs: totalJobs })}</b>
                 </div>
                 <div className="rep-bar">
                   <i style={{ width: `${mood}%` }} />
                 </div>
                 <small>
-                  {settlers}/{beds} Beds · Mood {mood}%{hungry > 0 ? ` · ${hungry} hungry!` : ''}
+                  {t('report.crewSub', { settlers, beds, mood })}
+                  {hungry > 0 ? t('report.hungryCount', { count: hungry }) : ''}
                 </small>
               </div>
             </div>
@@ -804,44 +859,41 @@ export function ReportPanel({ world }: { world: GameWorld }) {
               return (
                 <div className="rep-flow-box">
                   <div className="rep-flow-head">
-                    <h3>Goods Movement (Day {world.day})</h3>
+                    <h3>{t('report.goodsMovement', { day: world.day })}</h3>
                     <span className="rep-pill is-amber">
-                      👷 Workers hauled: {workerTotal} · 🚚 Trucks hauled: {truckTotal}
+                      {t('report.hauledSummary', { workers: workerTotal, trucks: truckTotal })}
                     </span>
                   </div>
                   {waitingFood >= 6 && (
-                    <div className="rep-bottleneck">
-                      ⚠️ Bottleneck: {waitingFood} Food waiting in Hydro Farm — program a Truck to haul it to
-                      storage!
-                    </div>
+                    <div className="rep-bottleneck">{t('report.bottleneckFood', { count: waitingFood })}</div>
                   )}
                   <table className="rep-flow-tbl">
                     <thead>
                       <tr>
-                        <th>Resource</th>
-                        <th>Produced</th>
-                        <th>Hauled</th>
-                        <th>Consumed</th>
-                        <th>Waiting</th>
+                        <th>{t('report.tbl.resource')}</th>
+                        <th>{t('report.tbl.produced')}</th>
+                        <th>{t('report.tbl.hauled')}</th>
+                        <th>{t('report.tbl.consumed')}</th>
+                        <th>{t('report.tbl.waiting')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td>🍲 Food</td>
+                        <td>🍲 {t('resource.supplies')}</td>
                         <td>{ds.produced.supplies}</td>
                         <td>{ds.hauledByWorkers.supplies + ds.hauledByMachines.supplies}</td>
                         <td>{ds.consumed.supplies}</td>
                         <td className={waitingFood > 6 ? 'is-warn' : ''}>{waitingFood}</td>
                       </tr>
                       <tr>
-                        <td>🧱 Materials</td>
+                        <td>🧱 {t('resource.materials')}</td>
                         <td>—</td>
                         <td>{ds.hauledByWorkers.materials + ds.hauledByMachines.materials}</td>
                         <td>{ds.consumed.materials}</td>
                         <td>—</td>
                       </tr>
                       <tr>
-                        <td>🔧 Repair Kits</td>
+                        <td>🔧 {t('resource.repairKits')}</td>
                         <td>{ds.produced.repairKits}</td>
                         <td>{ds.hauledByWorkers.repairKits + ds.hauledByMachines.repairKits}</td>
                         <td>{ds.consumed.repairKits}</td>
@@ -854,7 +906,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             })()}
 
             <div className="rep-advisor">
-              <h3>What to Build / Fix Next</h3>
+              <h3>{t('report.advisorTitle')}</h3>
               <div className="rep-adv-grid">
                 {adviceList.map((a) => (
                   <div key={a.area} className={`rep-adv-item is-${a.tone}`}>
@@ -873,6 +925,8 @@ export function ReportPanel({ world }: { world: GameWorld }) {
             <div className="rep-prof-grid">
               {(['worker', 'engineer', 'farmer', 'scout', 'mechanic'] as Profession[]).map((p) => {
                 const meta = PROFESSION_META[p];
+                const pLabel = t(`profession.${p}.label`, undefined, meta.label);
+                const pDesc = t(`profession.${p}.roleDesc`, undefined, meta.roleDesc);
                 const list = world.settlers.filter((s) => s.profession === p && s.canWork);
                 const busy = list.filter((s) => s.task.kind !== 'none' && s.task.kind !== 'wander').length;
                 const locked =
@@ -891,21 +945,19 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                   >
                     <div className="rep-prof-top">
                       <span>
-                        {locked ? '🔒' : meta.emoji} <b>{meta.label}</b>
+                        {locked ? '🔒' : meta.emoji} <b>{pLabel}</b>
                       </span>
-                      <b>{locked ? 'Locked' : `${busy}/${list.length} active`}</b>
+                      <b>{locked ? t('buildMenu.locked') : t('report.activeCount', { busy, total: list.length })}</b>
                     </div>
-                    <small>{meta.roleDesc}</small>
-                    {missingAlert && (
-                      <div className="rep-prof-miss">Missing {meta.label} — related buildings paused!</div>
-                    )}
+                    <small>{pDesc}</small>
+                    {missingAlert && <div className="rep-prof-miss">{t('report.missingProf', { label: pLabel })}</div>}
                   </div>
                 );
               })}
             </div>
             {world.dailyStats.departed.length > 0 && (
               <div className="rep-bottleneck">
-                Departed today:{' '}
+                {t('report.departedToday')}{' '}
                 {world.dailyStats.departed.map((d) => `${d.name} (${d.profession}: ${d.reason})`).join(', ')}
               </div>
             )}
@@ -915,11 +967,11 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                 return (
                   <div key={s.id} className={`rep-person-row ${s.hungry ? 'is-hungry' : ''}`}>
                     <span className="rep-p-badge">
-                      {meta.emoji} {meta.label}
+                      {meta.emoji} {t(`profession.${s.profession}.label`, undefined, meta.label)}
                     </span>
                     <b>{s.name}</b>
                     <span className="rep-p-status">{s.status}</span>
-                    {s.hungry && <span className="rep-pill is-rust">Hungry</span>}
+                    {s.hungry && <span className="rep-pill is-rust">{t('wl.hungry')}</span>}
                   </div>
                 );
               })}
@@ -932,7 +984,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
           <div className="rep-split">
             <div className="rep-box">
               <div className="rep-sec-head">
-                <h3>Fleet ({world.machines.length})</h3>
+                <h3>{t('report.fleetTitle', { count: world.machines.length })}</h3>
               </div>
               <div className="rep-fleet-grid">
                 {world.machines.map((m) => {
@@ -943,28 +995,29 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                     <div key={m.id} className="rep-truck-card">
                       <div className="rep-bld-head">
                         <b>{m.name}</b>
-                        <span className={`rep-pill ${tone}`}>{m.state}</span>
+                        <span className={`rep-pill ${tone}`}>
+                          {t(`report.machineState.${m.state}`, undefined, m.state)}
+                        </span>
                       </div>
                       <div className="rep-specs">
                         <div className="rep-spec-row">
-                          <span>Script</span>
-                          <b>{prog ? prog.name : 'None'}</b>
+                          <span>{t('report.script')}</span>
+                          <b>{prog ? prog.name : t('hud.none')}</b>
                         </div>
                         <div className="rep-spec-row">
-                          <span>Cargo</span>
+                          <span>{t('hud.cargo')}</span>
                           <b>
-                            {m.cargo}/{m.capacity} {m.cargoKind ?? ''}
+                            {m.cargo}/{m.capacity}{' '}
+                            {m.cargoKind ? t(`report.cargoKind.${m.cargoKind}`, undefined, m.cargoKind) : ''}
                           </b>
                         </div>
                         <div className="rep-spec-row">
-                          <span>Hauled</span>
-                          <b>
-                            {m.stats.trips} trips · {m.stats.delivered} units
-                          </b>
+                          <span>{t('report.tbl.hauled')}</span>
+                          <b>{t('report.hauledsVal', { trips: m.stats.trips, delivered: m.stats.delivered })}</b>
                         </div>
                       </div>
                       <button className="kit kit-teal kit-sm" onClick={() => openCode(world, m.id)}>
-                        Open Code
+                        {t('report.openCode')}
                       </button>
                     </div>
                   );
@@ -974,27 +1027,27 @@ export function ReportPanel({ world }: { world: GameWorld }) {
 
             <div className="rep-box">
               <div className="rep-sec-head">
-                <h3>Script Vault</h3>
+                <h3>{t('report.vaultTitle')}</h3>
                 <button className="kit kit-cream kit-sm" onClick={() => openPanel('programs')}>
-                  Open Vault (P)
+                  {t('report.openVault')}
                 </button>
               </div>
               <div className="rep-vault-nums">
                 <div>
                   <b>{vault.length}</b>
-                  <small>Total</small>
+                  <small>{t('report.vaultTotal')}</small>
                 </div>
                 <div>
                   <b>{vaultMachines}</b>
-                  <small>Trucks</small>
+                  <small>{t('report.vaultTrucks')}</small>
                 </div>
                 <div>
                   <b>{vaultBuildings}</b>
-                  <small>Buildings</small>
+                  <small>{t('report.vaultBuildings')}</small>
                 </div>
                 <div>
                   <b>{vaultPinned}</b>
-                  <small>Pinned</small>
+                  <small>{t('report.vaultPinned')}</small>
                 </div>
               </div>
               <div className="rep-vault-list">
@@ -1004,7 +1057,7 @@ export function ReportPanel({ world }: { world: GameWorld }) {
                       {s.pinned ? '★ ' : ''}
                       {s.name}
                     </b>
-                    <span className="rep-pill is-amber">{s.scope}</span>
+                    <span className="rep-pill is-amber">{t(`report.vaultScope.${s.scope}`, undefined, s.scope)}</span>
                   </div>
                 ))}
               </div>

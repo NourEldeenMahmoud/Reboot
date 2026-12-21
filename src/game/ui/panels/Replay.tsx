@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { play } from '../../audio/sfx';
+import { useI18n } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { Icon } from '../Icons';
@@ -7,6 +8,7 @@ import { traceProgram } from './replayTrace';
 
 /** Library replay: the program plays line by line while a little machine follows it on a map. */
 export function ProgramReplay({ world, code, machine }: { world: GameWorld; code: string; machine: string }) {
+  const { t } = useI18n();
   const steps = useMemo(() => traceProgram(code), [code]);
   const places = useMemo(() => [...new Set(steps.map((s) => s.place).filter(Boolean) as string[])], [steps]);
   const [index, setIndex] = useState(0);
@@ -43,7 +45,7 @@ export function ProgramReplay({ world, code, machine }: { world: GameWorld; code
 
   return (
     <div className="replay">
-      <div className="replay-screen" aria-label="Program">
+      <div className="replay-screen" aria-label={t('replay.programAria')}>
         {lines.map((l, i) => (
           <div key={i} className={`replay-line ${step.line === i + 1 ? 'is-on' : ''}`}>
             <span className="replay-no">{i + 1}</span>
@@ -71,25 +73,23 @@ export function ProgramReplay({ world, code, machine }: { world: GameWorld; code
       <div className="replay-caption">
         {isLoopLine ? (
           <p>
-            <b className="tag tag-loop">Loop</b>
-            {step.loopBack
-              ? 'Back to the top. Nothing here ever says stop.'
-              : 'Everything indented below repeats.'}
+            <b className="tag tag-loop">{t('replay.loopTag')}</b>
+            {step.loopBack ? t('replay.loopBack') : t('replay.loopIndent')}
           </p>
         ) : (
           <p>
-            <b className="tag tag-seq">Sequence</b>
-            One line at a time, top to bottom.
+            <b className="tag tag-seq">{t('replay.seqTag')}</b>
+            {t('replay.seqDesc')}
           </p>
         )}
-        <span className="replay-passes">Loops: {passes}</span>
+        <span className="replay-passes">{t('replay.loopsCount', { count: passes })}</span>
       </div>
       <div className="replay-controls">
         <button
           className="kit-sq kit-cream"
           onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? 'Pause' : 'Play'}
-          title={playing ? 'Pause' : 'Play'}
+          aria-label={playing ? t('replay.pause') : t('replay.play')}
+          title={playing ? t('replay.pause') : t('replay.play')}
         >
           <Icon name={playing ? 'pause' : 'play'} size={20} />
         </button>
@@ -99,14 +99,14 @@ export function ProgramReplay({ world, code, machine }: { world: GameWorld; code
             setPlaying(false);
             advance();
           }}
-          aria-label="Step"
-          title="Step one line"
+          aria-label={t('replay.step')}
+          title={t('replay.stepTitle')}
         >
           <Icon name="step" size={20} />
         </button>
         {world.flags.has('watched_replay') && (
           <p className="replay-verdict">
-            <Icon name="check" size={16} /> It did exactly what it was told. The bug is in the program.
+            <Icon name="check" size={16} /> {t('replay.verdict')}
           </p>
         )}
       </div>

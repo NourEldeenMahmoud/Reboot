@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { play } from '../../audio/sfx';
 import { pageOpen } from '../../content/library';
 import { TOOL_GROUP_LABEL, TOOLBOX, type ToolGroup, type ToolItem } from '../../content/toolbox';
+import { useI18n } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { openLibrary } from '../actions';
@@ -26,14 +27,18 @@ export function Toolbox({
   context: 'machine' | 'building';
   onInsert: ((code: string) => void) | null;
 }) {
+  const { t: tr } = useI18n();
   useGame((s) => s.version);
   const [query, setQuery] = useState('');
   const groups: ToolGroup[] =
     context === 'building' ? ['building', 'checks', 'words'] : ['commands', 'checks', 'words'];
   const q = query.trim().toLowerCase();
-  const items = TOOLBOX.filter(
-    (t) => groups.includes(t.group) && (!q || `${t.label} ${t.meaning}`.toLowerCase().includes(q)),
-  );
+  const items = TOOLBOX.filter((t) => {
+    if (!groups.includes(t.group)) return false;
+    if (!q) return true;
+    const meaning = tr(`toolbox.item.${t.id}.meaning`, undefined, t.meaning);
+    return `${t.label} ${t.meaning} ${meaning}`.toLowerCase().includes(q);
+  });
   const found = TOOLBOX.filter((t) => groups.includes(t.group) && toolUnlocked(world, t)).length;
   const total = TOOLBOX.filter((t) => groups.includes(t.group)).length;
   const places = world.placeNames().filter((p) => !p.startsWith('central'));
@@ -43,25 +48,23 @@ export function Toolbox({
   };
 
   return (
-    <aside className="toolbox card" aria-label="Code toolbox">
+    <aside className="toolbox card" aria-label={tr('toolbox.aria')}>
       <header className="tbx-head">
         <Icon name="text" size={22} />
         <div>
-          <strong>Toolbox</strong>
-          <small>
-            {found} of {total} found · click a line to add it
-          </small>
+          <strong>{tr('toolbox.title')}</strong>
+          <small>{tr('toolbox.subtitle', { found, total })}</small>
         </div>
-        <button className="kit-sq kit-cream" onClick={close} aria-label="Close toolbox" title="Close">
+        <button className="kit-sq kit-cream" onClick={close} aria-label={tr('toolbox.closeAria')} title={tr('common.close')}>
           <Icon name="close" size={16} />
         </button>
       </header>
       <input
         className="tbx-search"
-        placeholder="Search: loop, full, list…"
+        placeholder={tr('toolbox.searchPlaceholder')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        aria-label="Search the toolbox"
+        aria-label={tr('toolbox.searchAria')}
       />
       <div className="tbx-body">
         {groups.map((g) => {
@@ -69,9 +72,10 @@ export function Toolbox({
           if (list.length === 0) return null;
           return (
             <section key={g} className="tbx-group">
-              <h4>{TOOL_GROUP_LABEL[g]}</h4>
+              <h4>{tr(`toolbox.group.${g}`, undefined, TOOL_GROUP_LABEL[g])}</h4>
               {list.map((t) => {
                 const open = toolUnlocked(world, t);
+                const meaning = tr(`toolbox.item.${t.id}.meaning`, undefined, t.meaning);
                 return (
                   <div key={t.id} className={`tbx-item ${open ? '' : 'is-locked'}`}>
                     <button
@@ -81,12 +85,12 @@ export function Toolbox({
                         onInsert?.(t.code);
                         play('click');
                       }}
-                      title={open ? 'Add to the code' : 'Not found yet'}
+                      title={open ? tr('toolbox.addTitle') : tr('toolbox.notFoundTitle')}
                     >
                       {open ? t.label : '🔒 ' + t.label}
                     </button>
                     <p>
-                      {open ? t.meaning : 'Not found yet. Keep playing to discover it.'}
+                      {open ? meaning : tr('toolbox.notFoundDesc')}
                       {open && t.page && pageOpen(world, t.page) && (
                         <button
                           className="tbx-more"
@@ -95,7 +99,7 @@ export function Toolbox({
                             play('click');
                           }}
                         >
-                          Learn more
+                          {tr('toolbox.learnMore')}
                         </button>
                       )}
                     </p>
@@ -107,7 +111,7 @@ export function Toolbox({
         })}
         {!q && (
           <section className="tbx-group">
-            <h4>Places you can name</h4>
+            <h4>{tr('toolbox.placesTitle')}</h4>
             <div className="tbx-places">
               {places.map((p) => (
                 <button
@@ -123,9 +127,7 @@ export function Toolbox({
                 </button>
               ))}
             </div>
-            <p className="tbx-tip">
-              Tip: while the code is open, click a building in the world to add its name.
-            </p>
+            <p className="tbx-tip">{tr('toolbox.placesTip')}</p>
           </section>
         )}
       </div>

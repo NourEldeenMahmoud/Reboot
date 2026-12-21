@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { play } from '../../audio/sfx';
+import { useI18n } from '../../i18n';
 import type { GameWorld, RadioSignal } from '../../sim/world';
 import { useGame } from '../../store';
 import { Icon } from '../Icons';
 
 /** Playable CS-themed mini-games: Binary Encoding (Central Hub), Logic Gates (Generator), and Radio Encoding (Comm Tower). */
 export function MiniGameModal({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const kind = useGame((s) => s.minigame);
   if (!kind) return null;
   const close = () => {
@@ -22,7 +24,7 @@ export function MiniGameModal({ world }: { world: GameWorld }) {
     useGame.getState().bump();
   };
   return (
-    <div className="minigame-backdrop" role="dialog" aria-modal="true" aria-label="Startup puzzle">
+    <div className="minigame-backdrop" role="dialog" aria-modal="true" aria-label={t('mg.aria')}>
       <div className="card minigame-card">
         {kind === 'hub' ? (
           <BinaryEncoderMiniGame onFinish={finish} onClose={close} />
@@ -65,13 +67,14 @@ const BINARY_STAGES: BinaryStage[] = [
 ];
 
 function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; onClose: () => void }) {
+  const { t } = useI18n();
   const [stageIdx, setStageIdx] = useState(0);
   const stage = BINARY_STAGES[stageIdx];
   const [bits, setBits] = useState<number[]>(() => stage.weights.map(() => 0));
-  const [feedback, setFeedback] = useState<{ tone: 'info' | 'warn' | 'good'; text: string }>({
+  const [feedback, setFeedback] = useState<{ tone: 'info' | 'warn' | 'good'; text: string }>(() => ({
     tone: 'info',
-    text: 'Encode the target frequency in binary. Flip switches (0 / 1) so their values add up to the target, then press Transmit Code.',
-  });
+    text: t('mg.bin.init'),
+  }));
   const [showHint, setShowHint] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
 
@@ -95,13 +98,13 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
         setShowHint(false);
         setFeedback({
           tone: 'good',
-          text: `Stage 1 decoded (${stage.target} = ${bits.join('')})! Now encode the 5-bit Core Unlock frequency: ${next.target}.`,
+          text: t('mg.bin.stage1Done', { target: stage.target, bits: bits.join(''), next: next.target }),
         });
       } else {
         setUnlocked(true);
         setFeedback({
           tone: 'good',
-          text: `Core frequency ${stage.target} (${bits.join('')}) accepted! The Central Hub is ready to boot.`,
+          text: t('mg.bin.allDone', { target: stage.target, bits: bits.join('') }),
         });
       }
       return;
@@ -110,10 +113,7 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
     const diff = stage.target - sum;
     setFeedback({
       tone: 'warn',
-      text:
-        diff > 0
-          ? `Signal mismatch: your code is ${sum} — too low by ${diff}. Add switches worth ${diff} more.`
-          : `Signal mismatch: your code is ${sum} — too high by ${-diff}. Turn off switches worth ${-diff}.`,
+      text: diff > 0 ? t('mg.bin.tooLow', { sum, diff }) : t('mg.bin.tooHigh', { sum, diff: -diff }),
     });
   };
 
@@ -121,14 +121,14 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
     <>
       <div className="minigame-head">
         <Icon name="hub" size={26} />
-        <h2>Central Hub · Binary Signal Encoder</h2>
-        <button className="kit-sq kit-cream" onClick={onClose} aria-label="Close">
+        <h2>{t('mg.bin.title')}</h2>
+        <button className="kit-sq kit-cream" onClick={onClose} aria-label={t('common.close')}>
           ×
         </button>
       </div>
       <div className="minigame-body">
         <div className="mg-stage-bar">
-          <span className="label">{stage.title}</span>
+          <span className="label">{t(`mg.bin.stage${stageIdx + 1}`, undefined, stage.title)}</span>
           <div className="mg-dots" aria-hidden="true">
             {BINARY_STAGES.map((_, i) => (
               <span
@@ -142,9 +142,7 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
         <div
           className={`minigame-guide ${feedback.tone === 'good' ? 'is-done' : feedback.tone === 'warn' ? 'is-warn' : ''}`}
         >
-          <span className="guide-badge">
-            {feedback.tone === 'good' ? 'DECODED' : feedback.tone === 'warn' ? 'MISMATCH' : 'ENCODE'}
-          </span>
+          <span className="guide-badge">{t(`mg.bin.badge.${feedback.tone}`)}</span>
           <span>{feedback.text}</span>
         </div>
 
@@ -152,15 +150,15 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
         <div className="bin-panel">
           <div className="bin-readouts">
             <div className="bin-meter-box">
-              <small>TARGET FREQUENCY</small>
+              <small>{t('mg.bin.targetFreq')}</small>
               <strong className="bin-target-num">{stage.target}</strong>
             </div>
             <div className="bin-meter-box">
-              <small>YOUR SIGNAL</small>
+              <small>{t('mg.bin.yourSignal')}</small>
               <strong className={`bin-cur-num ${sum === stage.target ? 'is-match' : ''}`}>{sum}</strong>
             </div>
             <div className="bin-meter-box">
-              <small>BINARY CODE</small>
+              <small>{t('mg.bin.binaryCode')}</small>
               <code className="bin-code">{binaryStr}</code>
             </div>
           </div>
@@ -172,7 +170,7 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
           </div>
 
           {/* Interactive Bit Switches */}
-          <div className="bin-switches" role="group" aria-label="Binary bit switches">
+          <div className="bin-switches" role="group" aria-label={t('mg.bin.switchesAria')}>
             {stage.weights.map((w, i) => {
               const on = bits[i] === 1;
               return (
@@ -204,7 +202,7 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
 
         {showHint && (
           <div className="minigame-hint">
-            <b>Hint:</b> {stage.hint}
+            <b>{t('mg.hintLabel')}</b> {t(`mg.bin.hint${stageIdx + 1}`, undefined, stage.hint)}
           </div>
         )}
 
@@ -216,15 +214,15 @@ function BinaryEncoderMiniGame({ onFinish, onClose }: { onFinish: () => void; on
               play('click');
             }}
           >
-            {showHint ? 'Hide hint' : 'Need a hint?'}
+            {showHint ? t('mg.hideHint') : t('mg.needHint')}
           </button>
           {!unlocked ? (
             <button className="kit kit-teal" onClick={transmit}>
-              Transmit Code
+              {t('mg.bin.transmit')}
             </button>
           ) : (
             <button className="kit kit-amber kit-lg" onClick={onFinish}>
-              Boot Central Hub
+              {t('mg.bin.bootHub')}
             </button>
           )}
         </div>
@@ -280,6 +278,7 @@ const LOGIC_STAGES: LogicStage[] = [
 ];
 
 function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClose: () => void }) {
+  const { t } = useI18n();
   const [stageIdx, setStageIdx] = useState(0);
   const stage = LOGIC_STAGES[stageIdx];
   const [slot1, setSlot1] = useState<GateKind | null>(null);
@@ -325,14 +324,14 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
     <>
       <div className="minigame-head">
         <Icon name="power" size={26} />
-        <h2>Generator · Logic Gates Circuit</h2>
-        <button className="kit-sq kit-cream" onClick={onClose} aria-label="Close">
+        <h2>{t('mg.logic.title')}</h2>
+        <button className="kit-sq kit-cream" onClick={onClose} aria-label={t('common.close')}>
           ×
         </button>
       </div>
       <div className="minigame-body">
         <div className="mg-stage-bar">
-          <span className="label">{stage.title}</span>
+          <span className="label">{t(`mg.logic.stage${stageIdx + 1}`, undefined, stage.title)}</span>
           <div className="mg-dots" aria-hidden="true">
             {LOGIC_STAGES.map((_, i) => (
               <span
@@ -344,19 +343,17 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
         </div>
 
         <div className={`minigame-guide ${stageWon || solvedAll ? 'is-done' : ''}`}>
-          <span className="guide-badge">{solvedAll ? '60 kW' : stageWon ? 'POWERED' : 'REPAIR'}</span>
+          <span className="guide-badge">
+            {solvedAll ? '60 kW' : stageWon ? t('mg.logic.badge.powered') : t('mg.logic.badge.repair')}
+          </span>
           <span>
-            {solvedAll
-              ? 'All logic circuits repaired! The Generator is ready to power the whole valley.'
-              : stageWon
-                ? 'Both power coils are receiving 1! Press the button below to continue.'
-                : 'Select a broken chip slot (Slot 1 or Slot 2) and install the right Logic Gate chip so BOTH Coils receive 1.'}
+            {solvedAll ? t('mg.logic.done') : stageWon ? t('mg.logic.stageWon') : t('mg.logic.prompt')}
           </span>
         </div>
 
         {/* Real SVG PCB Circuit Board */}
         <div className="pcb-wrap">
-          <svg className="pcb-svg" viewBox="0 0 600 220" role="img" aria-label="Generator logic gate circuit">
+          <svg className="pcb-svg" viewBox="0 0 600 220" role="img" aria-label={t('mg.logic.pcbAria')}>
             {/* Input wires: A -> Slot 1 top, B -> Slot 1 bottom */}
             <path d="M 68 48 H 148 V 56 H 178" className={`pcb-wire ${A ? 'is-hot' : ''}`} />
             <path d="M 68 112 H 126 V 82 H 178" className={`pcb-wire ${B ? 'is-hot' : ''}`} />
@@ -466,7 +463,7 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
         {/* Chip Tray + Mini Legend */}
         <div className="chip-tray">
           <div className="chip-tray-head">
-            <span className="label">Install into Slot {activeSlot}:</span>
+            <span className="label">{t('mg.logic.installInto', { slot: activeSlot })}</span>
             <div className="chip-buttons">
               {stage.chips.map((g) => (
                 <button
@@ -482,19 +479,19 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
           </div>
           <div className="gate-legend">
             <span>
-              <b>AND</b>: 1 only if both are 1
+              <b>AND</b>: {t('mg.logic.andDesc')}
             </span>
             <span>
-              <b>OR</b>: 1 if either is 1
+              <b>OR</b>: {t('mg.logic.orDesc')}
             </span>
             {stage.chips.includes('XOR') && (
               <span>
-                <b>XOR</b>: 1 if inputs are different
+                <b>XOR</b>: {t('mg.logic.xorDesc')}
               </span>
             )}
             {stage.useNot && (
               <span>
-                <b>NOT</b>: flips 0 ↔ 1
+                <b>NOT</b>: {t('mg.logic.notDesc')}
               </span>
             )}
           </div>
@@ -502,7 +499,7 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
 
         {showHint && (
           <div className="minigame-hint">
-            <b>Hint:</b> {stage.hint}
+            <b>{t('mg.hintLabel')}</b> {t(`mg.logic.hint${stageIdx + 1}`, undefined, stage.hint)}
           </div>
         )}
 
@@ -514,15 +511,15 @@ function LogicGatesMiniGame({ onFinish, onClose }: { onFinish: () => void; onClo
               play('click');
             }}
           >
-            {showHint ? 'Hide hint' : 'Need a hint?'}
+            {showHint ? t('mg.hideHint') : t('mg.needHint')}
           </button>
           {!solvedAll ? (
             <button className="kit kit-teal" disabled={!stageWon} onClick={advance}>
-              {stageIdx + 1 < LOGIC_STAGES.length ? 'Next Circuit →' : 'Lock Circuit'}
+              {stageIdx + 1 < LOGIC_STAGES.length ? t('mg.logic.nextCircuit') : t('mg.logic.lockCircuit')}
             </button>
           ) : (
             <button className="kit kit-amber kit-lg" onClick={onFinish}>
-              Start Generator (60 kW)
+              {t('mg.logic.startGen')}
             </button>
           )}
         </div>
@@ -568,6 +565,7 @@ function RadioDecoderMiniGame({
   onFinish: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const nums = toReversedNumbers(signal.first);
   const cipher = shiftText(signal.second, -signal.shift);
   const [stage, setStage] = useState<0 | 1 | 2>(0);
@@ -575,10 +573,10 @@ function RadioDecoderMiniGame({
   const [shift, setShift] = useState(0);
   const [misses, setMisses] = useState(0);
   const [showHint, setShowHint] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'info' | 'warn' | 'good'; text: string }>({
+  const [feedback, setFeedback] = useState<{ tone: 'info' | 'warn' | 'good'; text: string }>(() => ({
     tone: 'info',
-    text: `Stage 1: numbers came in. In this code A=1, B=2 … Z=26. Turn ${nums.join(' · ')} into letters.`,
-  });
+    text: t('mg.radio.init', { nums: nums.join(' · ') }),
+  }));
 
   const decodedCaesar = shiftText(cipher, shift);
 
@@ -590,14 +588,14 @@ function RadioDecoderMiniGame({
       setShowHint(false);
       setFeedback({
         tone: 'good',
-        text: `"${signal.first}"! Stage 2: the next word is shifted. Turn the wheel until it becomes a real word.`,
+        text: t('mg.radio.s1Good', { word: signal.first }),
       });
     } else {
       play('error');
       setMisses((m) => m + 1);
       setFeedback({
         tone: 'warn',
-        text: `Not quite ("${word.trim().toUpperCase() || 'empty'}"). Look up each number in the buttons below (1=A … 26=Z).`,
+        text: t('mg.radio.s1Warn', { word: word.trim().toUpperCase() || t('mg.radio.emptyWord') }),
       });
     }
   };
@@ -609,14 +607,18 @@ function RadioDecoderMiniGame({
       setShowHint(false);
       setFeedback({
         tone: 'good',
-        text: `Shift ${signal.shift} → ${signal.second}! A ${signal.profession} is out there. Guide them in.`,
+        text: t('mg.radio.s2Good', {
+          shift: signal.shift,
+          word: signal.second,
+          prof: t(`profession.${signal.profession}`, undefined, signal.profession),
+        }),
       });
     } else {
       play('error');
       setMisses((m) => m + 1);
       setFeedback({
         tone: 'warn',
-        text: `"${decodedCaesar}" is still scrambled. Keep turning until it reads as a job (who is coming?).`,
+        text: t('mg.radio.s2Warn', { word: decodedCaesar }),
       });
     }
   };
@@ -624,31 +626,30 @@ function RadioDecoderMiniGame({
   const hintText =
     stage === 0
       ? misses >= SHOW_ANSWER_AFTER
-        ? `Answer: ${nums.map((n) => `${n}=${ALPHABET[n - 1]}`).join(', ')} → ${signal.first}.`
-        : 'Each number is one letter. Count from A: 1=A, 2=B, 3=C… Click the matching buttons in order.'
+        ? t('mg.radio.hint1Ans', {
+            pairs: nums.map((n) => `${n}=${ALPHABET[n - 1]}`).join(', '),
+            word: signal.first,
+          })
+        : t('mg.radio.hint1')
       : stage === 1
         ? misses >= SHOW_ANSWER_AFTER
-          ? `Answer: shift ${signal.shift} → ${signal.second}.`
-          : 'Every letter moved by the same amount. Try +1 again and again and watch the decoded text.'
-        : 'Press the button to guide the survivor. They walk in at dawn.';
+          ? t('mg.radio.hint2Ans', { shift: signal.shift, word: signal.second })
+          : t('mg.radio.hint2')
+        : t('mg.radio.hint3');
 
   return (
     <>
       <div className="minigame-head">
         <Icon name="target" size={26} />
-        <h2>Comm Tower · Night Radio Decoder</h2>
-        <button className="kit-sq kit-cream" onClick={onClose} aria-label="Close">
+        <h2>{t('mg.radio.title')}</h2>
+        <button className="kit-sq kit-cream" onClick={onClose} aria-label={t('common.close')}>
           ×
         </button>
       </div>
       <div className="minigame-body">
         <div className="mg-stage-bar">
           <span className="label">
-            {stage === 0
-              ? 'Stage 1 of 3 · Numbers → Letters (A=1 … Z=26)'
-              : stage === 1
-                ? 'Stage 2 of 3 · Shifted Letters'
-                : 'Stage 3 of 3 · Who is coming'}
+            {stage === 0 ? t('mg.radio.stage1') : stage === 1 ? t('mg.radio.stage2') : t('mg.radio.stage3')}
           </span>
           <div className="mg-dots" aria-hidden="true">
             {[0, 1, 2].map((i) => (
@@ -660,9 +661,7 @@ function RadioDecoderMiniGame({
         <div
           className={`minigame-guide ${feedback.tone === 'good' ? 'is-done' : feedback.tone === 'warn' ? 'is-warn' : ''}`}
         >
-          <span className="guide-badge">
-            {feedback.tone === 'good' ? 'DECODED' : feedback.tone === 'warn' ? 'STATIC' : 'SIGNAL'}
-          </span>
+          <span className="guide-badge">{t(`mg.radio.badge.${feedback.tone}`)}</span>
           <span>{feedback.text}</span>
         </div>
 
@@ -670,17 +669,17 @@ function RadioDecoderMiniGame({
           <div className="bin-panel">
             <div className="bin-readouts">
               <div className="bin-meter-box">
-                <small>INCOMING NUMBERS</small>
+                <small>{t('mg.radio.incomingNums')}</small>
                 <strong className="bin-target-num">{nums.join(' · ')}</strong>
               </div>
               <div className="bin-meter-box">
-                <small>YOUR DECODED WORD</small>
+                <small>{t('mg.radio.yourWord')}</small>
                 <input
                   type="text"
                   maxLength={signal.first.length + 2}
                   value={word}
                   onChange={(e) => setWord(e.target.value.toUpperCase())}
-                  placeholder={`Type ${signal.first.length} letters…`}
+                  placeholder={t('mg.radio.typeLetters', { len: signal.first.length })}
                   className="radio-word-input"
                 />
               </div>
@@ -717,15 +716,15 @@ function RadioDecoderMiniGame({
           <div className="bin-panel">
             <div className="bin-readouts">
               <div className="bin-meter-box">
-                <small>SHIFTED SIGNAL</small>
+                <small>{t('mg.radio.shiftedSignal')}</small>
                 <strong className="bin-target-num">{cipher}</strong>
               </div>
               <div className="bin-meter-box">
-                <small>SHIFT</small>
+                <small>{t('mg.radio.shift')}</small>
                 <strong className="bin-cur-num">{shift}</strong>
               </div>
               <div className="bin-meter-box">
-                <small>DECODED TEXT</small>
+                <small>{t('mg.radio.decodedText')}</small>
                 <code className="bin-code">{decodedCaesar}</code>
               </div>
             </div>
@@ -765,14 +764,14 @@ function RadioDecoderMiniGame({
           <div className="bin-panel">
             <div className="bin-readouts">
               <div className="bin-meter-box">
-                <small>FULL MESSAGE</small>
+                <small>{t('mg.radio.fullMessage')}</small>
                 <strong className="bin-cur-num is-match">
                   {signal.first} · {signal.second}
                 </strong>
               </div>
               <div className="bin-meter-box">
-                <small>ARRIVES</small>
-                <code className="bin-code">AT DAWN · VALLEY ROAD</code>
+                <small>{t('mg.radio.arrives')}</small>
+                <code className="bin-code">{t('mg.radio.arrivesVal')}</code>
               </div>
             </div>
           </div>
@@ -780,7 +779,7 @@ function RadioDecoderMiniGame({
 
         {showHint && (
           <div className="minigame-hint">
-            <b>Hint:</b> {hintText}
+            <b>{t('mg.hintLabel')}</b> {hintText}
           </div>
         )}
 
@@ -792,19 +791,19 @@ function RadioDecoderMiniGame({
               play('click');
             }}
           >
-            {showHint ? 'Hide hint' : 'Need a hint?'}
+            {showHint ? t('mg.hideHint') : t('mg.needHint')}
           </button>
           {stage === 0 ? (
             <button className="kit kit-teal" onClick={checkStage1}>
-              Decode Word
+              {t('mg.radio.decodeWord')}
             </button>
           ) : stage === 1 ? (
             <button className="kit kit-teal" onClick={checkStage2}>
-              Lock Shift
+              {t('mg.radio.lockShift')}
             </button>
           ) : (
             <button className="kit kit-amber kit-lg" onClick={onFinish}>
-              Guide Survivor to Camp
+              {t('mg.radio.guideSurvivor')}
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import type { BuildingType } from '../../sim/defs';
 import { BUILDING_ICON } from '../iconMaps';
 import { Icon } from '../Icons';
@@ -15,18 +16,22 @@ export function RecipeStrip({
   missing?: string[];
   showTag?: boolean;
 }) {
+  const { t } = useI18n();
   const r = recipeFor(type);
   const ico = size === 'sm' ? 16 : 22;
-  const chip = (it: RecipeItem, off = false) => (
-    <span key={it.label} className={`rcp-chip ${off ? 'is-off' : ''}`} title={it.label}>
-      <Icon name={it.icon} size={ico} />
-      {it.n && <b>{it.n}</b>}
-      {(size === 'md' || !it.n) && <small>{it.label}</small>}
-    </span>
-  );
+  const chip = (it: RecipeItem, off = false) => {
+    const label = t(`recipe.item.${it.label}`, undefined, it.label);
+    return (
+      <span key={it.label} className={`rcp-chip ${off ? 'is-off' : ''}`} title={label}>
+        <Icon name={it.icon} size={ico} />
+        {it.n && <b>{it.n}</b>}
+        {(size === 'md' || !it.n) && <small>{label}</small>}
+      </span>
+    );
+  };
   return (
     <div className={`rcp rcp-${size}`}>
-      {showTag && <span className="rcp-tag">{r.tag}</span>}
+      {showTag && <span className="rcp-tag">{t(`recipe.tag.${type}`, undefined, r.tag)}</span>}
       <div className="rcp-row">
         {r.inputs.length > 0 && (
           <>

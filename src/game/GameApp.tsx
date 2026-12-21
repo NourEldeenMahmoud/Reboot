@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getLocaleOption, useI18n } from './i18n';
 import { assistantEnabled, getAssistantBridge } from './assistant/assistantBridge';
 import { play, setVolume } from './audio/sfx';
 import { addPlaySeconds } from './report/learningJournal';
@@ -56,6 +57,9 @@ export function GameApp() {
 
   useEffect(() => {
     const root = document.documentElement;
+    const localeOpt = getLocaleOption(settings.locale);
+    root.lang = localeOpt.htmlLang;
+    root.classList.toggle('is-rtl', localeOpt.dir === 'rtl');
     root.style.setProperty('--ui-scale', String(settings.textScale));
     root.classList.toggle('easy-read', settings.dyslexicFont);
     root.classList.toggle('reduced-motion', settings.reducedMotion);
@@ -87,6 +91,7 @@ export function GameApp() {
 }
 
 function GameHud({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const panel = useGame((s) => s.panel);
   const terminal = useGame((s) => s.terminalMachineId || s.terminalBuildingId || s.ordersOpen);
   const placing = useGame((s) => s.placing);
@@ -137,14 +142,16 @@ function GameHud({ world }: { world: GameWorld }) {
         <div className={`placing-hint ${placingCheck && !placingCheck.ok ? 'is-bad' : ''}`}>
           <span className="placing-line">
             <b>
-              {placing.moveId ? 'Move ' : 'Place '}
-              {BUILDING_DEFS[placing.type].label}
+              {t(placing.moveId ? 'game.movePrefix' : 'game.placePrefix', {
+                label: t(`building.${placing.type}.label`, undefined, BUILDING_DEFS[placing.type].label),
+              })}
             </b>{' '}
             {placingCheck && !placingCheck.ok ? (
               <>· {placingCheck.reason}</>
             ) : (
               <>
-                · click flat ground · <kbd>R</kbd> rotate · <kbd>Esc</kbd> cancel
+                · {t('game.placeHintClick')} · <kbd>R</kbd> {t('game.placeHintRotate')} · <kbd>Esc</kbd>{' '}
+                {t('game.placeHintCancel')}
               </>
             )}
           </span>
@@ -160,9 +167,9 @@ function GameHud({ world }: { world: GameWorld }) {
             useGame.getState().bump();
             play('click');
           }}
-          title="Click or press Space to resume"
+          title={t('game.pausedTitle')}
         >
-          Paused · Click to Resume
+          {t('game.pausedChip')}
         </button>
       )}
       <CommandBar world={world} />

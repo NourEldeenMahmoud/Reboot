@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { castName, interpolateHero } from '../../assistant/profile';
 import { voiceIdForText } from '../../audio/hubVoice';
+import { translateMessage, useLocale } from '../../i18n';
 import { play } from '../../audio/sfx';
 import { useHubSpeech } from '../../audio/useHubSpeech';
 import { CAST } from '../../content/cast';
@@ -1542,6 +1543,7 @@ export function CommandBar({ world }: { world: GameWorld }) {
 // ───────────────────────────── Toasts, banner, speech, letterbox ─────────────────────────────
 
 export function Toasts() {
+  useLocale();
   const toasts = useGame((s) => s.toasts);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -1554,7 +1556,7 @@ export function Toasts() {
     <div className="toasts" role="log" aria-live="polite">
       {live.map((t) => (
         <div key={t.id} className={`toast toast-${t.tone}`}>
-          {t.text}
+          {translateMessage(t.text, t.key, t.vars)}
         </div>
       ))}
     </div>
@@ -1585,6 +1587,7 @@ export function StoryVoice({ world }: { world: GameWorld }) {
 
 /** Speech: shown once at chapter start, closed only via its explicit button. */
 export function SpeechCard({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const briefOpen = useGame((s) => s.briefOpen);
   const onboardingOpen = useGame((s) => s.onboardingOpen);
@@ -1606,7 +1609,7 @@ export function SpeechCard({ world }: { world: GameWorld }) {
       <Badge speaker={line.speaker} />
       <span className="speech-body">
         <b style={{ color: `var(--ui-${c.color === 'cyan' ? 'blue' : c.color})` }}>{speakerLabel}</b>
-        <span>{interpolateHero(line.text, profile)}</span>
+        <span>{interpolateHero(translateMessage(line.text, line.key, line.vars), profile)}</span>
       </span>
       <button
         type="button"

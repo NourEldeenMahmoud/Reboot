@@ -155,7 +155,7 @@ export function handleGameEvents(world: GameWorld, events: GameEvent[]): void {
         useGame.setState({ minigame: e.kind });
         break;
       case 'toast':
-        st.toast(e.text, e.tone);
+        st.toast(e.text, e.tone, e.key, e.vars);
         break;
       case 'say':
         play('dialogue');

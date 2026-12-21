@@ -1,0 +1,51 @@
+# متابعة تنفيذ الـ Localization — المرحلة 1
+
+## اللي اتعمل (المرحلة 1)
+
+1. **نظام الترجمة (`src/game/i18n/`)**:
+   - `types.ts` و`index.ts` للغتين فقط: `en` و`ar-EG`، والافتراضي دايماً `en` (مفيش كشف تلقائي للغة المتصفح، و`isValidLocale('ar') === false`).
+   - قواميس `en` و`ar-EG` (`ui.ts` + `content.ts`) متسجّلين، وملفات الفصحى (`locales/ar.ts` و`locales/ar/*`) موجودة كملفات مصدر فقط من غير تسجيل أو استيراد.
+   - قواميس `missions.ts` و`library.ts` اتسابت بره القواميس المسجّلة عشان أرقام الشباتر القديمة (11 شابتر مقابل 9 حالياً)؛ واتنقلت مفاتيح `codeExplainer.line.*` جوه `content.ts`.
+   - دالة مساعدة `translateMessage` و`resolveI18nVars` لترجمة رسائل المحاكاة في الواجهة.
+
+2. **الـ store و`GameApp` والملف الشخصي والمحاكاة**:
+   - `src/game/store.ts`: `settings.locale` مع تحميل آمن للإعدادات القديمة ورفض أي لغة غير صالحة (بما فيها `ar`).
+   - `src/game/GameApp.tsx`: تحديث `lang` وكلاس `is-rtl` على `<html>` في `ar-EG` فقط مع ثبات `dir="ltr"`، وبقاء `<html>` كما هو بالظبط في الإنجليزي، مع ترجمة شريط البناء وزر الإيقاف المؤقت.
+   - `src/game/assistant/profile.ts`: ترجمة `castName`.
+   - `src/game/sim/types.ts` و`src/game/sim/world.ts` و`src/game/events.ts`: المحاكاة بقت 100% مستقلة عن اللغة — بتحتفظ بالنص الإنجليزي زي ما هو وتبعت `key` و`vars` اختيارية للـ toasts والـ `DialogueLine`، و`Hud.tsx` (`Toasts` و`SpeechCard`) بتترجمهم وقت العرض مع الحفاظ على البحث الصوتي بالنص الإنجليزي (`voiceIdForText`).
+
+3. **ملفات الواجهة الـ 11**:
+   - `hud/FilmOverlay.tsx` (مع الحفاظ على `voiceIdForText` بالإنجليزي)
+   - `hud/LogConsole.tsx`
+   - `hud/Onboarding.tsx`
+   - `panels/MiniGame.tsx` (تحديث شفرة الراديو `A=1…Z=26` لتطابق الكود الحالي)
+   - `panels/RecipeStrip.tsx`
+   - `panels/Replay.tsx`
+   - `report/ReportPanel.tsx` (تحديث نص الألواح الشمسية `+25 kW by day` وحفظ `title` وDOM الإنجليزي)
+   - `editors/Toolbox.tsx`
+   - `terminals/buildingInfo.ts`
+   - `editors/codeExplainer.ts`
+   - `concepts/lessons.ts`
+
+4. **الاختبارات**:
+   - `tests/unit/i18n.test.ts` (تطابق المفاتيح والـ placeholders بين `en` و`ar-EG`، صيغ الجمع، الافتراضي إنجليزي، رفض `ar`، حفظ الإعدادات).
+   - `tests/unit/i18n-english-lock.test.ts` (قفل النصوص الإنجليزية ضد `9e11cc5` في `codeExplainer` و`lessons` و`buildingInfo` و`world.ts` toasts، مع التأكد من تبديل اللغة ديناميكياً).
+
+## اللي لسه ما اتعملش (المراحل الجاية)
+
+- **المرحلة 2**: الشاشات الكبيرة (`Hud`, `Panels`, `TitleScreen` بدون الكريدتس, `Terminal`, `BuildingTerminal`, `OrdersTerminal`, `BuildingCard`, `WorldLabels`, `LearnedPopup`, `CardEditor`, `ConceptDiagram`, `ParentReportModal`, `AssistantPanel`) وبناء قواميس المهمات والمكتبة على الـ 9 شباتر الحاليين.
+- **المرحلة 3**: الجديد (`Blocks`, `Guided`, `cartPrediction`, `ConceptCard`, طلبات السكان من `workOrderCatalog.ts`).
+- **المرحلة 4**: `src/game/ui/styles/rtl.css` وخط Cairo المحلي.
+- **المرحلة 5**: لغة ردود الـ HUB وتشغيل كليبات الصوت العربي، ثم إظهار زرار اختيار اللغة في الإعدادات.
+
+## قرارات المرحلة 1
+
+- **عدم تعديل أي CSS أو `game.html` أو الكريدتس**، وعدم إضافة `dir="ltr"` أو كلاس `num-ltr` في الـ JSX عشان الـ DOM يفضل مطابق 100% في الإنجليزي.
+- **تعديل القاموس الإنجليزي ليتبع كودنا الحالي** (مثل `A=1…Z=26` في `MiniGame.tsx`، و`Paused · Click to Resume` في `GameApp.tsx`، و`+25 kW by day` في `ReportPanel.tsx`) وإعادة ترجمة المقابل المصري.
+- **إضافة مفاتيح `*Key`** في `vars` الخاصة بـ `world.ts` (مثل `labelKey` و`resourceKey` و`professionKey`) عشان المحاكاة تفضل خالية تماماً من أي استيراد لـ `i18n`.
+
+## مراجعة المرحلة 1
+
+- اتقارن الـ HTML بتاع 886 لقطة من اللوحات (كل الشباتر، وبروفايل طفل ومبرمج) بين `9e11cc5` والكود الجديد: الإنجليزي متطابق كله، وتركيب الصفحة في العربي هو نفسه.
+- المقارنة لقت نصوص إنجليزي اتغيرت في التقرير (زي `Vehicle Garage` بدل `Garage`). السبب إن قاموس `en` القديم كان بيغلب نص الكود. دلوقتي `t()` بتدي الأولوية للنص اللي في الكود.
+- `tests/unit/i18n-source-sync.test.ts` بيقع لو نص في الكود اتغير والقاموس لأ، عشان الترجمة تتراجع.

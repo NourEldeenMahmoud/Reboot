@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { play } from '../../audio/sfx';
+import { useI18n } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { Icon } from '../Icons';
@@ -11,6 +12,7 @@ type LogFilter = 'all' | 'machine' | 'building' | 'error';
  * from every running machine and programmable building in the valley.
  */
 export function LogConsole({ world }: { world: GameWorld }) {
+  const { t } = useI18n();
   const open = useGame((s) => s.consoleOpen);
   useGame((s) => s.version);
   const [filter, setFilter] = useState<LogFilter>('all');
@@ -37,22 +39,15 @@ export function LogConsole({ world }: { world: GameWorld }) {
   if (!open) return null;
 
   return (
-    <aside className="log-console" role="log" aria-label="System Log Console">
+    <aside className="log-console" role="log" aria-label={t('logConsole.aria')}>
       <header className="log-head">
         <div className="log-title">
           <Icon name="text" size={16} />
-          <b>Log Console</b>
+          <b>{t('logConsole.title')}</b>
           <small>{world.logs.length}</small>
         </div>
         <div className="log-filters" role="tablist">
-          {(
-            [
-              ['all', 'All'],
-              ['machine', 'Trucks'],
-              ['building', 'Buildings'],
-              ['error', 'Errors'],
-            ] as const
-          ).map(([id, label]) => (
+          {(['all', 'machine', 'building', 'error'] as const).map((id) => (
             <button
               key={id}
               type="button"
@@ -62,7 +57,7 @@ export function LogConsole({ world }: { world: GameWorld }) {
                 play('click');
               }}
             >
-              {label}
+              {t(`logConsole.filter.${id}`)}
             </button>
           ))}
         </div>
@@ -75,7 +70,7 @@ export function LogConsole({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Clear
+          {t('logConsole.clear')}
         </button>
         <button
           type="button"
@@ -84,8 +79,8 @@ export function LogConsole({ world }: { world: GameWorld }) {
             useGame.setState({ consoleOpen: false });
             play('click');
           }}
-          aria-label="Close Log Console"
-          title="Close (K)"
+          aria-label={t('logConsole.closeAria')}
+          title={t('logConsole.closeTitle')}
         >
           <Icon name="close" size={14} />
         </button>
@@ -94,8 +89,8 @@ export function LogConsole({ world }: { world: GameWorld }) {
       <div className="log-body" ref={listRef}>
         {entries.length === 0 ? (
           <div className="log-empty">
-            No logs yet. Use <code>say &quot;...&quot;</code> or <code>print &quot;...&quot;</code> in any
-            truck or building script to stream live output here.
+            {t('logConsole.emptyPre')} <code>say &quot;...&quot;</code> {t('logConsole.emptyOr')}{' '}
+            <code>print &quot;...&quot;</code> {t('logConsole.emptyPost')}
           </div>
         ) : (
           entries.map((e) => (
