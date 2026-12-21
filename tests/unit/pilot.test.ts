@@ -33,7 +33,7 @@ import {
   swapSteps,
   wrapInForEach,
   wrapInTry,
-} from '../../src/game/ui/pilot';
+} from '../../src/game/ui/editors/pilot';
 import { parseProgram } from '../../src/script';
 
 const p = (

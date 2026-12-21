@@ -20,27 +20,27 @@ import {
   StoryVoice,
   Toasts,
   TopBar,
-} from './ui/Hud';
-import { BuildMenu, LibraryPanel, PauseMenu, ProgramsPanel, SettingsPanel } from './ui/Panels';
-import { BuildingCard } from './ui/BuildingCard';
-import { RecipeStrip } from './ui/RecipeStrip';
-import { LogConsole } from './ui/LogConsole';
-import { AssistantPanel } from './ui/AssistantPanel';
-import { Onboarding } from './ui/Onboarding';
-import { FilmOverlay } from './ui/FilmOverlay';
-import { ReportPanel } from './ui/ReportPanel';
-import { ParentReportModal } from './ui/ParentReportModal';
-import { BuildingTerminal } from './ui/BuildingTerminal';
-import { OrdersTerminal } from './ui/OrdersTerminal';
-import { DiscoveryToast } from './ui/LearnedPopup';
-import { ConceptCard } from './ui/ConceptCard';
-import { MiniGameModal } from './ui/MiniGame';
-import { Terminal } from './ui/Terminal';
-import { AiTracePanel } from './ui/AiTracePanel';
+} from './ui/hud/Hud';
+import { BuildMenu, LibraryPanel, PauseMenu, ProgramsPanel, SettingsPanel } from './ui/panels/Panels';
+import { BuildingCard } from './ui/terminals/BuildingCard';
+import { RecipeStrip } from './ui/panels/RecipeStrip';
+import { LogConsole } from './ui/hud/LogConsole';
+import { AssistantPanel } from './ui/panels/AssistantPanel';
+import { Onboarding } from './ui/hud/Onboarding';
+import { FilmOverlay } from './ui/hud/FilmOverlay';
+import { ReportPanel } from './ui/report/ReportPanel';
+import { ParentReportModal } from './ui/report/ParentReportModal';
+import { BuildingTerminal } from './ui/terminals/BuildingTerminal';
+import { OrdersTerminal } from './ui/terminals/OrdersTerminal';
+import { DiscoveryToast } from './ui/hud/LearnedPopup';
+import { ConceptCard } from './ui/concepts/ConceptCard';
+import { MiniGameModal } from './ui/panels/MiniGame';
+import { Terminal } from './ui/terminals/Terminal';
+import { AiTracePanel } from './ui/panels/AiTracePanel';
 // BeforeAfterCard is now surfaced inside ConceptCard at chapter end.
-import { WorldLabels } from './ui/WorldLabels';
-import { TitleScreen } from './ui/TitleScreen';
-import './ui/game.css';
+import { WorldLabels } from './ui/hud/WorldLabels';
+import { TitleScreen } from './ui/panels/TitleScreen';
+import './ui/styles/game.css';
 
 preloadGameModels();
 

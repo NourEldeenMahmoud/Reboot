@@ -9,7 +9,7 @@ import {
   toolbox,
   writeProgram,
   writeStack,
-} from '../../src/game/ui/blockProgram';
+} from '../../src/game/ui/editors/blockProgram';
 
 it('round-trips the Cart-1 programs and nested control flow without dropping comments', () => {
   const programs = [

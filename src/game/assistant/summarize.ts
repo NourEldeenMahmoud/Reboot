@@ -1,5 +1,5 @@
-import { visibleEditor, instructions, lessonGoal } from '../ui/pilot';
-import { ordersGoal, ordersInstructions, visibleOrdersEditor } from '../ui/ordersProgram';
+import { visibleEditor, instructions, lessonGoal } from '../ui/editors/pilot';
+import { ordersGoal, ordersInstructions, visibleOrdersEditor } from '../ui/editors/ordersProgram';
 /**
  * Pure summarizers that convert live REBOOT game state into the compact JSON shapes
  * required by the AI assistant protocol (ai-server/app/protocol.py) and
@@ -13,7 +13,7 @@ import type { GameWorld } from '../sim/world';
 import type { Building } from '../sim/types';
 import { BUILDING_DEFS } from '../sim/defs';
 import { commandBarAvailability } from '../commandBar';
-import { TEXT_LESSONS } from '../ui/lessons';
+import { TEXT_LESSONS } from '../ui/concepts/lessons';
 
 export const visibleBuildingEditor = new WeakMap<GameWorld, { id: string; mode: 'Cards' | 'Code' }>();
 

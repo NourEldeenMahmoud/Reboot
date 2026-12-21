@@ -21,7 +21,7 @@ import { BUILDING_ALLOWED_COMMANDS } from '../../src/game/sim/buildingEval';
 import { BUILDING_DEFS } from '../../src/game/sim/defs';
 import { GameWorld } from '../../src/game/sim/world';
 import { buildTerrainOracle } from '../../src/game/terrain';
-import { buildBuildingIntro } from '../../src/game/ui/BuildingIntroCard';
+import { buildBuildingIntro } from '../../src/game/ui/terminals/BuildingIntroCard';
 
 describe('Part 3 work order catalog contract', () => {
   it('assigns exactly one mandatory work order to chapters 2..9 (none for Ch1) with full metadata', () => {

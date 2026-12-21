@@ -9,8 +9,8 @@ import { CampaignDirector, LESSON_PROGRAMS } from '../../src/game/content/missio
 import { editorPath, respond } from '../../src/game/learningPath';
 import { buildTerrainOracle } from '../../src/game/terrain';
 import { GameWorld, TICK_SECONDS } from '../../src/game/sim/world';
-import { cardsToSource, lineToCardIndex, sourceToCards } from '../../src/game/ui/cards';
-import { traceProgram } from '../../src/game/ui/replayTrace';
+import { cardsToSource, lineToCardIndex, sourceToCards } from '../../src/game/ui/editors/cards';
+import { traceProgram } from '../../src/game/ui/panels/replayTrace';
 import type { BuildingType } from '../../src/game/sim/defs';
 
 function setup() {
