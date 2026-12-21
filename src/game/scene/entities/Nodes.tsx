@@ -5,6 +5,7 @@ import { mergeInPlace } from '../mergedModel';
 import { getPaletteHex } from '../../../style/tokens';
 import { sampleWorldHeight } from '../../../world/mapTerrain';
 import type { ResourceNode } from '../../sim/types';
+import { buildLeftovers, buildWornGround } from '../meshes/salvageGround';
 import { ASSETS, clonePart, useModel } from '../models';
 
 /** Creates a rich, layered industrial scrap-salvage heap whose chunks vanish as it depletes. */
@@ -229,7 +230,9 @@ export function NodeView({
 }) {
   const res = useModel(ASSETS.props.resources);
 
-  const { pile, basePad } = useMemo(() => {
+  const y = sampleWorldHeight(n.x, n.z) + 0.02;
+
+  const { pile, ground, leftovers } = useMemo(() => {
     const group = new THREE.Group();
     let seed = Math.abs(n.x * 13.1 + n.z * 7.7) + 1;
     const rnd = () => {
@@ -244,18 +247,13 @@ export function NodeView({
     // because the pile hides them one by one as it is gathered.
     mergeInPlace(group, { outlineThickness: 0.06, shadowMinRadius: 0.2 }, (o) => o.parent === group);
 
-    // Grounded dirt/gravel footprint disc (stays subtly visible when pile is empty)
-    const padMat = new THREE.MeshStandardMaterial({
-      color: getPaletteHex('ground-dirt'),
-      roughness: 0.96,
-    });
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 0.1, 14), padMat);
-    pad.position.set(0, 0.04, 0);
-    pad.receiveShadow = true;
-    pad.raycast = () => undefined;
+    // Worn earth and a few leftovers keep the spot believable once the pile is used up.
+    const wornGround = buildWornGround(n.x, n.z, y, rnd);
+    const litter = buildLeftovers(n.kind, n.x, n.z, y, rnd);
+    mergeInPlace(litter, { outlineThickness: 0.02, shadowMinRadius: 0.2 });
 
-    return { pile: group, basePad: pad };
-  }, [n.kind, n.x, n.z, res.scene]);
+    return { pile: group, ground: wornGround, leftovers: litter };
+  }, [n.kind, n.x, n.z, y, res.scene]);
 
   useFrame(() => {
     const visible =
@@ -267,12 +265,13 @@ export function NodeView({
 
   return (
     <group
-      position={[n.x, sampleWorldHeight(n.x, n.z) + 0.02, n.z]}
+      position={[n.x, y, n.z]}
       onPointerDown={onPointerDown}
       onClick={onClick}
       onContextMenu={onContextMenu}
     >
-      <primitive object={basePad} />
+      <primitive object={ground} />
+      <primitive object={leftovers} />
       <primitive object={pile} />
       {/* Generous invisible hit area so piles are easy to click. */}
       <mesh position={[0, 0.8, 0]}>
