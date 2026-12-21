@@ -8,6 +8,8 @@ import { getPaletteHex } from '../../style/tokens';
 import { STYLE_TOKENS } from '../../style/tokens';
 import { RebootWorldMap, type GroundEvents } from '../../world/RebootWorldMap';
 import { play, updateAmbience } from '../audio/sfx';
+import { t } from '../i18n';
+import { translateSimText } from '../i18n/content';
 import { renderHour } from '../cinematic/runtime';
 import { handleGameEvents } from '../events';
 import { PROFESSION_TOOL } from '../sim/defs';
@@ -92,7 +94,7 @@ function SimDriver({ world }: { world: GameWorld }) {
           if (reason !== null) {
             acc.current = 0;
             useGame.setState({ skipTo: null });
-            if (reason) st.toast(reason, 'warn');
+            if (reason) st.toast(translateSimText(reason), 'warn');
             break;
           }
         }
@@ -310,7 +312,12 @@ export function GameCanvas({ world }: { world: GameWorld }) {
             if (st.placing.moveId) {
               const moved = world.moveBuilding(st.placing.moveId, x, z, st.placing.rot);
               if (!moved.ok) {
-                st.toast(moved.reason ?? "Can't move building here.", 'warn');
+                st.toast(
+                  moved.reason
+                    ? translateSimText(moved.reason)
+                    : t('scene.cantMoveHere', undefined, "Can't move building here."),
+                  'warn',
+                );
                 play('error');
               } else {
                 useGame.setState({ placing: null, selection: { kind: 'building', id: st.placing.moveId } });
@@ -321,7 +328,10 @@ export function GameCanvas({ world }: { world: GameWorld }) {
             const placed = world.placeConstruction(st.placing.type, x, z, st.placing.rot);
             if (!placed) {
               const why = world.canPlace(st.placing.type, x, z, st.placing.rot).reason;
-              st.toast(why ?? "Can't build here.", 'warn');
+              st.toast(
+                why ? translateSimText(why) : t('scene.cantBuildHere', undefined, "Can't build here."),
+                'warn',
+              );
               play('error');
             } else if (!e.nativeEvent.shiftKey) {
               useGame.setState({ placing: null, selection: { kind: 'building', id: placed.id } });

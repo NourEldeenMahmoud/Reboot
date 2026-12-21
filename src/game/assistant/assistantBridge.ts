@@ -6,6 +6,7 @@
 import { useGame } from '../store';
 import type { HelpClass } from '../learningPath';
 import { inferAssistantTopic, noteAssistantQuestion } from '../report/learningJournal';
+import { t } from '../i18n';
 import { getOrCreatePlayerId, toProtocolProfile, type LearnerProfile } from './profile';
 import { buildTurnContext, type AssistantGameState } from './summarize';
 import { executeAssistantTool } from './toolHandlers';
@@ -376,7 +377,10 @@ export class AssistantBridge {
         break;
       }
       case 'error': {
-        const text = typeof msg.message === 'string' ? msg.message : 'Assistant error.';
+        const text =
+          typeof msg.message === 'string'
+            ? msg.message
+            : t('assistant.genericError', undefined, 'Assistant error.');
         this.lastError = text;
         this.finishStreaming(true, text);
         this.notify();

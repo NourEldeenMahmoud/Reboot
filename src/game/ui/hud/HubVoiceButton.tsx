@@ -11,6 +11,7 @@ import { getChatVoice } from '../../assistant/live/chatVoice';
 import '../styles/hubCompanion.css';
 import { getHandsFreeVoice, type HandsFreePhase, type HandsFreeReason } from '../../assistant/live/handsFreeVoice';
 import { play } from '../../audio/sfx';
+import { t, useLocale } from '../../i18n';
 import { useGame } from '../../store';
 
 const ERROR_TEXT: Record<Exclude<HandsFreeReason, null>, { en: string; ar: string }> = {
@@ -76,6 +77,7 @@ export function HubVoiceButton({
   inTerminal: boolean;
   mood?: VoiceTone;
 }) {
+  useLocale();
   const controller = getHandsFreeVoice();
   const speaker = getChatVoice().speaker;
   const [talking, setTalking] = useState(speaker.speaking);
@@ -120,7 +122,7 @@ export function HubVoiceButton({
           <button
             type="button"
             className="hub-voice-error-close"
-            aria-label="Dismiss voice error"
+            aria-label={t('hubVoice.dismissErrorAria', undefined, 'Dismiss voice error')}
             onClick={() => controller.clearError()}
           >
             ✕
@@ -139,8 +141,16 @@ export function HubVoiceButton({
             type="button"
             data-testid="assistant-toggle"
             aria-expanded={open}
-            aria-label={connected ? 'Ask HUB (?)' : 'HUB Assistant offline'}
-            title={connected ? 'Ask HUB (?)' : 'Assistant offline — start local ai-server to chat'}
+            aria-label={
+              connected
+                ? t('assistant.askHubKey', undefined, 'Ask HUB (?)')
+                : t('assistant.offlineAria', undefined, 'HUB Assistant offline')
+            }
+            title={
+              connected
+                ? t('assistant.askHubKey', undefined, 'Ask HUB (?)')
+                : t('assistant.offlineTooltip', undefined, 'Assistant offline — start local ai-server to chat')
+            }
             disabled={!connected}
             onClick={() => {
               useGame.setState((s) => ({ assistantOpen: !s.assistantOpen }));
@@ -154,7 +164,12 @@ export function HubVoiceButton({
                 <span className="hub-voice-state-ar" lang="ar" dir="rtl">{label.ar}</span>
               </span>
             ) : (
-              <span className="hv-title">{connected ? 'Ask HUB' : 'HUB Offline'}{connected && <kbd>?</kbd>}</span>
+              <span className="hv-title">
+                {connected
+                  ? t('assistant.askHub', undefined, 'Ask HUB')
+                  : t('assistant.offlineShort', undefined, 'HUB Offline')}
+                {connected && <kbd>?</kbd>}
+              </span>
             )}
           </button>
           {snap.active ? (
@@ -162,8 +177,8 @@ export function HubVoiceButton({
               type="button"
               className="hub-voice-stop"
               data-testid="hub-voice-stop"
-              aria-label="Stop HUB voice mode / إيقاف الصوت"
-              title="Stop voice mode (release mic)"
+              aria-label={t('hubVoice.stopAria', undefined, 'Stop HUB voice mode / إيقاف الصوت')}
+              title={t('hubVoice.stopTitle', undefined, 'Stop voice mode (release mic)')}
               onClick={() => {
                 controller.stop();
                 play('click');
@@ -182,17 +197,17 @@ export function HubVoiceButton({
               aria-pressed={false}
               aria-label={
                 canStart
-                  ? 'Start hands-free HUB voice conversation / بدء محادثة صوتية'
+                  ? t('hubVoice.startAria', undefined, 'Start hands-free HUB voice conversation / بدء محادثة صوتية')
                   : !connected
-                    ? 'HUB voice offline'
-                    : 'Enable HUB mic and voice in Settings'
+                    ? t('hubVoice.offlineAria', undefined, 'HUB voice offline')
+                    : t('hubVoice.enableSettingsAria', undefined, 'Enable HUB mic and voice in Settings')
               }
               title={
                 canStart
-                  ? 'Hands-free voice conversation with HUB'
+                  ? t('hubVoice.startTitle', undefined, 'Hands-free voice conversation with HUB')
                   : !connected
-                    ? 'HUB Assistant is offline'
-                    : 'Enable HUB mic and voice in Settings'
+                    ? t('assistant.offlineTitle', undefined, 'HUB Assistant is offline')
+                    : t('hubVoice.enableSettingsAria', undefined, 'Enable HUB mic and voice in Settings')
               }
               onClick={() => {
                 play('click');

@@ -15,6 +15,7 @@ import { captureEvalSnapshot } from '../../assistant/toolHandlers';
 import { voiceIdForNudge } from '../../audio/hubVoice';
 import { play } from '../../audio/sfx';
 import { useHubSpeech } from '../../audio/useHubSpeech';
+import { t, useLocale } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { HubFace, HubVoiceButton } from '../hud/HubVoiceButton';
@@ -171,6 +172,7 @@ const MIC_ERRORS: Record<ListenFailure, string> = {
 };
 
 export function AssistantChatBody({ world, embedded = false }: { world: GameWorld; embedded?: boolean }) {
+  const uiLocale = useLocale();
   const bridge = getAssistantBridge();
   const snap = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
   const [input, setInput] = useState('');
@@ -302,7 +304,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     for (let i = snap.messages.length - 1; i >= 0; i--) {
       if (snap.messages[i].role === 'user') return hasArabic(snap.messages[i].text);
     }
-    return hasArabic(input);
+    return uiLocale === 'ar-EG' || hasArabic(input);
   })();
 
   const onQuickExplainMore = () => {
@@ -316,8 +318,10 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     return (
       <div className={`asst-embedded-offline ${embedded ? 'is-embedded' : ''}`}>
         <Badge speaker="hub" />
-        <strong>HUB Assistant is offline</strong>
-        <p className="muted">HUB is offline. Start the local AI server to chat with HUB here.</p>
+        <strong>{t('assistant.offlineTitle', undefined, 'HUB Assistant is offline')}</strong>
+        <p className="muted">
+          {t('assistant.offlineDesc', undefined, 'HUB is offline. Start the local AI server to chat with HUB here.')}
+        </p>
       </div>
     );
   }
@@ -326,20 +330,20 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
     <div className={embedded ? 'asst-embedded' : 'asst-body-wrap'}>
       {embedded && import.meta.env.DEV && (
         <div className="asst-embedded-bar">
-          <small className="muted">Ask in English</small>
+          <small className="muted">{t('assistant.langHint', undefined, 'Ask in English')}</small>
           <button
             type="button"
             className="kit kit-steel asst-head-btn"
             data-testid="assistant-snapshot"
-            title="Export eval snapshot JSON (dev only)"
+            title={t('assistant.snapTitle', undefined, 'Export eval snapshot JSON (dev only)')}
             onClick={() => downloadEvalSnapshot(world)}
           >
-            Snap
+            {t('assistant.snap', undefined, 'Snap')}
           </button>
         </div>
       )}
 
-      <div className="asst-quick" role="group" aria-label="Quick questions">
+      <div className="asst-quick" role="group" aria-label={t('assistant.quickAria', undefined, 'Quick questions')}>
         <button
           type="button"
           className="kit kit-cream asst-quick-btn"
@@ -347,7 +351,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           disabled={snap.streaming}
           onClick={() => send(lastUserArabic ? 'المفروض أعمل إيه دلوقتي؟' : 'What should I do right now?', 'what_now')}
         >
-          What now?
+          {t('assistant.whatNow', undefined, 'What now?')}
         </button>
         <button
           type="button"
@@ -356,7 +360,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           disabled={snap.streaming}
           onClick={onQuickExplainMore}
         >
-          Explain more
+          {t('assistant.explainMore', undefined, 'Explain more')}
         </button>
         <button
           type="button"
@@ -370,14 +374,18 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             )
           }
         >
-          Explain concept
+          {t('assistant.explainConcept', undefined, 'Explain concept')}
         </button>
       </div>
 
       <div className="asst-messages" ref={listRef} data-testid="assistant-messages">
         {snap.messages.length === 0 && (
           <p className="asst-empty muted">
-            Ask HUB what to do next, why a machine stopped, or how a coding concept works.
+            {t(
+              'assistant.empty',
+              undefined,
+              'Ask HUB what to do next, why a machine stopped, or how a coding concept works.',
+            )}
           </p>
         )}
         {snap.messages.map((m, idx) => {
@@ -414,19 +422,23 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
       )}
       {!listening && micEnabled && devices.length > 0 && (
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-          Mic
+          {t('assistant.micLabel', undefined, 'Mic')}
           <select style={{ minWidth: 0, flex: 1 }} value={deviceId} disabled={mic !== 'idle'}
             onChange={e => { setDeviceId(e.target.value); handsFree.setDeviceId(e.target.value); setMicError(null); }}>
-            <option value="">{devices.find(d => d.deviceId === 'default')?.label || 'System default'}</option>
+            <option value="">
+              {devices.find(d => d.deviceId === 'default')?.label || t('assistant.micDefault', undefined, 'System default')}
+            </option>
             {devices.filter(d => d.deviceId !== 'default').map((d, i) => (
-              <option key={d.deviceId} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || t('assistant.micIndexed', { n: i + 1 }, 'Mic {n}')}
+              </option>
             ))}
           </select>
         </label>
       )}
       {micError && (
         <div className="asst-error-bar" role="alert" data-testid="assistant-mic-error">
-          {MIC_ERRORS[micError]}
+          {t(`assistant.micError.${micError}`, undefined, MIC_ERRORS[micError])}
         </div>
       )}
 
@@ -437,7 +449,11 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
           className="asst-input"
           data-testid="assistant-input"
           dir="auto"
-          placeholder={listening ? 'Speak now…' : 'Ask HUB…'}
+          placeholder={
+            listening
+              ? t('assistant.speakNow', undefined, 'Speak now…')
+              : t('assistant.placeholder', undefined, 'Ask HUB…')
+          }
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={snap.streaming || mic !== 'idle'}
@@ -448,10 +464,10 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             type="button"
             className="kit kit-steel asst-send-btn"
             data-testid="assistant-hush"
-            title="Stop HUB talking"
+            title={t('assistant.hushTitle', undefined, 'Stop HUB talking')}
             onClick={() => getChatVoice().stop()}
           >
-            Hush
+            {t('assistant.hush', undefined, 'Hush')}
           </button>
         )}
         {micEnabled && (
@@ -462,15 +478,19 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             aria-pressed={mic === 'listening'}
             title={
               handsFreeSnap.active
-                ? 'Hands-free voice mode is active'
+                ? t('assistant.handsFreeActiveTitle', undefined, 'Hands-free voice mode is active')
                 : mic === 'listening'
-                  ? 'Done talking'
-                  : 'Talk to HUB'
+                  ? t('assistant.doneTalkingTitle', undefined, 'Done talking')
+                  : t('assistant.talkTitle', undefined, 'Talk to HUB')
             }
             disabled={handsFreeSnap.active || snap.streaming || mic === 'starting' || mic === 'finishing'}
             onClick={() => void onMic()}
           >
-            {mic === 'listening' ? 'Done' : mic === 'idle' ? 'Talk' : '…'}
+            {mic === 'listening'
+              ? t('common.done', undefined, 'Done')
+              : mic === 'idle'
+                ? t('assistant.talk', undefined, 'Talk')
+                : '…'}
           </button>
         )}
         {snap.streaming ? (
@@ -482,7 +502,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
               bridge.cancel();
             }}
           >
-            Stop
+            {t('assistant.stop', undefined, 'Stop')}
           </button>
         ) : (
           <button
@@ -491,7 +511,7 @@ export function AssistantChatBody({ world, embedded = false }: { world: GameWorl
             data-testid="assistant-send"
             disabled={!input.trim() || mic !== 'idle'}
           >
-            Send
+            {t('assistant.send', undefined, 'Send')}
           </button>
         )}
       </form>
@@ -584,6 +604,7 @@ function ProactiveNudgeBubble({
 }
 
 export function AssistantPanel({ world }: { world: GameWorld }) {
+  const uiLocale = useLocale();
   const bridge = getAssistantBridge();
   const coach = getProactiveCoach();
   const snap = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
@@ -688,7 +709,7 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
     for (let i = snap.messages.length - 1; i >= 0; i--) {
       if (snap.messages[i].role === 'user') return hasArabic(snap.messages[i].text);
     }
-    return hasArabic(profileName);
+    return uiLocale === 'ar-EG' || hasArabic(profileName);
   })();
 
   const nudgeEl =
@@ -730,28 +751,32 @@ export function AssistantPanel({ world }: { world: GameWorld }) {
       {!inTerminal && (
         <>
           {open && connected && (
-            <section className="asst-panel card" data-testid="assistant-panel" aria-label="HUB Assistant">
+            <section
+              className="asst-panel card"
+              data-testid="assistant-panel"
+              aria-label={t('assistant.title', undefined, 'HUB Assistant')}
+            >
               <header className="asst-head">
                 <Badge speaker="hub" small />
                 <div className="asst-head-title">
-                  <strong>HUB Assistant</strong>
-                  <small className="muted">Ask in English</small>
+                  <strong>{t('assistant.title', undefined, 'HUB Assistant')}</strong>
+                  <small className="muted">{t('assistant.langHint', undefined, 'Ask in English')}</small>
                 </div>
                 {import.meta.env.DEV && (
                   <button
                     type="button"
                     className="kit kit-steel asst-head-btn"
                     data-testid="assistant-snapshot"
-                    title="Export eval snapshot JSON (dev only)"
+                    title={t('assistant.snapTitle', undefined, 'Export eval snapshot JSON (dev only)')}
                     onClick={() => downloadEvalSnapshot(world)}
                   >
-                    Snap
+                    {t('assistant.snap', undefined, 'Snap')}
                   </button>
                 )}
                 <button
                   type="button"
                   className="kit kit-steel asst-head-btn"
-                  aria-label="Close assistant"
+                  aria-label={t('assistant.closeAria', undefined, 'Close assistant')}
                   onClick={() => {
                     useGame.setState({ assistantOpen: false });
                     play('click');

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { castName, interpolateHero } from '../../assistant/profile';
 import { voiceIdForText } from '../../audio/hubVoice';
-import { translateMessage, useLocale } from '../../i18n';
+import { t, tp, translateMessage, useLocale } from '../../i18n';
 import {
+  buildingTypeLabel,
   missionAct,
   missionBriefGoal,
   missionBriefLearn,
@@ -13,12 +14,16 @@ import {
   objectiveHint,
   objectiveHowTo,
   objectiveText,
+  professionLabel,
+  professionRoleDesc,
+  resourceLabel,
+  translateSimText,
 } from '../../i18n/content';
 import { play } from '../../audio/sfx';
 import { useHubSpeech } from '../../audio/useHubSpeech';
 import { CAST } from '../../content/cast';
 import { MISSIONS, type DirectorView, type HighlightId, type ObjectiveAction } from '../../content/missions';
-import { BALANCE, BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL, RESOURCES } from '../../sim/defs';
+import { BALANCE, BUILDING_DEFS, RESOURCES } from '../../sim/defs';
 import type { DialogueLine, EntityRef, Profession, SettlerJob } from '../../sim/types';
 import { GameWorld } from '../../sim/world';
 import { useGame, type Panel } from '../../store';
@@ -94,6 +99,7 @@ function foodDays(world: GameWorld): number | null {
  * and stops early when something important happens. Glows when the current step waits for that time.
  */
 function SkipTimeButton({ world }: { world: GameWorld }) {
+  useLocale();
   const skipTo = useGame((s) => s.skipTo);
   const director = useGame((s) => s.director);
   // Part 4: Hide time-skip buttons unless URL has ?trace (play-test / demo mode).
@@ -112,9 +118,9 @@ function SkipTimeButton({ world }: { world: GameWorld }) {
           useGame.setState({ skipTo: null });
           play('click');
         }}
-        title="Stop fast-forward"
+        title={t('hud.stopSkip', undefined, 'Stop fast-forward')}
       >
-        ⏩ {skipTo === 'night' ? '🌙' : '☀️'} <small>Stop</small>
+        ⏩ {skipTo === 'night' ? '🌙' : '☀️'} <small>{t('hud.stop', undefined, 'Stop')}</small>
       </button>
     );
   }
@@ -127,8 +133,16 @@ function SkipTimeButton({ world }: { world: GameWorld }) {
         useGame.setState({ skipTo: target });
         play('click');
       }}
-      title={night ? 'Skip to morning (the camp keeps working)' : 'Skip to night (the camp keeps working)'}
-      aria-label={night ? 'Skip to morning' : 'Skip to night'}
+      title={
+        night
+          ? t('hud.skipToMorning', undefined, 'Skip to morning (the camp keeps working)')
+          : t('hud.skipToNight', undefined, 'Skip to night (the camp keeps working)')
+      }
+      aria-label={
+        night
+          ? t('hud.skipToMorningAria', undefined, 'Skip to morning')
+          : t('hud.skipToNightAria', undefined, 'Skip to night')
+      }
     >
       ⏭ {night ? '☀️' : '🌙'}
     </button>
@@ -137,6 +151,7 @@ function SkipTimeButton({ world }: { world: GameWorld }) {
 
 /** Crew by fixed job with custom REBOOT role icons; a needed job with 0 crew turns red. Opens People panel. */
 function CrewChips({ world }: { world: GameWorld }) {
+  const locale = useLocale();
   const jobs: Profession[] = ['worker', 'engineer', 'farmer', 'scout', 'mechanic'];
   const working = world.settlers.filter((s) => s.canWork);
   if (working.length === 0) {
@@ -144,8 +159,12 @@ function CrewChips({ world }: { world: GameWorld }) {
       <Stat
         icon="people"
         value={world.settlers.length}
-        label="Crew"
-        title={`${world.settlers.length} settlers`}
+        label={t('hud.crew', undefined, 'Crew')}
+        title={
+          locale === 'en'
+            ? `${world.settlers.length} settlers`
+            : tp('hud.settlersCount', world.settlers.length)
+        }
       />
     );
   }
@@ -164,14 +183,18 @@ function CrewChips({ world }: { world: GameWorld }) {
       type="button"
       className={`stat crew-pill ${anyMissing ? 'is-warn' : ''}`}
       onClick={() => openPanel('report')}
-      title="Camp crew by role — click to open Camp Report (I)"
-      aria-label="Camp crew by role"
+      title={t('hud.crewTitle', undefined, 'Camp crew by role — click to open Camp Report (I)')}
+      aria-label={t('hud.crewAria', undefined, 'Camp crew by role')}
     >
       {visible.map(({ p, n }) => (
         <span
           key={p}
           className={`crew-item ${n === 0 ? 'is-miss' : ''}`}
-          title={`${PROFESSION_META[p].label}: ${n} in camp — ${PROFESSION_META[p].roleDesc}`}
+          title={t(
+            'hud.crewItemTitle',
+            { role: professionLabel(p), n, desc: professionRoleDesc(p) },
+            '{role}: {n} in camp — {desc}',
+          )}
         >
           <Icon name={PROFESSION_ICON[p]} size={20} />
           <b>{n}</b>
@@ -182,6 +205,7 @@ function CrewChips({ world }: { world: GameWorld }) {
 }
 
 export function TopBar({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const speed = useGame((s) => s.speed);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -203,45 +227,54 @@ export function TopBar({ world }: { world: GameWorld }) {
   const hungryCount = world.settlers.filter((s) => s.hungry).length;
   const workerCount = world.settlers.filter((s) => s.canWork).length;
   const morale = world.settlers.length > 0 ? Math.round(world.averageMorale()) : null;
+  const tierLabel = t(`hud.tier.${world.tier}`, undefined, TIER_LABEL[world.tier]);
   return (
     <header className="topbar" role="status">
       <div className="tb-group">
-        {RESOURCES.map((k) => (
-          <Stat
-            key={k}
-            icon={RESOURCE_ICON[k]}
-            value={world.totalStock(k)}
-            label={RESOURCE_LABEL[k]}
-            title={
-              k === 'repairKits'
-                ? 'Repair Kits (crafted in Workshop from Materials)'
-                : `${RESOURCE_LABEL[k]} in storage`
-            }
-            tone={k === 'supplies' && (hungryCount > 0 || (days !== null && days < 0.6)) ? 'warn' : undefined}
-            sub={
-              k === 'supplies' && hungryCount > 0 ? (
-                <>Hungry!</>
-              ) : k === 'supplies' && days !== null ? (
-                <>
-                  {farming && <span className="up">▲</span>}
-                  {days >= 10 ? 'Plenty' : `${days.toFixed(1)}d`}
-                </>
-              ) : undefined
-            }
-          />
-        ))}
+        {RESOURCES.map((k) => {
+          const rLabel = resourceLabel(k);
+          return (
+            <Stat
+              key={k}
+              icon={RESOURCE_ICON[k]}
+              value={world.totalStock(k)}
+              label={rLabel}
+              title={
+                k === 'repairKits'
+                  ? t('hud.repairKitsTitle', undefined, 'Repair Kits (crafted in Workshop from Materials)')
+                  : t('hud.resourceInStorage', { label: rLabel }, '{label} in storage')
+              }
+              tone={k === 'supplies' && (hungryCount > 0 || (days !== null && days < 0.6)) ? 'warn' : undefined}
+              sub={
+                k === 'supplies' && hungryCount > 0 ? (
+                  <>{t('hud.hungry', undefined, 'Hungry!')}</>
+                ) : k === 'supplies' && days !== null ? (
+                  <>
+                    {farming && <span className="up">▲</span>}
+                    {days >= 10
+                      ? t('hud.plenty', undefined, 'Plenty')
+                      : t('hud.daysShort', { days: days.toFixed(1) }, '{days}d')}
+                  </>
+                ) : undefined
+              }
+            />
+          );
+        })}
         {cap > 0 && (
           <Stat
             icon="storage"
             value={`${used}/${cap}`}
-            label="Store"
-            title="Storage used / capacity"
+            label={t('hud.store', undefined, 'Store')}
+            title={t('hud.storeTitle', undefined, 'Storage used / capacity')}
             tone={used >= cap ? 'warn' : undefined}
           />
         )}
       </div>
       <div className="tb-group">
-        <div className={`stat stat-power ${short ? 'is-warn' : ''}`} title="Power used / made">
+        <div
+          className={`stat stat-power ${short ? 'is-warn' : ''}`}
+          title={t('hud.powerTitle', undefined, 'Power used / made')}
+        >
           <span className="stat-icon">
             <Icon name="power" size={28} />
           </span>
@@ -262,16 +295,25 @@ export function TopBar({ world }: { world: GameWorld }) {
           (() => {
             const pct = Math.round((power.batteryStored / power.batteryCap) * 100);
             const arrow = power.batteryFlowKw > 0.5 ? ' ↑' : power.batteryFlowKw < -0.5 ? ' ↓' : '';
+            const flow =
+              power.batteryFlowKw > 0.5
+                ? t('hud.batteryCharging', { kw: Math.round(power.batteryFlowKw) }, ' · Charging +{kw} kW')
+                : power.batteryFlowKw < -0.5
+                  ? t('hud.batteryDischarging', { kw: Math.round(power.batteryFlowKw) }, ' · Discharging {kw} kW')
+                  : t('hud.batteryStandby', undefined, ' · Standby');
             return (
               <div
                 className={`stat stat-power ${pct < 20 ? 'is-warn' : ''}`}
-                title={`Battery Bank: ${Math.round(power.batteryStored)}/${Math.round(power.batteryCap)} kWh (${pct}%)${
-                  power.batteryFlowKw > 0.5
-                    ? ` · Charging +${Math.round(power.batteryFlowKw)} kW`
-                    : power.batteryFlowKw < -0.5
-                      ? ` · Discharging ${Math.round(power.batteryFlowKw)} kW`
-                      : ' · Standby'
-                }`}
+                title={t(
+                  'hud.batteryTitle',
+                  {
+                    stored: Math.round(power.batteryStored),
+                    cap: Math.round(power.batteryCap),
+                    pct,
+                    flow,
+                  },
+                  'Battery Bank: {stored}/{cap} kWh ({pct}%){flow}',
+                )}
               >
                 <span className="stat-icon">
                   <Icon name="power" size={24} />
@@ -291,8 +333,19 @@ export function TopBar({ world }: { world: GameWorld }) {
           className={`stat stat-water ${waterShort ? 'is-warn' : ''}`}
           title={
             waterShort
-              ? `Water needed / pumped: short by ${Math.round(water.demand - water.produced)} L (${Math.round(water.pressure * 100)}% pressure). Keep a farmer at the pump or build another Water Pump.`
-              : `Water needed / pumped (${Math.round(water.pressure * 100)}% pressure)`
+              ? t(
+                  'hud.waterShortTitle',
+                  {
+                    short: Math.round(water.demand - water.produced),
+                    pct: Math.round(water.pressure * 100),
+                  },
+                  'Water needed / pumped: short by {short} L ({pct}% pressure). Keep a farmer at the pump or build another Water Pump.',
+                )
+              : t(
+                  'hud.waterTitle',
+                  { pct: Math.round(water.pressure * 100) },
+                  'Water needed / pumped ({pct}% pressure)',
+                )
           }
         >
           <span className="stat-icon">
@@ -316,9 +369,13 @@ export function TopBar({ world }: { world: GameWorld }) {
           type="button"
           className={`kit-sq ${infoOpen ? 'kit-amber' : 'kit-steel'} tb-more-btn`}
           onClick={() => setInfoOpen((o) => !o)}
-          title={`Mood: ${morale ?? '—'}% · Tier: ${TIER_LABEL[world.tier]} · Beds: ${housing}`}
+          title={t(
+            'hud.campDetailsTitle',
+            { morale: morale ?? '—', tier: tierLabel, beds: housing },
+            'Mood: {morale}% · Tier: {tier} · Beds: {beds}',
+          )}
           aria-expanded={infoOpen}
-          aria-label="Camp details"
+          aria-label={t('hud.campDetailsAria', undefined, 'Camp details')}
         >
           <Icon name="tier" size={18} />
         </button>
@@ -330,44 +387,48 @@ export function TopBar({ world }: { world: GameWorld }) {
               useGame.setState({ aiTraceOpen: !aiTraceOpen });
               play('click');
             }}
-            title="Toggle AI Trace panel (for judges / dev)"
-            aria-label="AI Trace"
+            title={t('hud.aiTraceTitle', undefined, 'Toggle AI Trace panel (for judges / dev)')}
+            aria-label={t('hud.aiTrace', undefined, 'AI Trace')}
           >
-            AI Trace
+            {t('hud.aiTrace', undefined, 'AI Trace')}
           </button>
         )}
         {infoOpen && (
-          <div className="tb-popover card" role="region" aria-label="Camp details">
+          <div
+            className="tb-popover card"
+            role="region"
+            aria-label={t('hud.campDetailsAria', undefined, 'Camp details')}
+          >
             <div>
-              <b>Tier:</b> {TIER_LABEL[world.tier]}
+              <b>{t('hud.tierLabel', undefined, 'Tier:')}</b> {tierLabel}
             </div>
             <div>
-              <b>Workers / Beds:</b> {workerCount} / {housing}
+              <b>{t('hud.workersBeds', undefined, 'Workers / Beds:')}</b> {workerCount} / {housing}
             </div>
             {morale !== null && (
               <div>
-                <b>Mood:</b> {morale}%
+                <b>{t('hud.moodLabel', undefined, 'Mood:')}</b> {morale}%
               </div>
             )}
           </div>
         )}
       </div>
       <div className="tb-group">
-        <div className="clock" title="In-game day and time">
+        <div className="clock" title={t('hud.clockTitle', undefined, 'In-game day and time')}>
           <Icon name="clock" size={24} />
           <span>
-            <b>Day {world.day}</b>
+            <b>{t('hud.day', { day: world.day }, 'Day {day}')}</b>
             <small>
               {String(hh).padStart(2, '0')}:{String(mm).padStart(2, '0')}
             </small>
           </span>
         </div>
-        <div className="speed" role="group" aria-label="Game speed">
+        <div className="speed" role="group" aria-label={t('hud.speedAria', undefined, 'Game speed')}>
           <button
             className={`kit-sq ${world.paused ? 'kit-amber' : 'kit-steel'}`}
             onClick={() => togglePause(world)}
-            title="Pause (Space)"
-            aria-label="Pause"
+            title={t('hud.pauseTitle', undefined, 'Pause (Space)')}
+            aria-label={t('hud.pauseAria', undefined, 'Pause')}
           >
             <Icon name="pause" size={20} />
           </button>
@@ -380,8 +441,8 @@ export function TopBar({ world }: { world: GameWorld }) {
                 if (world.paused) world.resume();
                 play('click');
               }}
-              title={`Speed ${s}× (${s})`}
-              aria-label={`Speed ${s}`}
+              title={t('hud.speedTitle', { s }, 'Speed {s}× ({s})')}
+              aria-label={t('hud.speedAriaItem', { s }, 'Speed {s}')}
             >
               <Icon name={s === 1 ? 'play' : 'fast'} size={20} />
               {s === 3 && <i className="speed-x">3</i>}
@@ -392,8 +453,8 @@ export function TopBar({ world }: { world: GameWorld }) {
         <button
           className="kit-sq kit-steel"
           onClick={() => openPanel('pause')}
-          title="Menu (Esc)"
-          aria-label="Menu"
+          title={t('hud.menuTitle', undefined, 'Menu (Esc)')}
+          aria-label={t('hud.menuAria', undefined, 'Menu')}
         >
           <Icon name="menu" size={20} />
         </button>
@@ -444,15 +505,19 @@ export function MissionTracker({ world }: { world: GameWorld }) {
   return (
     <section
       className={`goal card ${collapsed ? 'is-collapsed' : ''} ${coach === 'goal' ? 'is-coached' : ''}`}
-      aria-label="Goals"
+      aria-label={t('hud.goalsAria', undefined, 'Goals')}
     >
       {v.offer ? (
         <div className="goal-offer-box">
           <div className="goal-ribbon goal-ribbon-offer">
             <div>
-              <small>Next Chapter Ready</small>
+              <small>{t('hud.nextChapterReady', undefined, 'Next Chapter Ready')}</small>
               <b>
-                Chapter {v.offer.number}: {missionTitle(v.offer.missionId, v.offer.title)}
+                {t(
+                  'hud.chapterTitle',
+                  { number: v.offer.number, title: missionTitle(v.offer.missionId, v.offer.title) },
+                  'Chapter {number}: {title}',
+                )}
               </b>
             </div>
           </div>
@@ -475,7 +540,7 @@ export function MissionTracker({ world }: { world: GameWorld }) {
               play('objective');
             }}
           >
-            Start Chapter {v.offer.number} →
+            {t('hud.startChapterArrow', { number: v.offer.number }, 'Start Chapter {number} →')}
           </button>
         </div>
       ) : v.mission ? (
@@ -488,12 +553,16 @@ export function MissionTracker({ world }: { world: GameWorld }) {
             >
               <small>
                 {missionAct(v.mission.number, v.mission.act)}
-                {total > 0 ? ` · Step ${stepNum} of ${total}` : ''}
+                {total > 0 ? t('hud.stepOf', { step: stepNum, total }, ' · Step {step} of {total}') : ''}
               </small>
               <b>{missionTitle(v.mission.number, v.mission.title)}</b>
               {v.mission.brief?.learn && (
                 <small className="goal-learn-line">
-                  Learn: {missionBriefLearn(v.mission.number, v.mission.brief.learn)}
+                  {t(
+                    'hud.learnPrefix',
+                    { learn: missionBriefLearn(v.mission.number, v.mission.brief.learn) },
+                    'Learn: {learn}',
+                  )}
                 </small>
               )}
               <span className="goal-fold" aria-hidden>
@@ -505,8 +574,12 @@ export function MissionTracker({ world }: { world: GameWorld }) {
         </>
       ) : (
         <div className="goal-ribbon goal-ribbon-free">
-          <small>Home Valley</small>
-          <b>{v.freePlay ? 'Grow the settlement' : 'Catch your breath'}</b>
+          <small>{t('title.subtitle', undefined, 'Home Valley')}</small>
+          <b>
+            {v.freePlay
+              ? t('hud.growSettlement', undefined, 'Grow the settlement')
+              : t('hud.catchBreath', undefined, 'Catch your breath')}
+          </b>
         </div>
       )}
     </section>
@@ -560,13 +633,17 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
 
   return (
     <div className="chapter-scrim">
-      <section className="chapter-complete-card card" role="dialog" aria-label={`${completedAct} Complete`}>
+      <section
+        className="chapter-complete-card card"
+        role="dialog"
+        aria-label={t('hud.actCompleteAria', { act: completedAct }, '{act} Complete')}
+      >
         <div className="cc-header">
           <span className="cc-check" aria-hidden>
             <Icon name="check" size={22} />
           </span>
           <div className="cc-title">
-            <small>{completedAct} · Complete</small>
+            <small>{t('hud.actComplete', { act: completedAct }, '{act} · Complete')}</small>
             <h3>{completedTitle}</h3>
           </div>
         </div>
@@ -593,7 +670,7 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
         )}
 
         <div className="cc-learn">
-          <span className="brief-label">What You Mastered</span>
+          <span className="brief-label">{t('hud.whatMastered', undefined, 'What You Mastered')}</span>
           <p>{completedLearn}</p>
         </div>
 
@@ -614,25 +691,31 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
         <div className="cc-next-preview">
           {notice.next ? (
             <>
-              <small>Up Next</small>
+              <small>{t('hud.upNext', undefined, 'Up Next')}</small>
               <b>
-                Chapter {notice.next.number}: {missionTitle(notice.next.number, notice.next.title)}
+                {t(
+                  'hud.chapterTitle',
+                  { number: notice.next.number, title: missionTitle(notice.next.number, notice.next.title) },
+                  'Chapter {number}: {title}',
+                )}
               </b>
             </>
           ) : (
             <>
-              <small>Campaign Complete</small>
-              <b>Free Play unlocked — the valley is yours!</b>
+              <small>{t('hud.campaignComplete', undefined, 'Campaign Complete')}</small>
+              <b>{t('hud.freePlayUnlocked', undefined, 'Free Play unlocked — the valley is yours!')}</b>
             </>
           )}
         </div>
 
         <div className="cc-actions">
           <button type="button" className="kit kit-cream" onClick={stayInValley}>
-            Stay in Valley
+            {t('hud.stayInValley', undefined, 'Stay in Valley')}
           </button>
           <button type="button" className="kit kit-amber" onClick={goNext}>
-            {notice.next ? `Next: Chapter ${notice.next.number} →` : 'Continue to Free Play →'}
+            {notice.next
+              ? t('hud.nextChapterBtn', { number: notice.next.number }, 'Next: Chapter {number} →')
+              : t('hud.continueFreePlay', undefined, 'Continue to Free Play →')}
           </button>
         </div>
       </section>
@@ -692,30 +775,34 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
 
   return (
     <div className="chapter-scrim">
-      <section className="brief-card card" role="dialog" aria-label={`${briefAct} Brief`}>
+      <section
+        className="brief-card card"
+        role="dialog"
+        aria-label={t('hud.actBriefAria', { act: briefAct }, '{act} Brief')}
+      >
         <div className="brief-head">
           <Badge speaker={data.giver} />
           <div>
-            <small>{briefAct} · Brief</small>
+            <small>{t('hud.actBrief', { act: briefAct }, '{act} · Brief')}</small>
             <h3>{briefTitle}</h3>
           </div>
         </div>
         <div className="brief-rows">
           <div className="brief-row">
-            <span className="brief-label">The Problem</span>
+            <span className="brief-label">{t('hud.briefProblem', undefined, 'The Problem')}</span>
             <p>{missionBriefProblem(data.missionId, data.brief.problem)}</p>
           </div>
           <div className="brief-row">
-            <span className="brief-label">Chapter Goal</span>
+            <span className="brief-label">{t('hud.briefGoal', undefined, 'Chapter Goal')}</span>
             <p>{missionBriefGoal(data.missionId, data.brief.goal)}</p>
           </div>
           <div className="brief-row">
-            <span className="brief-label">What You’ll Learn</span>
+            <span className="brief-label">{t('hud.briefLearn', undefined, 'What You’ll Learn')}</span>
             <p>{missionBriefLearn(data.missionId, data.brief.learn)}</p>
           </div>
         </div>
         <button type="button" className="kit kit-amber kit-wide" onClick={onClose}>
-          {data.isOffer ? 'Start Chapter' : 'Got it'}
+          {data.isOffer ? t('hud.startChapter', undefined, 'Start Chapter') : t('learned.gotIt', undefined, 'Got it')}
         </button>
       </section>
     </div>
@@ -723,7 +810,7 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
 }
 
 export function IncomingRequestBanner({ world }: { world: GameWorld }) {
-  useLocale();
+  const uiLocale = useLocale();
   useGame((s) => s.version);
   const terminal = useGame((s) => Boolean(s.terminalMachineId || s.terminalBuildingId || s.ordersOpen));
   const selection = useGame((s) => s.selection);
@@ -772,29 +859,39 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
     speakerId = tpl.speaker;
     const dirState = world.director as { s?: { learningPath?: import('../../learningPath').LearningPath } } | null;
     const difficulty = resolveBuildingDifficulty(profile, dirState?.s?.learningPath);
-    const locale = world.voiceContext.locale ?? 'en';
-    body = getWorkOrderFallbackText(tpl, difficulty, locale);
+    const voiceLocale = uiLocale === 'ar-EG' ? 'ar' : (world.voiceContext.locale ?? 'en');
+    body = getWorkOrderFallbackText(tpl, difficulty, voiceLocale);
     cta = workOrderActionLabel(tpl, world);
     onCta = () => openWorkOrderRequest(world, tpl);
 
     if (tpl.id === 'pump-site') {
       const hasPump = world.buildings.some((b) => b.type === 'water');
-      steps.push({ label: 'Place Water Pump from Shop (B)', done: hasPump });
-      steps.push({ label: 'Program Cart-1 to haul materials there', done: false });
+      steps.push({
+        label: t('hud.req.placeWaterPump', undefined, 'Place Water Pump from Shop (B)'),
+        done: hasPump,
+      });
+      steps.push({
+        label: t('hud.req.programCart1Haul', undefined, 'Program Cart-1 to haul materials there'),
+        done: false,
+      });
     } else if (tpl.id === 'lamp-night' || tpl.id === 'lamp-battery') {
       const hasLamp = world.buildings.some((b) => b.type === 'lamp' && b.state === 'operational');
-      steps.push({ label: 'Build Floodlight from Shop (B)', done: hasLamp });
+      steps.push({
+        label: t('hud.req.buildFloodlight', undefined, 'Build Floodlight from Shop (B)'),
+        done: hasLamp,
+      });
       steps.push({
         label:
           tpl.id === 'lamp-battery'
-            ? 'Program Floodlight (low-battery rule)'
-            : 'Program Floodlight (ON at night, OFF by day)',
+            ? t('hud.req.programFloodlightBattery', undefined, 'Program Floodlight (low-battery rule)')
+            : t('hud.req.programFloodlightNight', undefined, 'Program Floodlight (ON at night, OFF by day)'),
         done: false,
       });
     }
   } else if (buildObj && buildObj.action?.kind === 'build') {
     const bType = buildObj.action.building;
     const bDef = BUILDING_DEFS[bType];
+    const bLabel = buildingTypeLabel(bType);
     const lowerText = buildObj.text.toLowerCase();
     speakerId = lowerText.startsWith('ruth')
       ? 'ruth'
@@ -811,22 +908,28 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
     const placed = world.buildings.find((b) => b.type === bType);
     const operational = placed?.state === 'operational';
     const isProg = Boolean(bDef.programmable);
-    steps.push({ label: `Place ${bDef.label} from Shop (B)`, done: Boolean(placed) });
-    steps.push({ label: `Finish building ${bDef.label}`, done: Boolean(operational) });
+    steps.push({
+      label: t('hud.req.placeFromShop', { label: bLabel }, 'Place {label} from Shop (B)'),
+      done: Boolean(placed),
+    });
+    steps.push({
+      label: t('hud.req.finishBuilding', { label: bLabel }, 'Finish building {label}'),
+      done: Boolean(operational),
+    });
     if (isProg) {
       steps.push({
         label:
           bType === 'lamp'
-            ? 'Program Floodlight (if is_night:)'
-            : `Program ${bDef.label} & press Run`,
+            ? t('hud.req.programFloodlightIfNight', undefined, 'Program Floodlight (if is_night:)')
+            : t('hud.req.programAndRun', { label: bLabel }, 'Program {label} & press Run'),
         done: Boolean(operational && placed?.codeSource?.trim()),
       });
     }
     if (!placed) {
-      cta = `Build ${bDef.label}`;
+      cta = t('hud.req.buildCta', { label: bLabel }, 'Build {label}');
       onCta = () => openPanel('build');
     } else if (isProg && operational) {
-      cta = `Program ${bDef.label}`;
+      cta = t('hud.req.programCta', { label: bLabel }, 'Program {label}');
       onCta = () => {
         useGame.setState({
           panel: null,
@@ -839,15 +942,24 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
         play('click');
       };
     } else {
-      cta = `Show ${bDef.label} Site`;
-      onCta = () => showObjectiveOnMap(world, { kind: 'building', id: placed.id }, buildObj.howTo);
+      cta = t('hud.req.showSiteCta', { label: bLabel }, 'Show {label} Site');
+      onCta = () =>
+        showObjectiveOnMap(
+          world,
+          { kind: 'building', id: placed.id },
+          objectiveHowTo(buildObj.id, buildObj.howTo),
+        );
     }
   }
 
   const speakerName =
-    speakerId === 'nadia' ? 'Nadia' : (CAST[speakerId]?.name ?? speakerId);
+    speakerId === 'nadia'
+      ? t('cast.nadia.name', undefined, 'Nadia')
+      : t(`cast.${speakerId}.name`, undefined, CAST[speakerId]?.name ?? speakerId);
   const speakerRole =
-    speakerId === 'nadia' ? 'Valley Scout' : (CAST[speakerId]?.role ?? 'Settler');
+    speakerId === 'nadia'
+      ? t('cast.nadia.role', undefined, 'Valley Scout')
+      : t(`cast.${speakerId}.role`, undefined, CAST[speakerId]?.role ?? 'Settler');
   const speakerColor =
     speakerId === 'nadia' ? 'teal' : (CAST[speakerId]?.color ?? 'amber');
   const charThumb: RoleThumbKind =
@@ -865,7 +977,7 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
     <aside
       className={`req-banner card ${collapsed ? 'is-collapsed' : ''}`}
       role="region"
-      aria-label={`Settler request from ${speakerName}`}
+      aria-label={t('hud.req.aria', { speaker: speakerName }, 'Settler request from {speaker}')}
     >
       <div className="req-banner-main">
         <span
@@ -878,7 +990,7 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
         <div className="req-banner-copy">
           <div className="req-speaker-row">
             <strong className="req-speaker-name">{speakerName}</strong>
-            <span className="req-tag">Request</span>
+            <span className="req-tag">{t('hud.req.tag', undefined, 'Request')}</span>
           </div>
           <small className="req-speaker-role">{speakerRole}</small>
         </div>
@@ -889,8 +1001,16 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
             setCollapsed((c) => !c);
             play('click');
           }}
-          title={collapsed ? 'Expand request' : 'Minimize request'}
-          aria-label={collapsed ? 'Expand request' : 'Minimize request'}
+          title={
+            collapsed
+              ? t('hud.req.expand', undefined, 'Expand request')
+              : t('hud.req.minimize', undefined, 'Minimize request')
+          }
+          aria-label={
+            collapsed
+              ? t('hud.req.expand', undefined, 'Expand request')
+              : t('hud.req.minimize', undefined, 'Minimize request')
+          }
         >
           {collapsed ? '▾' : '▴'}
         </button>
@@ -979,8 +1099,8 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                           <button
                             type="button"
                             className="kit-sq kit-cream goal-map-btn"
-                            title="Show on Map"
-                            aria-label="Show on Map"
+                            title={t('hud.showOnMap', undefined, 'Show on Map')}
+                            aria-label={t('hud.showOnMap', undefined, 'Show on Map')}
                             onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                           >
                             <Icon name="target" size={16} />
@@ -1005,8 +1125,8 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                           <button
                             type="button"
                             className="kit-sq kit-cream goal-map-btn"
-                            title="Show on Map"
-                            aria-label="Show on Map"
+                            title={t('hud.showOnMap', undefined, 'Show on Map')}
+                            aria-label={t('hud.showOnMap', undefined, 'Show on Map')}
                             onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                           >
                             <Icon name="target" size={16} />
@@ -1022,7 +1142,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                         className="kit kit-amber kit-sm goal-go"
                         onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                       >
-                        Show on Map
+                        {t('hud.showOnMap', undefined, 'Show on Map')}
                       </button>
                     </div>
                   ) : null;
@@ -1058,8 +1178,8 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                 currentObj ? objectiveHowTo(currentObj.id, currentObj.howTo) : '',
               )
             }
-            title="Show on Map"
-            aria-label="Show on Map"
+            title={t('hud.showOnMap', undefined, 'Show on Map')}
+            aria-label={t('hud.showOnMap', undefined, 'Show on Map')}
           >
             <Icon name="target" size={20} />
           </button>
@@ -1072,8 +1192,8 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
               useGame.getState().bump();
               play('click');
             }}
-            title="Hint (H)"
-            aria-label="Hint"
+            title={t('hud.hintTitle', undefined, 'Hint (H)')}
+            aria-label={t('hud.hintAria', undefined, 'Hint')}
           >
             <Icon name="hint" size={20} />
           </button>
@@ -1131,16 +1251,17 @@ const JOB_LABEL: Record<SettlerJob, string> = {
 };
 
 export function Inspector({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const sel = useGame((s) => s.selection);
   if (!sel || sel.kind === 'building') return null;
   return (
-    <section className="inspector card" aria-label="Selection">
+    <section className="inspector card" aria-label={t('hud.selectionAria', undefined, 'Selection')}>
       <button
         className="card-close"
         onClick={() => useGame.setState({ selection: null })}
-        aria-label="Close"
-        title="Close"
+        aria-label={t('common.close', undefined, 'Close')}
+        title={t('common.close', undefined, 'Close')}
       >
         <Icon name="close" size={16} />
       </button>
@@ -1173,6 +1294,7 @@ function Title({ icon, title, sub }: { icon: IconName; title: string; sub?: stri
 }
 
 function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
+  const locale = useLocale();
   const profile = useGame((s) => s.profile);
   const interact = () => {
     world.heroInteract(sel);
@@ -1182,25 +1304,58 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
     const h = world.hero;
     return (
       <>
-        <Title icon="hero" title={castName('hero', profile)} sub={CAST.hero.role} />
-        <Row k="Doing" v={h.status} />
-        <Row
-          k="Carrying"
-          v={h.carrying ? `${h.carrying.amount} ${RESOURCE_LABEL[h.carrying.kind]}` : 'Nothing'}
+        <Title
+          icon="hero"
+          title={castName('hero', profile)}
+          sub={t('cast.hero.role', undefined, CAST.hero.role)}
         />
-        <p className="tip">Right-click the ground to walk, or press V to drive the Scout SUV.</p>
+        <Row k={t('hud.doing', undefined, 'Doing')} v={translateSimText(h.status)} />
+        <Row
+          k={t('hud.carrying', undefined, 'Carrying')}
+          v={
+            h.carrying
+              ? `${h.carrying.amount} ${resourceLabel(h.carrying.kind)}`
+              : t('hud.nothing', undefined, 'Nothing')
+          }
+        />
+        <p className="tip">
+          {t(
+            'hud.heroTip',
+            undefined,
+            'Right-click the ground to walk, or press V to drive the Scout SUV.',
+          )}
+        </p>
       </>
     );
   }
   if (sel.kind === 'rover') {
     const r = world.rover;
+    const hlUpper = t(`hud.headlights.${r.headlights}`, undefined, r.headlights.toUpperCase());
+    const hlBtnMode = locale === 'en' ? r.headlights : hlUpper;
     return (
       <>
-        <Title icon="hauler" title="Scout SUV" sub="Personal 4×4 · Fast exploration & scanner" />
-        <Row k="Status" v={r.mounted ? 'Driving (WASD / Right-Click)' : 'Parked'} />
-        <Row k="Top Speed" v={`${BALANCE.roverSpeed.toFixed(1)} m/s (2.4× walk)`} />
-        <Row k="Trunk" v={`${world.hero.carrying?.amount ?? 0} / ${BALANCE.roverCapacity}`} />
-        <Row k="Headlights" v={r.headlights.toUpperCase()} />
+        <Title
+          icon="hauler"
+          title={t('hud.scoutSuv', undefined, 'Scout SUV')}
+          sub={t('hud.scoutSuvSub', undefined, 'Personal 4×4 · Fast exploration & scanner')}
+        />
+        <Row
+          k={t('hud.status', undefined, 'Status')}
+          v={
+            r.mounted
+              ? t('hud.drivingStatus', undefined, 'Driving (WASD / Right-Click)')
+              : t('hud.parked', undefined, 'Parked')
+          }
+        />
+        <Row
+          k={t('hud.topSpeed', undefined, 'Top Speed')}
+          v={t('hud.topSpeedVal', { speed: BALANCE.roverSpeed.toFixed(1) }, '{speed} m/s (2.4× walk)')}
+        />
+        <Row
+          k={t('hud.trunk', undefined, 'Trunk')}
+          v={`${world.hero.carrying?.amount ?? 0} / ${BALANCE.roverCapacity}`}
+        />
+        <Row k={t('hud.headlights', undefined, 'Headlights')} v={hlUpper} />
         <div className="insp-actions">
           <button
             className={`kit ${r.mounted ? 'kit-amber' : 'kit-teal'}`}
@@ -1211,7 +1366,7 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
               useGame.getState().bump();
             }}
           >
-            {r.mounted ? 'Exit SUV (V)' : 'Drive SUV (V)'}
+            {r.mounted ? t('hud.exitSuv', undefined, 'Exit SUV (V)') : t('hud.driveSuv', undefined, 'Drive SUV (V)')}
           </button>
           <button
             className="kit kit-cream kit-sm"
@@ -1221,7 +1376,7 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
               useGame.getState().bump();
             }}
           >
-            Scan (G)
+            {t('hud.scanKey', undefined, 'Scan (G)')}
           </button>
           <button
             className="kit kit-cream kit-sm"
@@ -1231,10 +1386,10 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
               useGame.getState().bump();
             }}
           >
-            Lights ({r.headlights})
+            {t('hud.lightsBtn', { mode: hlBtnMode }, 'Lights ({mode})')}
           </button>
           <button className="kit kit-cream kit-sm" onClick={() => play('horn')}>
-            Horn
+            {t('hud.horn', undefined, 'Horn')}
           </button>
         </div>
       </>
@@ -1245,12 +1400,16 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
     if (!n) return null;
     return (
       <>
-        <Title icon={RESOURCE_ICON[n.kind]} title={capitalize(n.name)} sub={`Code name: “${n.name}”`} />
-        <Row k="Holds" v={`${Math.floor(n.amount)} ${RESOURCE_LABEL[n.kind]}`} />
+        <Title
+          icon={RESOURCE_ICON[n.kind]}
+          title={capitalize(n.name)}
+          sub={t('hud.codeName', { name: n.name }, 'Code name: “{name}”')}
+        />
+        <Row k={t('hud.holds', undefined, 'Holds')} v={`${Math.floor(n.amount)} ${resourceLabel(n.kind)}`} />
         <Meter value={n.amount} max={n.max} tone={n.kind === 'supplies' ? 'teal' : 'wood'} />
         <div className="actions">
           <button className="kit kit-amber" onClick={interact} disabled={n.amount <= 0}>
-            Gather
+            {t('hud.gather', undefined, 'Gather')}
           </button>
         </div>
       </>
@@ -1260,25 +1419,42 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
     const s = world.settler(sel.id);
     if (!s) return null;
     const cast = s.role !== 'settler' ? CAST[s.role] : null;
+    const settlerDisplayName = cast
+      ? castName(s.role)
+      : s.name === 'Nadia'
+        ? t('cast.nadia.name', undefined, s.name)
+        : s.name;
+    const settlerRoleText = cast
+      ? t(`cast.${s.role}.role`, undefined, cast.role)
+      : t('cast.settler.role', undefined, 'Survivor');
     return (
       <>
         <div className="insp-title">
           <Badge speaker={s.role} />
           <div>
-            <h3>{s.name}</h3>
-            <small>{cast?.role ?? 'Survivor'}</small>
+            <h3>{settlerDisplayName}</h3>
+            <small>{settlerRoleText}</small>
           </div>
         </div>
-        <Row k="Role" v={s.canWork ? 'Worker' : 'Resident (non-worker)'} />
-        <Row k="Doing" v={s.status} />
-        <Row k="Mood" v={`${Math.round(s.morale)}%`} />
+        <Row
+          k={t('hud.role', undefined, 'Role')}
+          v={s.canWork ? t('hud.worker', undefined, 'Worker') : t('hud.residentNonWorker', undefined, 'Resident (non-worker)')}
+        />
+        <Row k={t('hud.doing', undefined, 'Doing')} v={translateSimText(s.status)} />
+        <Row k={t('hud.mood', undefined, 'Mood')} v={`${Math.round(s.morale)}%`} />
         <Meter value={s.morale} max={100} tone={s.morale > 60 ? 'green' : s.morale > 35 ? 'amber' : 'rust'} />
         <Row
-          k="Home"
-          v={s.homeId ? BUILDING_DEFS[world.building(s.homeId)?.type ?? 'shelter'].label : 'None yet'}
+          k={t('hud.home', undefined, 'Home')}
+          v={
+            s.homeId
+              ? buildingTypeLabel(world.building(s.homeId)?.type ?? 'shelter')
+              : t('hud.noneYet', undefined, 'None yet')
+          }
         />
         {s.hungry && (
-          <p className="warn-line">Hungry: moving and working at 55% speed! The camp needs Food.</p>
+          <p className="warn-line">
+            {t('hud.hungryWarn', undefined, 'Hungry: moving and working at 55% speed! The camp needs Food.')}
+          </p>
         )}
         {s.profession === 'scout' && (
           <div className="actions">
@@ -1289,13 +1465,13 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
                 play('click');
               }}
             >
-              🗣️ Give orders
+              {t('hud.giveOrders', undefined, '🗣️ Give orders')}
             </button>
           </div>
         )}
         {s.canWork ? (
           <label className="field">
-            <span>Job</span>
+            <span>{t('hud.job', undefined, 'Job')}</span>
             <select
               value={s.job}
               onChange={(e) => {
@@ -1306,15 +1482,18 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
             >
               {(Object.keys(JOB_LABEL) as SettlerJob[]).map((j) => (
                 <option key={j} value={j}>
-                  {JOB_LABEL[j]}
+                  {t(`hud.job.${j}`, undefined, JOB_LABEL[j])}
                 </option>
               ))}
             </select>
           </label>
         ) : (
           <p className="insp-blurb">
-            Resident (non-worker). Eats Food and lives in Shelters — build more Shelters for a chance of new
-            workers.
+            {t(
+              'hud.residentBlurb',
+              undefined,
+              'Resident (non-worker). Eats Food and lives in Shelters — build more Shelters for a chance of new workers.',
+            )}
           </p>
         )}
       </>
@@ -1333,19 +1512,37 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
           <div>
             <h3>{m.name}</h3>
             <small>
-              <span className={`state-dot sd-${m.state}`} /> Hauler · carries {m.capacity}
+              <span className={`state-dot sd-${m.state}`} />{' '}
+              {t('hud.haulerMeta', { cap: m.capacity }, 'Hauler · carries {cap}')}
             </small>
           </div>
         </div>
-        <Row k="Program" v={prog ? prog.name : 'None'} />
+        <Row k={t('hud.program', undefined, 'Program')} v={prog ? prog.name : t('hud.none', undefined, 'None')} />
         <Row
-          k="Cargo"
-          v={m.cargo > 0 && m.cargoKind ? `${m.cargo} ${RESOURCE_LABEL[m.cargoKind]}` : 'Empty'}
+          k={t('hud.cargo', undefined, 'Cargo')}
+          v={
+            m.cargo > 0 && m.cargoKind
+              ? `${m.cargo} ${resourceLabel(m.cargoKind)}`
+              : t('hud.empty', undefined, 'Empty')
+          }
         />
-        {m.stats.trips > 0 && <Row k="Delivered" v={`${m.stats.delivered} in ${m.stats.trips} trips`} />}
+        {m.stats.trips > 0 && (
+          <Row
+            k={t('hud.delivered', undefined, 'Delivered')}
+            v={
+              locale === 'en'
+                ? `${m.stats.delivered} in ${m.stats.trips} trips`
+                : tp('hud.deliveredVal', m.stats.trips, { delivered: m.stats.delivered, trips: m.stats.trips })
+            }
+          />
+        )}
         {m.state === 'error' && m.runtime?.error && (
           <p className="warn-line">
-            Stopped on line {m.runtime.error.line}: {m.runtime.error.message}
+            {t(
+              'hud.stoppedOnLine',
+              { line: m.runtime.error.line, msg: m.runtime.error.message },
+              'Stopped on line {line}: {msg}',
+            )}
           </p>
         )}
         <div className="actions">
@@ -1358,30 +1555,30 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
                 useGame.getState().bump();
               }}
             >
-              Stop it
+              {t('hud.stopIt', undefined, 'Stop it')}
             </button>
           )}
           {m.state === 'broken' && (
             <button className="kit kit-amber" onClick={interact}>
               {m.repairKits > 0 ? (
                 <>
-                  Repair · {m.repairKits} <Icon name="repairKits" size={18} />
+                  {t('hud.repair', undefined, 'Repair')} · {m.repairKits} <Icon name="repairKits" size={18} />
                 </>
               ) : (
                 <>
-                  Repair · {m.repairCost} <Icon name="materials" size={18} />
+                  {t('hud.repair', undefined, 'Repair')} · {m.repairCost} <Icon name="materials" size={18} />
                 </>
               )}
             </button>
           )}
           {prog && m.state !== 'broken' && m.state !== 'malfunction' && (
             <button className="kit kit-teal" onClick={() => openCode(world, m.id)}>
-              {prog.readOnly ? 'Read code' : 'Program'}
+              {prog.readOnly ? t('hud.readCode', undefined, 'Read code') : t('hud.programBtn', undefined, 'Program')}
             </button>
           )}
           {!prog && m.state !== 'broken' && m.state !== 'malfunction' && (
             <button className="kit kit-teal" onClick={() => openCode(world, m.id)}>
-              Program
+              {t('hud.programBtn', undefined, 'Program')}
             </button>
           )}
           {m.state === 'running' && (
@@ -1392,7 +1589,7 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
                 useGame.getState().bump();
               }}
             >
-              Stop
+              {t('hud.stop', undefined, 'Stop')}
             </button>
           )}
         </div>
@@ -1423,6 +1620,7 @@ function capitalize(s: string): string {
 // ───────────────────────────── Command bar ─────────────────────────────
 
 export function CommandBar({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const panel = useGame((s) => s.panel);
   const profile = useGame((s) => s.profile);
@@ -1443,10 +1641,10 @@ export function CommandBar({ world }: { world: GameWorld }) {
     coach?: HighlightId;
     isNew?: boolean;
   }> = [
-    { id: 'build', label: 'Shop', key: 'B', show: canBuild, icon: 'shop', coach: 'build' },
-    { id: 'programs', label: 'Machines', key: 'P', show: hasPrograms, icon: 'programs', coach: 'code' },
-    { id: 'library', label: 'Library', key: 'L', show: hasLibrary, icon: 'library', coach: 'library' },
-    { id: 'report', label: 'Report', key: 'I', show: hasReport, icon: 'storage' },
+    { id: 'build', label: t('hud.cmd.shop', undefined, 'Shop'), key: 'B', show: canBuild, icon: 'shop', coach: 'build' },
+    { id: 'programs', label: t('hud.cmd.machines', undefined, 'Machines'), key: 'P', show: hasPrograms, icon: 'programs', coach: 'code' },
+    { id: 'library', label: t('hud.cmd.library', undefined, 'Library'), key: 'L', show: hasLibrary, icon: 'library', coach: 'library' },
+    { id: 'report', label: t('hud.cmd.report', undefined, 'Report'), key: 'I', show: hasReport, icon: 'storage' },
   ];
   return (
     <>
@@ -1454,12 +1652,12 @@ export function CommandBar({ world }: { world: GameWorld }) {
         <div
           className="rover-bar"
           role="region"
-          aria-label="Scout 4x4 Controls"
+          aria-label={t('hud.roverControlsAria', undefined, 'Scout 4x4 Controls')}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <span className="rover-bar-title">
-            <Icon name="hauler" size={18} /> <b>Scout Buggy</b>
-            <small>WASD · Shift Boost</small>
+            <Icon name="hauler" size={18} /> <b>{t('hud.scoutBuggy', undefined, 'Scout Buggy')}</b>
+            <small>{t('hud.roverSub', undefined, 'WASD · Shift Boost')}</small>
           </span>
           <button
             type="button"
@@ -1470,9 +1668,9 @@ export function CommandBar({ world }: { world: GameWorld }) {
               play('scan');
               useGame.getState().bump();
             }}
-            title="Pulse valley radar scanner (G)"
+            title={t('hud.roverScanTitle', undefined, 'Pulse valley radar scanner (G)')}
           >
-            Scan <kbd>G</kbd>
+            {t('hud.scan', undefined, 'Scan')} <kbd>G</kbd>
           </button>
           <button
             type="button"
@@ -1483,9 +1681,14 @@ export function CommandBar({ world }: { world: GameWorld }) {
               play('click');
               useGame.getState().bump();
             }}
-            title="Toggle headlights (N)"
+            title={t('hud.roverLightsTitle', undefined, 'Toggle headlights (N)')}
           >
-            Lights: {world.rover.headlights.toUpperCase()} <kbd>N</kbd>
+            {t(
+              'hud.lightsColon',
+              { mode: t(`hud.headlights.${world.rover.headlights}`, undefined, world.rover.headlights.toUpperCase()) },
+              'Lights: {mode}',
+            )}{' '}
+            <kbd>N</kbd>
           </button>
           <button
             type="button"
@@ -1494,9 +1697,9 @@ export function CommandBar({ world }: { world: GameWorld }) {
               e.stopPropagation();
               play('horn');
             }}
-            title="Air Horn (X)"
+            title={t('hud.roverHornTitle', undefined, 'Air Horn (X)')}
           >
-            Horn <kbd>X</kbd>
+            {t('hud.horn', undefined, 'Horn')} <kbd>X</kbd>
           </button>
           <button
             type="button"
@@ -1507,17 +1710,17 @@ export function CommandBar({ world }: { world: GameWorld }) {
               play('click');
               useGame.getState().bump();
             }}
-            title="Exit Scout Buggy (V)"
+            title={t('hud.roverExitTitle', undefined, 'Exit Scout Buggy (V)')}
           >
-            Exit <kbd>V</kbd>
+            {t('hud.exit', undefined, 'Exit')} <kbd>V</kbd>
           </button>
         </div>
       )}
-      <nav className="commandbar" aria-label="Commands">
+      <nav className="commandbar" aria-label={t('hud.commandsAria', undefined, 'Commands')}>
         <button
           className="cmd"
           onClick={() => focusOn(world, { kind: 'hero', id: 'hero' })}
-          title="Find yourself (F)"
+          title={t('hud.findYourselfTitle', undefined, 'Find yourself (F)')}
         >
           <span className="cmd-tile kit-sq kit-cream">
             <Icon name="hero" size={34} />
@@ -1563,12 +1766,15 @@ export function CommandBar({ world }: { world: GameWorld }) {
               useGame.setState((s) => ({ consoleOpen: !s.consoleOpen }));
               play('click');
             }}
-            title="Toggle Log Console (K)"
+            title={t('hud.logsTitle', undefined, 'Toggle Log Console (K)')}
           >
             <span className={`cmd-tile kit-sq ${useGame.getState().consoleOpen ? 'kit-amber' : 'kit-cream'}`}>
               <Icon name="text" size={32} />
             </span>
-            <span className="cmd-label">Logs{world.logs.length > 0 ? ` (${world.logs.length})` : ''}</span>
+            <span className="cmd-label">
+              {t('hud.cmd.logs', undefined, 'Logs')}
+              {world.logs.length > 0 ? ` (${world.logs.length})` : ''}
+            </span>
             <kbd>K</kbd>
           </button>
         )}
@@ -1642,7 +1848,11 @@ export function SpeechCard({ world }: { world: GameWorld }) {
   const c = CAST[line.speaker];
   const speakerLabel = castName(line.speaker, profile);
   return (
-    <div className="speech card" role="region" aria-label={`${speakerLabel} says`}>
+    <div
+      className="speech card"
+      role="region"
+      aria-label={t('hud.speakerSays', { speaker: speakerLabel }, '{speaker} says')}
+    >
       <Badge speaker={line.speaker} />
       <span className="speech-body">
         <b style={{ color: `var(--ui-${c.color === 'cyan' ? 'blue' : c.color})` }}>{speakerLabel}</b>
@@ -1651,14 +1861,14 @@ export function SpeechCard({ world }: { world: GameWorld }) {
       <button
         type="button"
         className="kit kit-cream speech-close"
-        aria-label="Close dialogue"
+        aria-label={t('hud.closeDialogueAria', undefined, 'Close dialogue')}
         onClick={() => {
           world.skipLine();
           useGame.getState().bump();
           play('click');
         }}
       >
-        Got it
+        {t('learned.gotIt', undefined, 'Got it')}
       </button>
     </div>
   );

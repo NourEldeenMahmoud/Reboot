@@ -1,5 +1,6 @@
 import { UI_THEME } from '../../../style/uiTheme';
 import { play } from '../../audio/sfx';
+import { t, useLocale } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 
@@ -9,6 +10,7 @@ import { useGame } from '../../store';
  * and confirms that grading is always performed by the simulation.
  */
 export function AiTracePanel({ world }: { world: GameWorld }) {
+  useLocale();
   const open = useGame((s) => s.aiTraceOpen);
   useGame((s) => s.version);
   if (!open) return null;
@@ -17,7 +19,7 @@ export function AiTracePanel({ world }: { world: GameWorld }) {
 
   return (
     <aside
-      aria-label="AI Trace"
+      aria-label={t('hud.aiTrace', undefined, 'AI Trace')}
       style={{
         position: 'fixed',
         top: '64px',
@@ -37,7 +39,9 @@ export function AiTracePanel({ world }: { world: GameWorld }) {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ fontSize: '0.82rem', color: UI_THEME.tealLight }}>AI Trace (Judges)</strong>
+        <strong style={{ fontSize: '0.82rem', color: UI_THEME.tealLight }}>
+          {t('aiTrace.title', undefined, 'AI Trace (Judges)')}
+        </strong>
         <button
           type="button"
           className="kit kit-rust kit-sm"
@@ -46,16 +50,23 @@ export function AiTracePanel({ world }: { world: GameWorld }) {
             play('click');
           }}
         >
-          Close
+          {t('common.close', undefined, 'Close')}
         </button>
       </div>
       <div style={{ opacity: 0.78, marginBottom: '8px' }}>
-        Settlers report events only (no chat). Questions go to HUB. Grading is strictly deterministic in the
-        simulation.
+        {t(
+          'aiTrace.desc',
+          undefined,
+          'Settlers report events only (no chat). Questions go to HUB. Grading is strictly deterministic in the simulation.',
+        )}
       </div>
       {entries.length === 0 ? (
         <div style={{ opacity: 0.7, fontStyle: 'italic' }}>
-          No work orders triggered yet. Progress to night or workshop debate to inspect traces.
+          {t(
+            'aiTrace.empty',
+            undefined,
+            'No work orders triggered yet. Progress to night or workshop debate to inspect traces.',
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -84,17 +95,19 @@ export function AiTracePanel({ world }: { world: GameWorld }) {
                 </span>
               </div>
               <div>
-                <span style={{ opacity: 0.72 }}>Rules:</span> {entry.eligibleRules.join(', ') || '—'}
+                <span style={{ opacity: 0.72 }}>{t('aiTrace.rules', undefined, 'Rules:')}</span>{' '}
+                {entry.eligibleRules.join(', ') || '—'}
               </div>
               <div>
-                <span style={{ opacity: 0.72 }}>Chosen:</span> {entry.chosenReason}
+                <span style={{ opacity: 0.72 }}>{t('aiTrace.chosen', undefined, 'Chosen:')}</span>{' '}
+                {entry.chosenReason}
               </div>
               <div>
-                <span style={{ opacity: 0.72 }}>Validation:</span>{' '}
+                <span style={{ opacity: 0.72 }}>{t('aiTrace.validation', undefined, 'Validation:')}</span>{' '}
                 {entry.validationOk ? '✓' : '✗'} {entry.validationReason}
               </div>
               <div>
-                <span style={{ opacity: 0.72 }}>Graded by:</span>{' '}
+                <span style={{ opacity: 0.72 }}>{t('aiTrace.gradedBy', undefined, 'Graded by:')}</span>{' '}
                 <strong style={{ color: UI_THEME.tealLight }}>{entry.gradedBy}</strong>
               </div>
               <div

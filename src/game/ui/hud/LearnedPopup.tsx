@@ -1,5 +1,7 @@
 import { play } from '../../audio/sfx';
 import { libraryEntry } from '../../content/library';
+import { t, useLocale } from '../../i18n';
+import { libraryTitle } from '../../i18n/content';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { openLibrary } from '../actions';
@@ -11,6 +13,7 @@ import { Icon } from '../Icons';
  */
 export function DiscoveryToast({ world }: { world: GameWorld }) {
   void world;
+  useLocale();
   useGame((s) => s.version);
   const cinematic = useGame((s) => s.cinematic);
   const minigame = useGame((s) => s.minigame);
@@ -33,14 +36,19 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
   if (!mode) return null;
 
   if (mode === 'unlock' && unlockEntry) {
+    const title = libraryTitle(unlockEntry.id, unlockEntry.title);
     return (
-      <aside className="discovery-toast card" role="status" aria-label={`Unlocked: ${unlockEntry.title}`}>
+      <aside
+        className="discovery-toast card"
+        role="status"
+        aria-label={t('learned.unlockAria', { title }, 'Unlocked: {title}')}
+      >
         <span className="discovery-icon">
           <Icon name="library" size={28} />
         </span>
         <div className="discovery-body">
-          <small className="label">New in your Library</small>
-          <b>{unlockEntry.title}</b>
+          <small className="label">{t('learned.newInLibrary', undefined, 'New in your Library')}</small>
+          <b>{title}</b>
         </div>
         <div className="discovery-actions">
           <button
@@ -50,10 +58,14 @@ export function DiscoveryToast({ world }: { world: GameWorld }) {
               openLibrary(unlockEntry.id);
             }}
           >
-            Open
+            {t('learned.open', undefined, 'Open')}
           </button>
-          <button className="kit kit-teal" onClick={dismiss} aria-label="Dismiss">
-            Got it
+          <button
+            className="kit kit-teal"
+            onClick={dismiss}
+            aria-label={t('learned.dismiss', undefined, 'Dismiss')}
+          >
+            {t('learned.gotIt', undefined, 'Got it')}
           </button>
         </div>
       </aside>

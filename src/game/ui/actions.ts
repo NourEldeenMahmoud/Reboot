@@ -1,6 +1,8 @@
 import { play } from '../audio/sfx';
 import type { ObjectiveAction } from '../content/missions';
 import { isCartWorkOrder, type WorkOrderTemplate } from '../content/workOrders';
+import { getLocale, t } from '../i18n';
+import { buildingTypeLabel } from '../i18n/content';
 import { BUILDING_DEFS } from '../sim/defs';
 import type { EntityRef } from '../sim/types';
 import type { GameWorld } from '../sim/world';
@@ -139,7 +141,8 @@ export function openWorkOrderRequest(world: GameWorld, tpl: WorkOrderTemplate): 
       play('click');
       return;
     }
-    showObjectiveOnMap(world, { kind: 'building', id: b.id }, tpl.fallback.adult.en);
+    const hintText = getLocale() === 'ar-EG' ? tpl.fallback.adult.ar : tpl.fallback.adult.en;
+    showObjectiveOnMap(world, { kind: 'building', id: b.id }, hintText);
     return;
   }
   const cart = firstHauler(world);
@@ -148,27 +151,31 @@ export function openWorkOrderRequest(world: GameWorld, tpl: WorkOrderTemplate): 
     return;
   }
   const target = world.buildings.find((x) => x.type === tpl.building);
-  if (target) showObjectiveOnMap(world, { kind: 'building', id: target.id }, tpl.fallback.adult.en);
+  if (target) {
+    const hintText = getLocale() === 'ar-EG' ? tpl.fallback.adult.ar : tpl.fallback.adult.en;
+    showObjectiveOnMap(world, { kind: 'building', id: target.id }, hintText);
+  }
 }
 
 /** Label for the primary action button on an incoming settler request. */
 export function workOrderActionLabel(tpl: WorkOrderTemplate, world?: GameWorld): string {
-  if (tpl.id === 'nadia-explore') return 'Open Orders';
+  if (tpl.id === 'nadia-explore') return t('actions.openOrders', undefined, 'Open Orders');
   if (tpl.id === 'pump-site' && world && !world.buildings.some((x) => x.type === 'water')) {
-    return 'Build Water Pump';
+    return t('actions.buildBuilding', { label: buildingTypeLabel('water') }, 'Build {label}');
   }
-  if (isCartWorkOrder(tpl)) return 'Program Cart-1';
+  if (isCartWorkOrder(tpl)) return t('actions.programCart1', undefined, 'Program Cart-1');
   if (BUILDING_DEFS[tpl.buildingType].programmable) {
+    const label = buildingTypeLabel(tpl.buildingType);
     if (world) {
       const b =
         world.buildings.find((x) => x.type === tpl.buildingType && x.state === 'operational') ??
         world.buildings.find((x) => x.type === tpl.buildingType);
-      if (!b) return `Build ${BUILDING_DEFS[tpl.buildingType].label}`;
-      if (b.state !== 'operational') return `Show ${BUILDING_DEFS[tpl.buildingType].label}`;
+      if (!b) return t('actions.buildBuilding', { label }, 'Build {label}');
+      if (b.state !== 'operational') return t('actions.showBuilding', { label }, 'Show {label}');
     }
-    return `Program ${BUILDING_DEFS[tpl.buildingType].label}`;
+    return t('actions.programBuilding', { label }, 'Program {label}');
   }
-  return 'Open Request';
+  return t('actions.openRequest', undefined, 'Open Request');
 }
 
 /** Debug-only auto-action shortcut (kept behind __REBOOT_DEBUG_AUTO_ACTION__ for tests). */

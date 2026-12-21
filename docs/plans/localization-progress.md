@@ -67,3 +67,26 @@
 - الإنجليزي متطابق في 886 لقطة، وتركيب الصفحة في العربي هو نفسه.
 - `Scout` بقى "مستكشف"، عشان "كشّاف" هي ترجمة الـ Floodlight.
 - `tests/unit/asset-publication.test.ts` بيقع أحياناً على ويندوز بـ `EPERM` وهو بيغيّر اسم ملف مؤقت. مالوش علاقة بالترجمة.
+
+## المرحلة 2B (كروم الواجهة للشاشات الرئيسية)
+
+- **الـ HUD وعلامات العالم**:
+  - اتوصّل `Hud.tsx` (`TopBar`، `CrewChips`، `SkipTimeButton`، `MissionTracker`، `ChapterCompleteCard`، `ChapterBriefCard`، `IncomingRequestBanner`، `GoalList`، `Inspector`، `CommandBar`، `SpeechCard`)، و`LearnedPopup.tsx`، و`WorldLabels.tsx`، وكروم `HubVoiceButton.tsx` (من غير نصوص الكلام المنطوق) مع الحفاظ على `voiceIdForText` بالإنجليزي.
+- **اللوحات والقائمة الرئيسية والمساعد**:
+  - اتوصّل `TitleScreen.tsx` (القائمة الرئيسية وشاشة التحميل وتأكيد اللعبة الجديدة بس، والكريدتس فضلت إنجليزي زي ما هي واتشالت مفاتيح الكريدتس القديمة `title.credits*`/`title.teamRole`/`title.thirdParty` من القواميس).
+  - اتوصّل `Panels.tsx` (`PanelFrame`، `BuildMenu`، `ProgramsPanel`، `LibraryPanel`، `ManualPage`، `BuildOnDiff`، `CodeBreakdown`، `Example`، `SettingsPanel`، `ChapterSelectPanel`، `PauseMenu`)، و`AssistantPanel.tsx`، و`AiTracePanel.tsx`.
+- **الأفعال والأحداث والمشهد وحالات المحاكاة**:
+  - اتوصّلت نصوص `actions.ts` و`events.ts` و`scene/effects/Overlays.tsx` و`scene/GameCanvas.tsx` و`assistant/assistantBridge.ts`.
+  - اتضافت `translateSimText` ومساعدات المباني والموارد والوظائف في `src/game/i18n/content.ts` لترجمة حالات المحاكاة (`hero.status`، `settler.status`، أسباب البناء والنقل، `hero-blocked`، `b.codeStatus`) وقت العرض من غير ما نلمس إنجليزي المحاكاة.
+  - اتحدثت القواميس (`en`/`ar-EG` لـ `ui.ts` و`content.ts`) لتطابق النصوص الإنجليزية الحالية (بما فيها أرقام الفصول الحالية ومواصفات المباني `BUILDING_DEFS.io`)، واتعدّل اقتباس زر الراديو في `mission.obj.decode-radio.hint.0` لـ «📻 فك شفرة الإشارة».
+- **الاختبارات والتحقق**:
+  - اتوسّع `tests/unit/i18n-source-sync.test.ts` ليشمل `CAST.role` و`RESOURCE_LABEL` و`BUILDING_DEFS.io.*` و`AGE_BAND_OPTIONS` و`EXPERIENCE_OPTIONS`، مع اختبار جديد يتأكد إن كل مفتاح ترجمة حرفي في `src/` موجود في `en` و`ar-EG`.
+  - مقارنة الإنجليزي مع الأساس: `shots 886 886 different 0`، وتركيب العربي: `structure differs: 0` بدون أي تسريب إنجليزي غير المسموح (الكود والأسماء والكريدتس و`ConceptDiagram` الخاص بالمرحلة الموازية).
+
+## مراجعة المرحلة 2B
+
+- الإنجليزي متطابق في 886 لقطة، وتركيب الصفحة في العربي هو نفسه.
+- زر الـ Shop في الشريط بقى "المتجر"، زي اسم الشاشة والتلميحات.
+- "المضخوخة" بقت "المتاحة"، وزر Hush بقى "وقّف الصوت".
+- الكريدتس زي ما هي على `main`. المترجم هو زرار القائمة بس.
+- العربي لسه متجربش في متصفح حقيقي. ده في المرحلة 6.

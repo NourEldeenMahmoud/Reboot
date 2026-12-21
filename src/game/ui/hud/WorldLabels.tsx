@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { UI_THEME } from '../../../style/uiTheme';
 import { sampleWorldHeight } from '../../../world/mapTerrain';
 import { labelView, projectToScreen } from '../../scene/labelProjection';
-import { BUILDING_DEFS, PROFESSION_META } from '../../sim/defs';
 import type { EntityRef } from '../../sim/types';
 import { castName } from '../../assistant/profile';
+import { t, useLocale } from '../../i18n';
+import { buildingTypeLabel, professionLabel } from '../../i18n/content';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { describeBuilding } from '../terminals/buildingInfo';
@@ -60,6 +61,7 @@ function refPos(w: GameWorld, ref: EntityRef): { x: number; z: number } | null {
 
 /** Name pills, status dots, speech bubbles, "?" problem markers, construction progress and the objective "!". */
 export function WorldLabels({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const selection = useGame((s) => s.selection);
   const objectiveTarget = useGame((s) => s.objectiveTarget);
@@ -75,7 +77,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
       >
         <div className="wl-pill wl-hero">
           <span className="wl-dot" />
-          {world.rover.mounted ? `${heroLabel} · Buggy` : heroLabel}
+          {world.rover.mounted ? `${heroLabel} · ${t('wl.buggy', undefined, 'Buggy')}` : heroLabel}
           {world.hero.carrying ? ` · ${world.hero.carrying.amount}` : ''}
         </div>
       </Anchored>
@@ -83,7 +85,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
         <Anchored key="rover-parked" get={() => world.rover} height={2.55}>
           <div className="wl-pill wl-idle">
             <span className="wl-dot" />
-            Scout Buggy (V)
+            {t('wl.scoutBuggyKey', undefined, 'Scout Buggy (V)')}
           </div>
         </Anchored>
       )}
@@ -95,7 +97,6 @@ export function WorldLabels({ world }: { world: GameWorld }) {
             (selection?.kind === 'settler' && selection.id === s.id),
         )
         .map((s) => {
-          const meta = PROFESSION_META[s.profession];
           const sel = selection?.kind === 'settler' && selection.id === s.id;
           const hasBubble = Boolean(s.bubble && s.bubble.until > world.time);
           return (
@@ -112,7 +113,9 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                       name={s.hungry ? 'food' : s.canWork ? PROFESSION_ICON[s.profession] : 'home'}
                       size={15}
                     />
-                    {sel ? `${s.name} · ${s.canWork ? meta.label : 'Resident'}` : 'Hungry'}
+                    {sel
+                      ? `${s.role !== 'settler' ? castName(s.role) : s.name === 'Nadia' ? t('cast.nadia.name', undefined, s.name) : s.name} · ${s.canWork ? professionLabel(s.profession) : t('wl.resident', undefined, 'Resident')}`
+                      : t('wl.hungry', undefined, 'Hungry')}
                   </div>
                 )}
               </div>
@@ -172,13 +175,13 @@ export function WorldLabels({ world }: { world: GameWorld }) {
             const alertText =
               b.state === 'damaged'
                 ? b.type === 'hub'
-                  ? 'Offline'
-                  : 'Broken'
+                  ? t('wl.offline', undefined, 'Offline')
+                  : t('wl.broken', undefined, 'Broken')
                 : why
                   ? why.short
                   : waitingFood > 0
-                    ? `Haul ${waitingFood}`
-                    : `Haul ${waitingKit}`;
+                    ? t('wl.haul', { count: waitingFood }, 'Haul {count}')
+                    : t('wl.haul', { count: waitingKit }, 'Haul {count}');
             const pinHeight =
               b.type === 'comms'
                 ? 11
@@ -189,7 +192,10 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                     : 7.2;
             return (
               <Anchored key={b.id} get={() => b} height={pinHeight}>
-                <div className={`wl-alert-pin ${alertTone}`} title={`${BUILDING_DEFS[b.type].label}: ${alertText}`}>
+                <div
+                  className={`wl-alert-pin ${alertTone}`}
+                  title={`${buildingTypeLabel(b.type)}: ${alertText}`}
+                >
                   <span className="wl-alert-ring" aria-hidden />
                   <Icon name={alertIcon} size={18} />
                   <span className="wl-alert-bang" aria-hidden>
@@ -200,31 +206,35 @@ export function WorldLabels({ world }: { world: GameWorld }) {
             );
           }
 
+          const bLabel = buildingTypeLabel(b.type);
           return (
             <Anchored key={b.id} get={() => b} height={b.state === 'construction' ? 3 : 7}>
               <div className="wl-build">
                 <div className="wl-build-title">
                   {b.state === 'construction'
-                    ? `${BUILDING_DEFS[b.type].label} site`
-                    : BUILDING_DEFS[b.type].label}
+                    ? t('wl.site', { label: bLabel }, '{label} site')
+                    : bLabel}
                 </div>
                 {isSelected && (
                   <div className="wl-build-sub">
-                    code: <b>{b.name}</b>
+                    {t('wl.codePrefix', undefined, 'code:')} <b>{b.name}</b>
                   </div>
                 )}
                 {waitingFood > 0 && (
                   <div className="wl-build-sub wl-why">
-                    <Icon name="food" size={13} /> {waitingFood}/14 · needs haul
+                    <Icon name="food" size={13} /> {waitingFood}/14 · {t('wl.needsHaul', undefined, 'needs haul')}
                   </div>
                 )}
                 {waitingKit > 0 && (
                   <div className="wl-build-sub wl-why">
-                    <Icon name="repairKits" size={13} /> {waitingKit}/14 · waiting haul
+                    <Icon name="repairKits" size={13} /> {waitingKit}/14 ·{' '}
+                    {t('wl.waitingHaul', undefined, 'waiting haul')}
                   </div>
                 )}
                 {b.state === 'damaged' && (
-                  <div className="wl-build-sub wl-warn">{b.type === 'hub' ? 'Offline' : 'Broken'}</div>
+                  <div className="wl-build-sub wl-warn">
+                    {b.type === 'hub' ? t('wl.offline', undefined, 'Offline') : t('wl.broken', undefined, 'Broken')}
+                  </div>
                 )}
                 {b.state === 'construction' && (
                   <>
@@ -235,8 +245,12 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                       />
                     </div>
                     <div className="wl-build-sub">
-                      {b.delivered}/{b.required} Materials
-                      {` · ${Math.round(b.progress * 100)}% built`}
+                      {t(
+                        'wl.materialsCount',
+                        { delivered: b.delivered, required: b.required },
+                        '{delivered}/{required} Materials',
+                      )}
+                      {t('wl.builtPct', { pct: Math.round(b.progress * 100) }, ' · {pct}% built')}
                     </div>
                   </>
                 )}
@@ -247,12 +261,15 @@ export function WorldLabels({ world }: { world: GameWorld }) {
                 )}
                 {b.lastLiveWrong && (
                   <div className="wl-build-sub wl-warn" style={{ color: UI_THEME.rustLight, fontWeight: 600 }}>
-                    ✗ {b.type === 'lamp' ? 'ON by day!' : 'Rule mismatch'}
+                    ✗{' '}
+                    {b.type === 'lamp'
+                      ? t('wl.onByDay', undefined, 'ON by day!')
+                      : t('wl.ruleMismatch', undefined, 'Rule mismatch')}
                   </div>
                 )}
                 {!b.lastLiveWrong && b.state === 'operational' && b.codeSource && (
                   <div className="wl-build-sub" style={{ color: UI_THEME.green }}>
-                    ● Programmed
+                    ● {t('wl.programmed', undefined, 'Programmed')}
                   </div>
                 )}
               </div>

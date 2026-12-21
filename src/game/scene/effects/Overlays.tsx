@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getPaletteHex } from '../../../style/tokens';
 import { play } from '../../audio/sfx';
+import { t } from '../../i18n';
 import { sampleWorldHeight } from '../../../world/mapTerrain';
 import { BUILDING_DEFS } from '../../sim/defs';
 import type { EntityRef } from '../../sim/types';
@@ -458,7 +459,14 @@ export function ExplorationBeacons({ world }: { world: GameWorld }) {
                 st.editorInsert(`"${site.code}"`);
                 play('click');
               } else {
-                st.toast(`${site.name}: order Nadia with nadia.explore("${site.code}")`, 'info');
+                st.toast(
+                  t(
+                    'scene.siteOrderHint',
+                    { name: site.name, code: site.code },
+                    '{name}: order Nadia with nadia.explore("{code}")',
+                  ),
+                  'info',
+                );
               }
             }}
           >

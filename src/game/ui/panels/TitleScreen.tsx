@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { play } from '../../audio/sfx';
 import { filmRuntime } from '../../cinematic/runtime';
+import { t, tp, useLocale } from '../../i18n';
 import { loadGame, newGame, saveInfo } from '../../session';
 import { ChapterSelectPanel, SettingsPanel } from './Panels';
 import pkg from '../../../../package.json';
@@ -18,10 +19,10 @@ const TIPS = [
 /** "3 min ago" style label for the save slot. */
 function ago(ts: number): string {
   const s = Math.max(0, (Date.now() - ts) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
+  if (s < 60) return t('common.justNow', undefined, 'just now');
+  if (s < 3600) return tp('common.minAgo', Math.round(s / 60));
+  if (s < 86400) return tp('common.hourAgo', Math.round(s / 3600));
+  return tp('common.dayAgo', Math.round(s / 86400));
 }
 
 /** One main-menu entry: the label and a one-line hint. */
@@ -66,8 +67,9 @@ const BAR_CAP = 97;
  * ever moves forward, eases smoothly, and reaches 100% once loading has really settled.
  */
 function LoadingVeil() {
+  useLocale();
   const { active, loaded, total } = useProgress();
-  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
+  const [tipIdx] = useState(() => Math.floor(Math.random() * TIPS.length));
   const [shown, setShown] = useState(0);
   const [done, setDone] = useState(false);
   // Latest loader state, read by the animation loop below.
@@ -122,13 +124,13 @@ function LoadingVeil() {
   return (
     <div className={`title-loading ${full ? 'is-out' : ''}`} role="status">
       <div className="title-logo title-logo-lg">
-        REBOOT<span>Home Valley</span>
+        REBOOT<span>{t('title.subtitle', undefined, 'Home Valley')}</span>
       </div>
-      <div className="title-loadbar" aria-label={`Loading ${pct}%`}>
+      <div className="title-loadbar" aria-label={t('title.loadingAria', { pct }, 'Loading {pct}%')}>
         <i style={{ width: `${shown}%` }} />
       </div>
-      <small>Waking the valley… {pct}%</small>
-      <p className="title-loading-tip">{tip}</p>
+      <small>{t('title.wakingValley', { pct }, 'Waking the valley… {pct}%')}</small>
+      <p className="title-loading-tip">{t(`title.tip.${tipIdx + 1}`, undefined, TIPS[tipIdx])}</p>
     </div>
   );
 }
@@ -152,6 +154,7 @@ function TitleCutVeil() {
 }
 
 export function TitleScreen() {
+  useLocale();
   const [sub, setSub] = useState<Sub>('none');
   const [leaving, setLeaving] = useState(false);
   const info = saveInfo();
@@ -219,34 +222,38 @@ export function TitleScreen() {
         <h1 className="title-logo title-logo-main" data-text="REBOOT">
           REBOOT
           <i className="title-cursor" aria-hidden />
-          <span>Home Valley</span>
+          <span>{t('title.subtitle', undefined, 'Home Valley')}</span>
         </h1>
-        <nav className="title-nav" ref={navRef} aria-label="Main menu">
+        <nav className="title-nav" ref={navRef} aria-label={t('title.mainMenuAria', undefined, 'Main menu')}>
           {info && (
             <MenuButton
               primary
-              label="Continue"
-              hint={`${info.label} · saved ${ago(info.savedAt)}`}
+              label={t('title.continue', undefined, 'Continue')}
+              hint={t(
+                'title.continueHint',
+                { label: info.label, ago: ago(info.savedAt) },
+                '{label} · saved {ago}',
+              )}
               onClick={() => go(() => loadGame())}
             />
           )}
           <MenuButton
             primary={!info}
-            label="New game"
-            hint="Wake the valley, one machine at a time"
+            label={t('title.newGame', undefined, 'New game')}
+            hint={t('title.newGameHint', undefined, 'Wake the valley, one machine at a time')}
             onClick={startNew}
           />
           <MenuButton
-            label="Chapter select"
-            hint="Jump into any chapter, camp ready"
+            label={t('title.chapterSelect', undefined, 'Chapter select')}
+            hint={t('title.chapterSelectHint', undefined, 'Jump into any chapter, camp ready')}
             onClick={() => (play('click'), setSub('chapters'))}
           />
           <MenuButton
-            label="Settings"
-            hint="Text, sound, graphics, accessibility"
+            label={t('title.settings', undefined, 'Settings')}
+            hint={t('title.settingsHint', undefined, 'Text, sound, graphics, accessibility')}
             onClick={() => (play('click'), setSub('settings'))}
           />
-          <MenuButton label="Credits" onClick={() => (play('click'), setSub('credits'))} />
+          <MenuButton label={t('title.credits', undefined, 'Credits')} onClick={() => (play('click'), setSub('credits'))} />
         </nav>
       </aside>
 
@@ -254,29 +261,39 @@ export function TitleScreen() {
         <span>v{pkg.version}</span>
       </footer>
 
-      {sub === 'confirm-new' && (
-        <div className="title-modal" onClick={() => setSub('none')}>
-          <div
-            className="title-confirm card"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2>Start a new game?</h2>
-            <p>
-              Your saved game (<b>{info?.label}</b>) will be replaced the first time the new game saves.
-            </p>
-            <div className="title-confirm-actions">
-              <button className="kit kit-cream" onClick={() => setSub('none')}>
-                Keep my save
-              </button>
-              <button className="kit kit-amber" onClick={() => go(newGame)}>
-                Start new game
-              </button>
+      {sub === 'confirm-new' &&
+        (() => {
+          const confirmParts = t(
+            'title.confirmNewBody',
+            { label: '__LABEL__' },
+            'Your saved game ({label}) will be replaced the first time the new game saves.',
+          ).split('__LABEL__');
+          return (
+            <div className="title-modal" onClick={() => setSub('none')}>
+              <div
+                className="title-confirm card"
+                role="dialog"
+                aria-modal="true"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2>{t('title.confirmNewTitle', undefined, 'Start a new game?')}</h2>
+                <p>
+                  {confirmParts[0]}
+                  <b>{info?.label}</b>
+                  {confirmParts[1]}
+                </p>
+                <div className="title-confirm-actions">
+                  <button className="kit kit-cream" onClick={() => setSub('none')}>
+                    {t('title.keepSave', undefined, 'Keep my save')}
+                  </button>
+                  <button className="kit kit-amber" onClick={() => go(newGame)}>
+                    {t('title.startNewGame', undefined, 'Start new game')}
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
 
       {sub === 'credits' && (
         <div className="title-modal" onClick={() => setSub('none')}>

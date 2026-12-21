@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AGE_BAND_OPTIONS, EXPERIENCE_OPTIONS } from '../../src/game/assistant/profile';
 import { CAST } from '../../src/game/content/cast';
 import { BUILDING_DOES, BUILDING_IF_STOPPED, BUILDING_WHEN } from '../../src/game/content/campPages';
 import { allPages, CATEGORY_LABEL } from '../../src/game/content/library';
@@ -8,7 +11,7 @@ import { arEG } from '../../src/game/i18n/locales/ar-EG';
 import { en } from '../../src/game/i18n/locales/en';
 import type { TranslationValue } from '../../src/game/i18n/types';
 import { CHAPTER_PRESETS } from '../../src/game/session';
-import { BUILDING_DEFS, PROFESSION_META } from '../../src/game/sim/defs';
+import { BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL } from '../../src/game/sim/defs';
 import { TEXT_LESSONS } from '../../src/game/ui/concepts/lessons';
 import { BUILD_ON_EXAMPLES, SECOND_EXAMPLES } from '../../src/game/ui/editors/codeExplainer';
 
@@ -99,10 +102,19 @@ describe('dictionary entries match the English in the code', () => {
   ]);
 
   const pairs: Array<[string, string | undefined]> = [
-    ...Object.entries(CAST).map(([k, c]): [string, string] => [`cast.${k}.name`, c.name]),
+    ...Object.entries(CAST).flatMap(([k, c]): Array<[string, string]> => [
+      [`cast.${k}.name`, c.name],
+      [`cast.${k}.role`, c.role],
+    ]),
+    ...Object.entries(RESOURCE_LABEL).map(([k, v]): [string, string] => [`resource.${k}`, v]),
+    ...AGE_BAND_OPTIONS.map((o): [string, string] => [`profile.age.${o.value}`, o.label]),
+    ...EXPERIENCE_OPTIONS.map((o): [string, string] => [`profile.exp.${o.value}`, o.label]),
     ...Object.entries(BUILDING_DEFS).flatMap(([k, d]): Array<[string, string]> => [
       [`building.${k}.label`, d.label],
+      [`building.${k}.io.inputs`, d.io.inputs],
+      [`building.${k}.io.process`, d.io.process],
       [`building.${k}.io.outputs`, d.io.outputs],
+      [`building.${k}.io.routeTo`, d.io.routeTo],
     ]),
     ...Object.entries(PROFESSION_META).flatMap(([k, m]): Array<[string, string]> => [
       [`profession.${k}.label`, m.label],
@@ -197,5 +209,35 @@ describe('dictionary entries match the English in the code', () => {
       }
     }
     expect(orphans).toEqual([]);
+  });
+
+  it('has every literal translation key used in src/ present in both en and ar-EG', () => {
+    const srcRoot = join(process.cwd(), 'src');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (full.endsWith(join('i18n', 'locales'))) continue;
+          walk(full);
+        } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+          files.push(full);
+        }
+      }
+    };
+    walk(srcRoot);
+
+    const callRe = /\b(?:t|tp|tc|hasTranslation)\(\s*['"]([a-zA-Z0-9_.-]+)['"]/g;
+    const missing: string[] = [];
+    for (const file of files) {
+      const content = readFileSync(file, 'utf8');
+      for (const m of content.matchAll(callRe)) {
+        const key = m[1];
+        if (!key.includes('.')) continue;
+        if (!(key in en)) missing.push(`missing en:${key} (${file})`);
+        if (!(key in arEG)) missing.push(`missing ar-EG:${key} (${file})`);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });
