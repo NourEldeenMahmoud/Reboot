@@ -16,6 +16,7 @@ export const enUi: TranslationDict = {
   'common.hourAgo': { one: '{count} h ago', other: '{count} h ago' },
   'common.dayAgo': { one: '{count} d ago', other: '{count} d ago' },
 
+  'title.logo': 'REBOOT',
   'title.subtitle': 'Home Valley',
   'title.mainMenuAria': 'Main menu',
   'title.loadingAria': 'Loading {pct}%',

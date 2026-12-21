@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getLocaleOption, useI18n } from './i18n';
+import { getLocaleOption, t, useI18n } from './i18n';
 import { assistantEnabled, getAssistantBridge } from './assistant/assistantBridge';
 import { play, setVolume } from './audio/sfx';
 import { addPlaySeconds } from './report/learningJournal';
@@ -60,6 +60,7 @@ export function GameApp() {
     const root = document.documentElement;
     const localeOpt = getLocaleOption(settings.locale);
     root.lang = localeOpt.htmlLang;
+    document.title = t('title.logo', undefined, 'REBOOT');
     root.classList.toggle('is-rtl', localeOpt.dir === 'rtl');
     root.classList.toggle('is-ar-code', settings.locale === 'ar-EG' && settings.codeLanguage === 'ar');
     root.style.setProperty('--ui-scale', String(settings.textScale));
@@ -85,7 +86,7 @@ export function GameApp() {
 
   useGameKeys(world);
 
-  if (!world) return <div className="boot">REBOOT</div>;
+  if (!world) return <div className="boot">{t('title.logo', undefined, 'REBOOT')}</div>;
   return (
     <div className={`game-root screen-${screen}`}>
       <div className="canvas-wrap">

@@ -37,6 +37,7 @@ export const arUi: TranslationDict = {
     other: 'منذ {count} يوم',
   },
 
+  'title.logo': 'ريبوت',
   'title.subtitle': 'وادي الوطن',
   'title.mainMenuAria': 'القائمة الرئيسية',
   'title.loadingAria': 'جارٍ التحميل {pct}%',

@@ -124,7 +124,8 @@ function LoadingVeil() {
   return (
     <div className={`title-loading ${full ? 'is-out' : ''}`} role="status">
       <div className="title-logo title-logo-lg">
-        REBOOT<span>{t('title.subtitle', undefined, 'Home Valley')}</span>
+        {t('title.logo', undefined, 'REBOOT')}
+        <span>{t('title.subtitle', undefined, 'Home Valley')}</span>
       </div>
       <div className="title-loadbar" aria-label={t('title.loadingAria', { pct }, 'Loading {pct}%')}>
         <i style={{ width: `${shown}%` }} />
@@ -219,8 +220,8 @@ export function TitleScreen() {
       <TitleCutVeil />
       <div className="title-vignette" aria-hidden />
       <aside className="title-menu">
-        <h1 className="title-logo title-logo-main" data-text="REBOOT">
-          REBOOT
+        <h1 className="title-logo title-logo-main" data-text={t('title.logo', undefined, 'REBOOT')}>
+          {t('title.logo', undefined, 'REBOOT')}
           <i className="title-cursor" aria-hidden />
           <span>{t('title.subtitle', undefined, 'Home Valley')}</span>
         </h1>

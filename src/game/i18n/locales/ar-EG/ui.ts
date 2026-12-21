@@ -37,6 +37,7 @@ export const arEgUi: TranslationDict = {
     other: 'من {count} يوم',
   },
 
+  'title.logo': 'ريبوت',
   'title.subtitle': 'وادي البيت',
   'title.mainMenuAria': 'القائمة الرئيسية',
   'title.loadingAria': 'بيحمّل {pct}%',
