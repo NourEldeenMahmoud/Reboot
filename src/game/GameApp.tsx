@@ -67,9 +67,11 @@ export function GameApp() {
     setVolume(settings.volume);
   }, [settings]);
 
-  // Settlers speak in the UI language (their lines already carry both).
+  // Settlers and the AI assistant follow the UI language.
   useEffect(() => {
-    if (world) world.voiceContext.locale = settings.locale === 'ar-EG' ? 'ar' : 'en';
+    const shortLocale = settings.locale === 'ar-EG' ? 'ar' : 'en';
+    if (world) world.voiceContext.locale = shortLocale;
+    getAssistantBridge().setLocale(shortLocale);
   }, [world, settings.locale]);
 
   useEffect(() => {
