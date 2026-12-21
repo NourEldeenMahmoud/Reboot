@@ -7,6 +7,10 @@
   font-family: 'Cairo';
   src: url('../fonts/cairo-arabic.woff2') format('woff2');
   font-weight: 200 1000;
+  /* Same line height as Nunito, so Arabic never makes a panel taller than English. */
+  ascent-override: 101.1%;
+  descent-override: 35.3%;
+  line-gap-override: 0%;
   font-style: normal;
   font-display: swap;
   unicode-range:
@@ -25,6 +29,24 @@
 html.is-rtl {
   --font: 'Cairo', 'Nunito', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Cairo', 'Fredoka', 'Nunito', 'Segoe UI', sans-serif;
+  /* Cairo only covers Arabic letters, so code itself keeps the mono font. */
+  --font-mono: 'Cairo', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Every text run finds its own direction, so full stops and arrows land on the correct side.
+   Blocks stay on the left like English unless a rule below (or a component) aligns them. */
+html.is-rtl body {
+  text-align: left;
+}
+
+html:where(.is-rtl) :where(
+  p, li, h1, h2, h3, h4, h5, h6, span, b, strong, small, em, label, button, td, th, summary, div
+) {
+  unicode-bidi: plaintext;
+}
+
+html:where(.is-rtl) p {
+  text-align: right;
 }
 
 /* Easy-read mode must keep Cairo and never add letter-spacing to Arabic (breaks cursive joining). */
@@ -483,4 +505,33 @@ html.is-rtl :where(
 ) {
   direction: ltr;
   unicode-bidi: isolate;
+}
+
+/* ---------- 4. Rows keep the English order ----------
+   direction: rtl on a flex row would also swap its icon and text. Reversing the row undoes that, so the
+   text still reads right-to-left but nothing moves. */
+
+html.is-rtl :is(
+  .wl-pill,
+  .profile-section .field,
+  .profile-section .toggle,
+  .bcard-head,
+  .bcard-block li,
+  .mode-tabs button,
+  .term-coach .coach-head-row,
+  .term-coach .coach-quote,
+  .term-coach .coach-line,
+  .term-coach .coach-actions-row,
+  .term-coach button
+) {
+  flex-direction: row-reverse;
+}
+
+/* Progress bars fill from the same side as in English. */
+html.is-rtl .bar {
+  direction: ltr;
+}
+
+html.is-rtl .term-coach :is(.coach-head-row, .coach-quote, .coach-line, .coach-actions-row, button) {
+  direction: rtl;
 }

@@ -67,6 +67,11 @@ export function GameApp() {
     setVolume(settings.volume);
   }, [settings]);
 
+  // Settlers speak in the UI language (their lines already carry both).
+  useEffect(() => {
+    if (world) world.voiceContext.locale = settings.locale === 'ar-EG' ? 'ar' : 'en';
+  }, [world, settings.locale]);
+
   useEffect(() => {
     const id = window.setInterval(() => {
       const st = useGame.getState();

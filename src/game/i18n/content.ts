@@ -1,7 +1,8 @@
 import type { LibraryCategory } from '../content/library';
 import type { ChapterId } from '../session';
 import { BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL, type BuildingType } from '../sim/defs';
-import type { MachineState, Profession, ResourceKind } from '../sim/types';
+import type { MachineState, Profession } from '../sim/types';
+import type { ResourceKind } from '../../script/ast';
 import { getLocale, hasTranslation, t } from './index';
 
 export function missionAct(missionId: string, fallback: string): string {

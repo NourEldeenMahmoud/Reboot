@@ -124,7 +124,7 @@ describe('i18n rtl.css isolation & local Cairo font', () => {
     expect(disallowedAtRules).toEqual([]);
     expect(selectors.length).toBeGreaterThan(0);
 
-    const unscoped = selectors.filter((sel) => !/^html\.is-rtl(?:[\s.:[>+~,#]|$)/.test(sel));
+    const unscoped = selectors.filter((sel) => !/^html(?:\.is-rtl|:where\(\.is-rtl\))(?:[\s.:[>+~,#]|$)/.test(sel));
     expect(unscoped, `Unscoped selectors found in rtl.css:\n${unscoped.join('\n')}`).toEqual([]);
   });
 

@@ -1028,7 +1028,7 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
       {!collapsed && (
         <div className="req-banner-actions">
           <button type="button" className="kit kit-amber kit-sm" onClick={onCta}>
-            {cta} →
+            {cta} {uiLocale === 'ar-EG' ? '←' : '→'}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { localizeScriptError } from '../editors/scriptErrorI18n';
 import { useState, useSyncExternalStore } from 'react';
 import { getAssistantBridge } from '../../assistant/assistantBridge';
 import {
@@ -863,7 +864,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                     : t('programs.defaultScript', undefined, 'Default')}{' '}
                   ·{' '}
                   {b.codeStatus
-                    ? translateSimText(b.codeStatus)
+                    ? localizeScriptError(translateSimText(b.codeStatus))
                     : b.powered
                       ? t('programs.online', undefined, 'Online')
                       : t('programs.noPower', undefined, 'No power')}

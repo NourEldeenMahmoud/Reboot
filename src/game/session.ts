@@ -1,3 +1,4 @@
+import { getLocale } from './i18n';
 import { startAmbience } from './audio/sfx';
 import { startOpeningFilm } from './cinematic/runtime';
 import {
@@ -41,6 +42,7 @@ const SAVE_KEY = 'reboot-save-v2-slot-1';
 
 function freshWorld(): { world: GameWorld; director: CampaignDirector } {
   const world = createCampaignWorld(buildTerrainOracle());
+  world.voiceContext.locale = getLocale() === 'ar-EG' ? 'ar' : 'en';
   const director = new CampaignDirector();
   world.director = director;
   return { world, director };

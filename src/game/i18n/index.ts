@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { fixBidi } from './bidi';
 import { arEG } from './locales/ar-EG';
 import { en } from './locales/en';
 import {
@@ -67,6 +68,11 @@ function getPluralRules(locale: Locale): Intl.PluralRules {
 }
 
 function interpolate(template: string, vars?: TranslationVars): string {
+  const text = fillVars(template, vars);
+  return currentLocale === 'en' ? text : fixBidi(text);
+}
+
+function fillVars(template: string, vars?: TranslationVars): string {
   if (!vars) return template;
   return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name: string) => {
     const val = vars[name];
