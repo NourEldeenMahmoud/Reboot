@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { play } from '../../audio/sfx';
-import { t, useLocale } from '../../i18n';
+import { displayCode, displayPlace, displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
 import type { Machine, Program } from '../../sim/types';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -48,6 +48,7 @@ export function CardEditor({
   coach?: CardCoach | null;
 }) {
   useLocale();
+  const codeLang = useCodeLanguage();
   useGame((s) => s.version);
   const [cp, setCp] = useState<CardProgram>(initial);
   const places = world.placeNames();
@@ -91,7 +92,7 @@ export function CardEditor({
   const nudgeCard = coach?.showNudge ? (errorCard >= 0 ? errorCard : (check?.bad ?? -1)) : -1;
   const nudge = nudgeCard >= 0 ? nudgeFor(cp.steps) : 0;
   const repeatOn = cp.repeat !== 'off';
-  const codeLines = source.split('\n');
+  const codeLines = displayCode(source, codeLang).split('\n');
 
   return (
     <div className="cards">
@@ -173,10 +174,12 @@ export function CardEditor({
                 onChange={(e) => setStep(i, { place: e.target.value })}
                 aria-label={t('cardEditor.placeAria', undefined, 'Place')}
               >
-                {!places.includes(s.place ?? '') && <option value={s.place}>{s.place}</option>}
+                {!places.includes(s.place ?? '') && (
+                  <option value={s.place}>{displayPlace(s.place ?? '', codeLang)}</option>
+                )}
                 {places.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {displayPlace(p, codeLang)}
                   </option>
                 ))}
               </select>
@@ -206,7 +209,7 @@ export function CardEditor({
             )}
             {s.verb === 'say' && (
               <input
-                value={s.text}
+                value={displayQuotedText(s.text ?? '', false, codeLang)}
                 maxLength={30}
                 onChange={(e) => setStep(i, { text: e.target.value })}
                 aria-label={t('cardEditor.wordsAria', undefined, 'Words')}

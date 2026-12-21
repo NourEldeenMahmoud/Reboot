@@ -1,5 +1,6 @@
 import type { serialization } from 'blockly/core';
-import { t } from '../../i18n';
+import { translateQuotedTextToArabic, translateQuotedTextToEnglish } from '../../../script';
+import { t, type CodeLanguage } from '../../i18n';
 import type { Mode, Task } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 
@@ -195,7 +196,7 @@ export interface OrdersBlockProgram {
  * Parses a supported subset of Nadia's orders REBOOT Script into Blockly state.
  * Preserves comments losslessly. Throws on unsupported syntax so callers never rewrite user code.
  */
-export function readOrdersProgram(source: string): OrdersBlockProgram {
+export function readOrdersProgram(source: string, codeLang: CodeLanguage = 'en'): OrdersBlockProgram {
   const rows = source.replace(/\r\n/g, '\n').trimEnd().split('\n');
   let i = 0;
   let orphanComments: string[] = [];
@@ -221,6 +222,9 @@ export function readOrdersProgram(source: string): OrdersBlockProgram {
         continue;
       }
       const step = parseOrderLine(text);
+      if (codeLang === 'ar' && step.type === 'nadia_say' && step.fields && typeof step.fields.VALUE === 'string') {
+        step.fields = { ...step.fields, VALUE: translateQuotedTextToArabic(step.fields.VALUE, false) };
+      }
       if (pending.length) {
         const existing = decodeData(step.data);
         step.data = encodeData({ ...existing, comments: pending });
@@ -300,7 +304,7 @@ export function readOrdersProgram(source: string): OrdersBlockProgram {
  * Reports `missing: true` when there are no statements, an event has an empty body,
  * or a required field is blank.
  */
-export function writeOrdersProgram(root: Piece, events: Piece[] = []) {
+export function writeOrdersProgram(root: Piece, events: Piece[] = [], codeLang: CodeLanguage = 'en') {
   const rows: string[] = [];
   const ids: string[] = [];
   let missing = false;
@@ -337,8 +341,9 @@ export function writeOrdersProgram(root: Piece, events: Piece[] = []) {
       } else if (kind === 'say_found') {
         line = 'say nadia.found';
       } else if (kind === 'say') {
-        const val = String(f.VALUE ?? '');
-        if (!val.trim()) missing = true;
+        const rawVal = String(f.VALUE ?? '');
+        if (!rawVal.trim()) missing = true;
+        const val = codeLang === 'ar' ? translateQuotedTextToEnglish(rawVal, false) : rawVal;
         line = `say "${val}"`;
       } else if (kind === 'wait') {
         const num = Number(f.VALUE ?? 1);
