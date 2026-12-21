@@ -306,356 +306,6 @@ export function JourneyProgressView({
         </header>
 
         <div className="j-sheet-body j-dash-body">
-          {/* Compact Source Separation Ribbon */}
-          <div className="j-dash-sources-strip">
-            <div className="j-dash-sources-top">
-              <div className="j-source-pills">
-                <span className="j-source-pill is-save">
-                  <i className="j-src-dot is-save" aria-hidden />
-                  <b>{t('journey.prog.sourceSave', undefined, 'Last Local Save')}:</b>{' '}
-                  <span>{formatDateShort(analytics.saveSource.savedAt, locale)}</span>
-                </span>
-                <span className="j-source-pill is-journal">
-                  <i className="j-src-dot is-journal" aria-hidden />
-                  <b>{t('journey.prog.sourceJournal', undefined, 'Device Learning Journal')}:</b>{' '}
-                  <span>
-                    {analytics.journalSource.hasData
-                      ? formatJournalPlayTime(analytics.journalSource.totalPlaySeconds)
-                      : t('journey.prog.sourceJournalMissing', undefined, 'Unavailable (no journal recorded on this device)')}
-                  </span>
-                </span>
-                {analytics.journalSource.olderThanSave && (
-                  <span className="j-source-warn-pill">
-                    {t('journey.prog.journalOlderWarn', undefined, 'Note: This device journal started earlier than the current save.')}
-                  </span>
-                )}
-              </div>
-              <span className="j-privacy-pill">
-                {t('journey.prog.privacyBadge', undefined, 'Local only · No AI calls · No code sent · No chat transcripts')}
-              </span>
-            </div>
-            <p className="j-source-micro-note">
-              {t(
-                'journey.prog.sourceSeparationNote',
-                undefined,
-                'The device journal can persist across multiple games and is never automatically attributed to this saved city or merged into a single score.',
-              )}
-            </p>
-          </div>
-
-          {/* ROW 1: Hero Bento — Parent Summary Spotlight + Interactive Help Breakdown Donut */}
-          <div className="j-dash-hero-grid">
-            {/* Parent Summary + KPI Telemetry + Evidence Jumps */}
-            <section className="j-dash-card j-dash-parent-card">
-              <div className="j-dash-card-head">
-                <div className="j-dash-card-title">
-                  <span className="j-dash-icon-pill is-teal">
-                    <Icon name="hero" size={16} />
-                  </span>
-                  <h3>{t('journey.parent.title', undefined, 'Parent Summary')}</h3>
-                </div>
-                <span className="j-tag-pill is-recorded">
-                  {t('journey.parent.localOnly', undefined, '100% Local Summary')}
-                </span>
-              </div>
-
-              <div className="j-parent-copy">
-                <p>
-                  {analytics.saveSource.freePlay
-                    ? t(
-                        'journey.parent.saveSummaryFree',
-                        {
-                          total: analytics.saveSource.totalChapters,
-                          requests: analytics.solvedRequests.length,
-                        },
-                        'Free Play is open. Chapter selection can prefill prior chapters and requests.',
-                      )
-                    : t(
-                        'journey.parent.saveSummary',
-                        {
-                          done: analytics.saveSource.completedChaptersCount,
-                          total: analytics.saveSource.totalChapters,
-                          requests: analytics.solvedRequests.length,
-                        },
-                        'Campaign position: {done} of {total} chapters behind you. Chapter selection can prefill prior chapters and requests.',
-                      )}
-                </p>
-                <p className="muted">
-                  {analytics.journalSource.hasData
-                    ? t(
-                        'journey.parent.journalSummary',
-                        { time: formatJournalPlayTime(analytics.journalSource.totalPlaySeconds) },
-                        'Device journal records {time} total play time across local sessions (kept separate from the saved city).',
-                      )
-                    : t('journey.parent.journalMissing', undefined, 'Device journal time is unavailable.')}
-                </p>
-              </div>
-
-              {/* 4 Distinct Telemetry Counters (No Combined Score) */}
-              <div className="j-kpi-row">
-                <div className="j-kpi-tile is-amber">
-                  <small>{t('journey.dash.kpiChapters', undefined, 'Chapters (Save)')}</small>
-                  <b className="j-num">
-                    {analytics.saveSource.freePlay
-                      ? t('journey.summary.freePlay', undefined, 'Free Play')
-                      : `${analytics.saveSource.completedChaptersCount}/${analytics.saveSource.totalChapters}`}
-                  </b>
-                </div>
-                <div className="j-kpi-tile is-teal">
-                  <small>{t('journey.dash.kpiSkills', undefined, 'Recorded skills')}</small>
-                  <b className="j-num">
-                    {recordedSkillsCount}/{analytics.skills.length}
-                  </b>
-                </div>
-                <div className="j-kpi-tile is-green">
-                  <small>{t('journey.dash.kpiCompletions', undefined, 'Missions (Save)')}</small>
-                  <b className="j-num">{analytics.achievements.length}</b>
-                </div>
-                <div className="j-kpi-tile is-blue">
-                  <small>{t('journey.dash.kpiRequests', undefined, 'Solved requests')}</small>
-                  <b className="j-num">{analytics.solvedRequests.length}</b>
-                </div>
-              </div>
-
-              {/* Jump to Saved Evidence */}
-              <div className="j-evidence-block">
-                <small className="j-sublabel">
-                  {t('journey.parent.evidenceTitle', undefined, 'Jump to Saved Evidence')}
-                </small>
-                {analytics.parentEvidencePointers.length > 0 ? (
-                  <div className="j-evidence-list">
-                    {analytics.parentEvidencePointers.map((ptr) => {
-                      const tagClass =
-                        ptr.sourceTag === 'recorded_completion'
-                          ? 'is-recorded'
-                          : ptr.sourceTag === 'current_code'
-                            ? 'is-current'
-                            : 'is-preview';
-                      const tagText =
-                        ptr.sourceTag === 'recorded_completion'
-                          ? t('journey.parent.tagRecorded', undefined, 'Recorded completion')
-                          : ptr.sourceTag === 'current_code'
-                            ? t('journey.parent.tagCurrentCode', undefined, 'Current code in save')
-                            : ptr.sourceTag === 'library_concept'
-                              ? t('journey.parent.tagLibrary', undefined, 'Library reference')
-                              : t('journey.parent.tagRequest', undefined, 'Settler request');
-                      const matchedProj =
-                        ptr.kind === 'code'
-                          ? analytics.projects.find((p) => p.id === ptr.targetId)
-                          : undefined;
-                      const labelVars =
-                        matchedProj && matchedProj.kind === 'building' && matchedProj.buildingType
-                          ? { ...ptr.labelVars, name: buildingTypeLabel(matchedProj.buildingType) }
-                          : ptr.labelVars;
-                      return (
-                        <button
-                          key={ptr.id}
-                          type="button"
-                          className="j-evidence-btn"
-                          onClick={() => handleEvidencePointer(ptr)}
-                        >
-                          <span className="j-evidence-label">
-                            {t('journey.parent.viewEvidence', undefined, 'View Evidence')}:{' '}
-                            {t(ptr.labelKey, labelVars)}
-                          </span>
-                          <span className={`j-tag-pill ${tagClass}`}>{tagText}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="j-empty-inline">
-                    {t(
-                      'journey.parent.noEvidence',
-                      undefined,
-                      'Save progress after completing a programming mission to link direct evidence here.',
-                    )}
-                  </p>
-                )}
-              </div>
-            </section>
-
-            {/* Q5: Interactive Help Breakdown SVG Donut */}
-            <section className="j-dash-card j-dash-donut-card">
-              <div className="j-dash-card-head">
-                <div className="j-dash-card-title">
-                  <span className="j-dash-icon-pill is-amber">
-                    <Icon name="mood" size={16} />
-                  </span>
-                  <h3>{t('journey.prog.q5Title', undefined, 'How much help did I use?')}</h3>
-                </div>
-                <span className="j-tag-pill">
-                  {t('journey.dash.sourceSaveTag', undefined, 'From Save')}
-                </span>
-              </div>
-
-              {analytics.helpSummary.classifiedTotal > 0 ? (
-                <div className="j-donut-layout">
-                  <div className="j-donut-stage">
-                    <svg
-                      className="j-donut-svg"
-                      viewBox="0 0 148 148"
-                      role="img"
-                      aria-label={t('journey.prog.q5Title', undefined, 'How much help did I use?')}
-                    >
-                      <circle
-                        cx="74"
-                        cy="74"
-                        r={donutRadius}
-                        fill="none"
-                        stroke="var(--ui-card-deep)"
-                        strokeWidth="18"
-                      />
-                      <g transform="rotate(-90 74 74)">
-                        {donutSegments.map((seg) => {
-                          const isActive = activeHelpKey === seg.key;
-                          const isDimmed = activeHelpKey !== null && !isActive;
-                          return (
-                            <circle
-                              key={seg.key}
-                              cx="74"
-                              cy="74"
-                              r={donutRadius}
-                              fill="none"
-                              stroke={seg.color}
-                              strokeWidth={isActive ? 22 : 18}
-                              strokeDasharray={`${Math.max(0, seg.length - 1.5)} ${donutCircumference}`}
-                              strokeDashoffset={seg.dashOffset}
-                              className={`j-donut-seg ${isActive ? 'is-active' : ''} ${isDimmed ? 'is-dim' : ''}`}
-                              onMouseEnter={() => setHoveredHelpKey(seg.key)}
-                              onMouseLeave={() => setHoveredHelpKey(null)}
-                              onClick={() =>
-                                setPinnedHelpKey((prev) => (prev === seg.key ? null : seg.key))
-                              }
-                            />
-                          );
-                        })}
-                      </g>
-                    </svg>
-                    <div className="j-donut-center" aria-live="polite">
-                      {activeHelpBucket ? (
-                        <>
-                          <b className="j-num">
-                            {activeHelpBucket.count}/{analytics.helpSummary.classifiedTotal}
-                          </b>
-                          {activeHelpBucket.pct !== null && (
-                            <span className="j-donut-pct j-num">{activeHelpBucket.pct}%</span>
-                          )}
-                          <small>{t(`journey.prog.help.${activeHelpBucket.key}`)}</small>
-                        </>
-                      ) : (
-                        <>
-                          <b className="j-num">{analytics.helpSummary.classifiedTotal}</b>
-                          <small>{t('journey.dash.donutTotal', undefined, 'Classified')}</small>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="j-donut-legend">
-                    {analytics.helpSummary.buckets.map((b) => {
-                      const isActive = activeHelpKey === b.key;
-                      return (
-                        <button
-                          key={b.key}
-                          type="button"
-                          aria-pressed={pinnedHelpKey === b.key}
-                          className={`j-donut-legend-btn ${isActive ? 'is-active' : ''} ${b.count === 0 ? 'is-zero' : ''}`}
-                          onMouseEnter={() => setHoveredHelpKey(b.key)}
-                          onMouseLeave={() => setHoveredHelpKey(null)}
-                          onFocus={() => setHoveredHelpKey(b.key)}
-                          onBlur={() => setHoveredHelpKey(null)}
-                          onClick={() => setPinnedHelpKey((prev) => (prev === b.key ? null : b.key))}
-                        >
-                          <span className="j-donut-legend-label">
-                            <i className={`j-dot is-${b.key}`} aria-hidden />
-                            {t(`journey.prog.help.${b.key}`)}
-                          </span>
-                          <b className="j-num">
-                            {b.count}/{analytics.helpSummary.classifiedTotal}
-                            {b.pct !== null ? ` (${b.pct}%)` : ''}
-                          </b>
-                        </button>
-                      );
-                    })}
-                    {!analytics.helpSummary.showPercent && (
-                      <small className="j-micro-hint">
-                        {t(
-                          'journey.prog.helpFewDataNote',
-                          undefined,
-                          'Percentage hidden until at least 3 classified programming missions are completed.',
-                        )}
-                      </small>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="j-donut-empty-wrap">
-                  <svg className="j-donut-svg is-empty" viewBox="0 0 148 148" aria-hidden>
-                    <circle
-                      cx="74"
-                      cy="74"
-                      r={donutRadius}
-                      fill="none"
-                      stroke="var(--ui-card-edge)"
-                      strokeWidth="14"
-                      strokeDasharray="8 7"
-                    />
-                  </svg>
-                  <div className="j-donut-empty-copy">
-                    <b>{t('journey.dash.donutEmpty', undefined, 'No classified data yet')}</b>
-                    <p>
-                      {t(
-                        'journey.prog.helpNoData',
-                        undefined,
-                        'Unavailable — no classified programming completions in this save yet.',
-                      )}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {analytics.helpSummary.unclassifiedCount > 0 && (
-                <div className="j-unclassified-chip">
-                  {t(
-                    'journey.prog.helpUnclassified',
-                    { count: analytics.helpSummary.unclassifiedCount },
-                    'Legacy / unclassified completions (shown separately): {count}',
-                  )}
-                </div>
-              )}
-
-              {/* Separate Device Journal Counters */}
-              <div className="j-journal-counters-strip">
-                <div className="j-journal-counter-pill">
-                  <span>{t('journey.prog.hubQuestionsCount', undefined, 'HUB questions (device journal)')}</span>
-                  <b className="j-num">
-                    {analytics.helpSummary.journalHubQuestions !== null
-                      ? analytics.helpSummary.journalHubQuestions
-                      : t('journey.card.unavailable', undefined, 'Unavailable')}
-                  </b>
-                </div>
-                <div className="j-journal-counter-pill">
-                  <span>{t('journey.prog.manualHintsCount', undefined, 'Manual hints (device journal)')}</span>
-                  <b className="j-num">
-                    {analytics.helpSummary.journalManualHints !== null
-                      ? analytics.helpSummary.journalManualHints
-                      : t('journey.card.unavailable', undefined, 'Unavailable')}
-                  </b>
-                </div>
-              </div>
-
-              <small className="j-micro-hint">
-                {t(
-                  'journey.prog.helpHonestyNote',
-                  undefined,
-                  'Mission help levels are distinct from HUB question counts. Asking about a concept does not reduce independence, and a question before a later success does not prove HUB fixed the error. No AI dependency percentage is computed.',
-                )}
-              </small>
-            </section>
-          </div>
-
-          {/* ROW 2: Q1 — Interactive 9-Chapter Expedition Route Map */}
           <section className="j-dash-card j-dash-route-card" aria-label={t('journey.prog.q1Title', undefined, 'Where am I?')}>
             <div className="j-dash-card-head">
               <div className="j-dash-card-title">
@@ -857,6 +507,348 @@ export function JourneyProgressView({
               </div>
             )}
           </section>
+
+          {/* Compact Source Separation Ribbon */}
+          <div className="j-dash-sources-strip">
+            <div className="j-dash-sources-top">
+              <div className="j-source-pills">
+                <span className="j-source-pill is-save">
+                  <i className="j-src-dot is-save" aria-hidden />
+                  <b>{t('journey.prog.sourceSave', undefined, 'Last Local Save')}:</b>{' '}
+                  <span>{formatDateShort(analytics.saveSource.savedAt, locale)}</span>
+                </span>
+                <span className="j-source-pill is-journal">
+                  <i className="j-src-dot is-journal" aria-hidden />
+                  <b>{t('journey.prog.sourceJournal', undefined, 'Device Learning Journal')}:</b>{' '}
+                  <span>
+                    {analytics.journalSource.hasData
+                      ? formatJournalPlayTime(analytics.journalSource.totalPlaySeconds)
+                      : t('journey.prog.sourceJournalMissing', undefined, 'Unavailable (no journal recorded on this device)')}
+                  </span>
+                </span>
+                {analytics.journalSource.olderThanSave && (
+                  <span className="j-source-warn-pill">
+                    {t('journey.prog.journalOlderWarn', undefined, 'Note: This device journal started earlier than the current save.')}
+                  </span>
+                )}
+              </div>
+            </div>
+            <details className="j-source-details">
+              <summary>{t('journey.dash.sourceNoteToggle', undefined, 'Why sources stay separate')}</summary>
+              <span className="j-privacy-pill">
+                {t('journey.prog.privacyBadge', undefined, 'Local only · No AI calls · No code sent · No chat transcripts')}
+              </span>
+              <p className="j-source-micro-note">
+                {t(
+                  'journey.prog.sourceSeparationNote',
+                  undefined,
+                  'The device journal can persist across multiple games and is never automatically attributed to this saved city or merged into a single score.',
+                )}
+              </p>
+            </details>
+          </div>
+
+          <div className="j-dash-hero-grid">
+            {/* Parent Summary + KPI Telemetry + Evidence Jumps */}
+            <section className="j-dash-card j-dash-parent-card">
+              <div className="j-dash-card-head">
+                <div className="j-dash-card-title">
+                  <span className="j-dash-icon-pill is-teal">
+                    <Icon name="hero" size={16} />
+                  </span>
+                  <h3>{t('journey.parent.title', undefined, 'Parent Summary')}</h3>
+                </div>
+                <span className="j-tag-pill is-recorded">
+                  {t('journey.parent.localOnly', undefined, '100% Local Summary')}
+                </span>
+              </div>
+
+              <div className="j-parent-copy">
+                <p>
+                  {analytics.saveSource.freePlay
+                    ? t(
+                        'journey.parent.saveSummaryFree',
+                        {
+                          total: analytics.saveSource.totalChapters,
+                          requests: analytics.solvedRequests.length,
+                        },
+                        'Free Play is open. Chapter selection can prefill prior chapters and requests.',
+                      )
+                    : t(
+                        'journey.parent.saveSummary',
+                        {
+                          done: analytics.saveSource.completedChaptersCount,
+                          total: analytics.saveSource.totalChapters,
+                          requests: analytics.solvedRequests.length,
+                        },
+                        'Campaign position: {done} of {total} chapters behind you. Chapter selection can prefill prior chapters and requests.',
+                      )}
+                </p>
+              </div>
+
+              {/* 4 Distinct Telemetry Counters (No Combined Score) */}
+              <div className="j-kpi-row">
+                <div className="j-kpi-tile is-amber">
+                  <small>{t('journey.dash.kpiChapters', undefined, 'Chapters (Save)')}</small>
+                  <b className="j-num">
+                    {analytics.saveSource.freePlay
+                      ? t('journey.summary.freePlay', undefined, 'Free Play')
+                      : `${analytics.saveSource.completedChaptersCount}/${analytics.saveSource.totalChapters}`}
+                  </b>
+                </div>
+                <div className="j-kpi-tile is-teal">
+                  <small>{t('journey.dash.kpiSkills', undefined, 'Recorded skills')}</small>
+                  <b className="j-num">
+                    {recordedSkillsCount}/{analytics.skills.length}
+                  </b>
+                </div>
+                <div className="j-kpi-tile is-green">
+                  <small>{t('journey.dash.kpiCompletions', undefined, 'Missions (Save)')}</small>
+                  <b className="j-num">{analytics.achievements.length}</b>
+                </div>
+                <div className="j-kpi-tile is-blue">
+                  <small>{t('journey.dash.kpiRequests', undefined, 'Solved requests')}</small>
+                  <b className="j-num">{analytics.solvedRequests.length}</b>
+                </div>
+              </div>
+
+              {/* Jump to Saved Evidence */}
+              <div className="j-evidence-block">
+                <small className="j-sublabel">
+                  {t('journey.parent.evidenceTitle', undefined, 'Jump to Saved Evidence')}
+                </small>
+                {analytics.parentEvidencePointers.length > 0 ? (
+                  <div className="j-evidence-list">
+                    {analytics.parentEvidencePointers.map((ptr) => {
+                      const tagClass =
+                        ptr.sourceTag === 'recorded_completion'
+                          ? 'is-recorded'
+                          : ptr.sourceTag === 'current_code'
+                            ? 'is-current'
+                            : 'is-preview';
+                      const tagText =
+                        ptr.sourceTag === 'recorded_completion'
+                          ? t('journey.parent.tagRecorded', undefined, 'Recorded completion')
+                          : ptr.sourceTag === 'current_code'
+                            ? t('journey.parent.tagCurrentCode', undefined, 'Current code in save')
+                            : ptr.sourceTag === 'library_concept'
+                              ? t('journey.parent.tagLibrary', undefined, 'Library reference')
+                              : t('journey.parent.tagRequest', undefined, 'Settler request');
+                      const matchedProj =
+                        ptr.kind === 'code'
+                          ? analytics.projects.find((p) => p.id === ptr.targetId)
+                          : undefined;
+                      const labelVars =
+                        matchedProj && matchedProj.kind === 'building' && matchedProj.buildingType
+                          ? { ...ptr.labelVars, name: buildingTypeLabel(matchedProj.buildingType) }
+                          : ptr.labelVars;
+                      return (
+                        <button
+                          key={ptr.id}
+                          type="button"
+                          className="j-evidence-btn"
+                          title={tagText}
+                          onClick={() => handleEvidencePointer(ptr)}
+                        >
+                          <span className="j-evidence-label">
+                            {t(ptr.labelKey, labelVars)}
+                          </span>
+                          <span className={`j-tag-pill ${tagClass}`} aria-hidden="true">{locale === 'ar-EG' ? '←' : '→'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="j-empty-inline">
+                    {t(
+                      'journey.parent.noEvidence',
+                      undefined,
+                      'Save progress after completing a programming mission to link direct evidence here.',
+                    )}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            {/* Q5: Interactive Help Breakdown SVG Donut */}
+            <section className="j-dash-card j-dash-donut-card">
+              <div className="j-dash-card-head">
+                <div className="j-dash-card-title">
+                  <span className="j-dash-icon-pill is-amber">
+                    <Icon name="mood" size={16} />
+                  </span>
+                  <h3>{t('journey.prog.q5Title', undefined, 'How much help did I use?')}</h3>
+                </div>
+                <span className="j-tag-pill">
+                  {t('journey.dash.sourceSaveTag', undefined, 'From Save')}
+                </span>
+              </div>
+
+              {analytics.helpSummary.classifiedTotal > 0 ? (
+                <div className="j-donut-layout">
+                  <div className="j-donut-stage">
+                    <svg
+                      className="j-donut-svg"
+                      viewBox="0 0 148 148"
+                      role="img"
+                      aria-label={t('journey.prog.q5Title', undefined, 'How much help did I use?')}
+                    >
+                      <circle
+                        cx="74"
+                        cy="74"
+                        r={donutRadius}
+                        fill="none"
+                        stroke="var(--ui-card-deep)"
+                        strokeWidth="18"
+                      />
+                      <g transform="rotate(-90 74 74)">
+                        {donutSegments.map((seg) => {
+                          const isActive = activeHelpKey === seg.key;
+                          const isDimmed = activeHelpKey !== null && !isActive;
+                          return (
+                            <circle
+                              key={seg.key}
+                              cx="74"
+                              cy="74"
+                              r={donutRadius}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth={isActive ? 22 : 18}
+                              strokeDasharray={`${Math.max(0, seg.length - 1.5)} ${donutCircumference}`}
+                              strokeDashoffset={seg.dashOffset}
+                              className={`j-donut-seg ${isActive ? 'is-active' : ''} ${isDimmed ? 'is-dim' : ''}`}
+                              onMouseEnter={() => setHoveredHelpKey(seg.key)}
+                              onMouseLeave={() => setHoveredHelpKey(null)}
+                              onClick={() =>
+                                setPinnedHelpKey((prev) => (prev === seg.key ? null : seg.key))
+                              }
+                            />
+                          );
+                        })}
+                      </g>
+                    </svg>
+                    <div className="j-donut-center" aria-live="polite">
+                      {activeHelpBucket ? (
+                        <>
+                          <b className="j-num">
+                            {activeHelpBucket.count}/{analytics.helpSummary.classifiedTotal}
+                          </b>
+                          {activeHelpBucket.pct !== null && (
+                            <span className="j-donut-pct j-num">{activeHelpBucket.pct}%</span>
+                          )}
+                          <small>{t(`journey.prog.help.${activeHelpBucket.key}`)}</small>
+                        </>
+                      ) : (
+                        <>
+                          <b className="j-num">{analytics.helpSummary.classifiedTotal}</b>
+                          <small>{t('journey.dash.donutTotal', undefined, 'Classified')}</small>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="j-donut-legend">
+                    {analytics.helpSummary.buckets.map((b) => {
+                      const isActive = activeHelpKey === b.key;
+                      return (
+                        <button
+                          key={b.key}
+                          type="button"
+                          aria-pressed={pinnedHelpKey === b.key}
+                          className={`j-donut-legend-btn ${isActive ? 'is-active' : ''} ${b.count === 0 ? 'is-zero' : ''}`}
+                          onMouseEnter={() => setHoveredHelpKey(b.key)}
+                          onMouseLeave={() => setHoveredHelpKey(null)}
+                          onFocus={() => setHoveredHelpKey(b.key)}
+                          onBlur={() => setHoveredHelpKey(null)}
+                          onClick={() => setPinnedHelpKey((prev) => (prev === b.key ? null : b.key))}
+                        >
+                          <span className="j-donut-legend-label">
+                            <i className={`j-dot is-${b.key}`} aria-hidden />
+                            {t(`journey.prog.help.${b.key}`)}
+                          </span>
+                          <b className="j-num">
+                            {b.count}/{analytics.helpSummary.classifiedTotal}
+                            {b.pct !== null ? ` (${b.pct}%)` : ''}
+                          </b>
+                        </button>
+                      );
+                    })}
+                    {!analytics.helpSummary.showPercent && (
+                      <small className="j-micro-hint">
+                        {t(
+                          'journey.prog.helpFewDataNote',
+                          undefined,
+                          'Percentage hidden until at least 3 classified programming missions are completed.',
+                        )}
+                      </small>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="j-donut-empty-wrap">
+                  <svg className="j-donut-svg is-empty" viewBox="0 0 148 148" aria-hidden>
+                    <circle
+                      cx="74"
+                      cy="74"
+                      r={donutRadius}
+                      fill="none"
+                      stroke="var(--ui-card-edge)"
+                      strokeWidth="14"
+                      strokeDasharray="8 7"
+                    />
+                  </svg>
+                  <div className="j-donut-empty-copy">
+                    <b>{t('journey.dash.donutEmpty', undefined, 'No classified data yet')}</b>
+                    <p>
+                      {t(
+                        'journey.prog.helpNoData',
+                        undefined,
+                        'Unavailable — no classified programming completions in this save yet.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {analytics.helpSummary.unclassifiedCount > 0 && (
+                <div className="j-unclassified-chip">
+                  {t(
+                    'journey.prog.helpUnclassified',
+                    { count: analytics.helpSummary.unclassifiedCount },
+                    'Legacy / unclassified completions (shown separately): {count}',
+                  )}
+                </div>
+              )}
+
+              {/* Separate Device Journal Counters */}
+              <div className="j-journal-counters-strip">
+                <div className="j-journal-counter-pill">
+                  <span>{t('journey.prog.hubQuestionsCount', undefined, 'HUB questions (device journal)')}</span>
+                  <b className="j-num">
+                    {analytics.helpSummary.journalHubQuestions !== null
+                      ? analytics.helpSummary.journalHubQuestions
+                      : t('journey.card.unavailable', undefined, 'Unavailable')}
+                  </b>
+                </div>
+                <div className="j-journal-counter-pill">
+                  <span>{t('journey.prog.manualHintsCount', undefined, 'Manual hints (device journal)')}</span>
+                  <b className="j-num">
+                    {analytics.helpSummary.journalManualHints !== null
+                      ? analytics.helpSummary.journalManualHints
+                      : t('journey.card.unavailable', undefined, 'Unavailable')}
+                  </b>
+                </div>
+              </div>
+
+              <small className="j-micro-hint">
+                {t(
+                  'journey.prog.helpHonestyNote',
+                  undefined,
+                  'Mission help levels are distinct from HUB question counts. Asking about a concept does not reduce independence, and a question before a later success does not prove HUB fixed the error. No AI dependency percentage is computed.',
+                )}
+              </small>
+            </section>
+          </div>
 
           {/* ROW 3: Q2 — Interactive Skills Medallion Trail + Live Spotlight (Approved Extra #1) */}
           <section className="j-dash-card j-dash-skills-card">

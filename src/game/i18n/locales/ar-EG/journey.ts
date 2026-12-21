@@ -244,7 +244,7 @@ export const arEgJourney: TranslationDict = {
   'journey.dash.kpiCompletions': 'مهام مكتملة (الحفظة)',
   'journey.dash.kpiRequests': 'طلبات محلولة',
   'journey.dash.routeHint': 'اضغط أو استخدم الأسهم لاستعراض أي فصل على المسار',
-  'journey.dash.objectivesProgress': 'أهداف الفصل: {done} / {total}',
+  'journey.dash.objectivesProgress': 'أهداف الفصل: {done} من {total}',
   'journey.dash.chapterCompletions': '{count} مهمة برمجية مسجّلة في الفصل ده',
   'journey.dash.chapterNoCompletions': 'مفيش مهام برمجية مكتملة مسجّلة للفصل ده في الحفظة.',
   'journey.dash.skillSelectHint': 'اختار أي مهارة لمعرفة الفصول المسجّلة ومراجعة المفهوم',
@@ -258,7 +258,7 @@ export const arEgJourney: TranslationDict = {
   'journey.dash.sourceJournalTag': 'سجل الجهاز',
   'journey.dash.tabCompletions': 'مهام مكتملة',
   'journey.dash.tabSavedCode': 'كود محفوظ حاليًا',
-  'journey.dash.sourceNoteToggle': 'تفاصيل فصل المصادر',
+  'journey.dash.sourceNoteToggle': 'الأرقام دي جاية منين؟',
 
   // Parent Summary section
   'journey.parent.title': 'ملخّص لولي الأمر',
