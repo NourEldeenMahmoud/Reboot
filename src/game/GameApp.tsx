@@ -42,6 +42,7 @@ import { AiTracePanel } from './ui/panels/AiTracePanel';
 import { WorldLabels } from './ui/hud/WorldLabels';
 import { TitleScreen } from './ui/panels/TitleScreen';
 import './ui/styles/game.css';
+import './ui/styles/rtl.css';
 
 preloadGameModels();
 
