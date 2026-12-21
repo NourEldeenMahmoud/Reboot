@@ -186,6 +186,8 @@ export interface GameStore {
   briefOpen: boolean;
   /** Celebration/transition card shown when a chapter is completed. */
   chapterComplete: ChapterCompleteNotice | null;
+  /** True while ConceptCard modal is actively displayed (after its watch delay). */
+  conceptCardOpen: boolean;
   /** True when the player chose "Stay in Valley" to defer the next chapter's brief. */
   offerDeferred: boolean;
   /** One-line hint shown after clicking "Show on Map". */
@@ -240,6 +242,7 @@ export const useGame = create<GameStore>()((set, get) => ({
   lastOrder: null,
   briefOpen: false,
   chapterComplete: null,
+  conceptCardOpen: false,
   offerDeferred: false,
   mapHint: null,
   objectiveTarget: null,

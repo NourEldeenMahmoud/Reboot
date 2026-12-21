@@ -4,7 +4,7 @@ import { sampleWorldHeight } from '../../../world/mapTerrain';
 import { labelView, projectToScreen } from '../../scene/labelProjection';
 import { castName } from '../../assistant/profile';
 import { displayPlace, displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
-import { buildingTypeLabel, professionLabel } from '../../i18n/content';
+import { buildingTypeLabel, displayMachineName, professionLabel } from '../../i18n/content';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { describeBuilding } from '../terminals/buildingInfo';
@@ -149,7 +149,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
               {err && <div className="wl-problem">?</div>}
               <div className={`wl-pill wl-${m.state}`}>
                 <span className="wl-dot" />
-                {m.name}
+                {displayMachineName(m.name)}
               </div>
             </div>
           </Anchored>

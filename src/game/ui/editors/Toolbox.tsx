@@ -43,7 +43,7 @@ export function Toolbox({
   });
   const found = TOOLBOX.filter((t) => groups.includes(t.group) && toolUnlocked(world, t)).length;
   const total = TOOLBOX.filter((t) => groups.includes(t.group)).length;
-  const places = world.placeNames().filter((p) => !p.startsWith('central'));
+  const places = world.placeNames().filter((p) => !p.startsWith('central') && p !== 'construction site');
   const close = () => {
     useGame.setState({ toolboxOpen: false });
     play('click');

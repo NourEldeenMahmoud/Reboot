@@ -707,6 +707,7 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
           <AssistantChatBody world={world} embedded />
         ) : (
           <>
+            <div className="bt-scroll-body">
             {/* Unified Coach Card */}
             <div className={`term-coach ${!coachOpen ? 'is-collapsed' : ''}`} aria-live="polite">
               <div className="coach-head-row">
@@ -1063,12 +1064,15 @@ export function BuildingTerminal({ world }: { world: GameWorld }) {
                   </div>
                 ) : unsent ? (
                   <span className="ts-ok">{t('bterm.notRunning', undefined, 'Not running yet: press Run.')}</span>
+                ) : b.type === 'workshop' && info.why && (!b.powered || b.workers.length === 0) ? (
+                  <span className="ts-warn">{info.why.fix ?? info.why.label}</span>
                 ) : runMsg ? (
                   <span className="ts-ok">{localizeScriptError(runMsg)}</span>
                 ) : (
                   <span className="ts-ok">{t('term.readyToRun', undefined, 'Ready to run.')}</span>
                 )}
               </div>
+            </div>
             </div>
 
             <div className="term-controls">
@@ -1220,6 +1224,36 @@ function workshopStep(world: GameWorld, b: Building, doc: string, unsent: boolea
         'bterm.workshop.condFalse',
         undefined,
         'Your "if" condition is false right now, so it is waiting.',
+      ),
+    };
+  if (!b.powered)
+    return {
+      kind: 'wait',
+      tone: 'warn',
+      text: t(
+        'bterm.workshop.noPower',
+        undefined,
+        'Order active, but Workshop has no power. Build a Solar Array or free up grid power.',
+      ),
+    };
+  if (b.workers.length === 0)
+    return {
+      kind: 'wait',
+      tone: 'warn',
+      text: t(
+        'bterm.workshop.noWorkers',
+        undefined,
+        'Order active, but no Engineer is working at the Workshop yet.',
+      ),
+    };
+  if (world.storageUsed() >= world.storageCapacity())
+    return {
+      kind: 'wait',
+      tone: 'warn',
+      text: t(
+        'bterm.workshop.storageFull',
+        undefined,
+        'Order active, but camp storage is full. Build a Warehouse.',
       ),
     };
   return {

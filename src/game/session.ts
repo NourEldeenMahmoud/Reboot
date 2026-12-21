@@ -52,6 +52,7 @@ function freshWorld(): { world: GameWorld; director: CampaignDirector } {
 const RESET = (): Partial<GameStore> => ({
   selection: null,
   terminalMachineId: null,
+  terminalBuildingId: null,
   panel: null,
   libraryEntry: null,
   placing: null,

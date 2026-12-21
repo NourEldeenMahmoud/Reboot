@@ -102,6 +102,32 @@ const ORDERS_HINTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+const ORDERS_HINTS_BLOCKS: Readonly<Record<string, readonly string[]>> = {
+  'order-explore': [
+    'Drag a "send nadia to explore" block from the left tray and snap it under When Run.',
+    'Notice that pressing Run orders returns right away — Nadia walks on her own while your script finishes.',
+    'Pick "rail yard" inside the explore block and press Run orders.',
+  ],
+  'order-bring': [
+    'Nadia only packs supplies if you tell her what to bring BEFORE she sets off.',
+    'Snap a "tell nadia to bring" block above your explore block so it runs first.',
+    'Set the bring block to "scrap" above the "rail yard" explore block.',
+  ],
+  'order-when': [
+    'Right after explore runs, Nadia is still walking — so her finding is still "nothing".',
+    'Drag out a "when nadia returns" block from the left tray so the report waits until she gets back.',
+    'Snap a "say what nadia found" block inside "when nadia returns", then press Run orders and wait for her return.',
+  ],
+  'find-mechanic': [
+    'Check the Places list for the old garage site name.',
+    'Pick "garage" in your explore block and watch for her report when she returns.',
+  ],
+  'far-valley': [
+    'Far valley is too far on foot — make sure the Garage and Scout Truck are built first.',
+    'Once the Scout Truck is ready, pick "far valley" in your explore block with your return block in place.',
+  ],
+};
+
 export function ordersInstruction(mode: Mode): string {
   return t(`ordersProg.inst.${mode}`, undefined, ordersInstructions[mode]);
 }
@@ -111,8 +137,11 @@ export function ordersGoal(task: Task, mode: Mode): string {
   return t(`ordersProg.goal.${key}.${mode}`, undefined, ORDERS_GOALS[key][mode]);
 }
 
-export function ordersHints(task: Task): readonly string[] {
+export function ordersHints(task: Task, mode: Mode = 'Code'): readonly string[] {
   const key = ORDERS_HINTS[task] ? task : 'order-explore';
+  if (mode !== 'Code' && ORDERS_HINTS_BLOCKS[key]) {
+    return ORDERS_HINTS_BLOCKS[key].map((fallback, i) => t(`ordersProg.hintBlocks.${key}.${i}`, undefined, fallback));
+  }
   const raw = ORDERS_HINTS[key];
   return raw.map((fallback, i) => t(`ordersProg.hint.${key}.${i}`, undefined, fallback));
 }

@@ -137,7 +137,8 @@ const RULES: readonly CodeRule[] = [
   [/\bscraps\b/gi, 'أقرب خردة'],
   [/\bwarehouse\b/gi, 'المخزن'],
   [/\bworkshop\b/gi, 'الورشة'],
-  [/\bhub\b/gi, 'المركز'],
+  // Lowercase `hub` is the Central Hub building in code; keep uppercase `HUB` for the AI assistant.
+  [/\bhub\b/g, 'المركز'],
   [/\bdefine\b/gi, 'دالة'],
   [/\bWhen Run\b/g, 'عند التشغيل'],
   [/\bloop\b/gi, 'تكرار'],

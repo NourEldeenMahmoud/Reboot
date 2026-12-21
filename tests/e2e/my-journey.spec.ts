@@ -129,6 +129,7 @@ test('My Journey enforces full read-only isolation over >15s, preserves saves, a
   // Wait for loading veil if present and click My Journey on Title Screen.
   const journeyBtn = page.getByRole('button', { name: /My Journey/i });
   await expect(journeyBtn).toBeVisible({ timeout: 25000 });
+  await expect(page.locator('.title-loading')).toHaveCount(0, { timeout: 30000 });
   trackingApi = true;
   await journeyBtn.click();
 
@@ -161,6 +162,9 @@ test('My Journey enforces full read-only isolation over >15s, preserves saves, a
   await page.locator('.j-list-item', { hasText: 'Cart-1' }).click();
   await expect(page.locator('.j-entity-card')).toContainText('Cart-1');
   await expect(page.locator('.j-entity-card')).toContainText('36');
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/journey-city.png` });
+  }
   await page.getByRole('button', { name: 'View Code' }).click();
   await expect(page.getByRole('dialog', { name: /Code View/i })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Card' }).click();

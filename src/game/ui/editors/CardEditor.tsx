@@ -57,7 +57,9 @@ export function CardEditor({
   const codeLang = useCodeLanguage();
   useGame((s) => s.version);
   const [cp, setCp] = useState<CardProgram>(initial);
-  const places = world.placeNames();
+  // Deduplicate pure aliases ("construction site" == "building site", "central hub" == "hub")
+  // so each actual destination appears once in the "go to" picker while distinct sites stay separate.
+  const places = world.placeNames().filter((p) => p !== 'construction site' && p !== 'central hub');
   const verbs: CardVerb[] = world.library.has('commands')
     ? ['go', 'pick', 'drop', 'wait', 'say']
     : ['go', 'pick', 'drop'];
