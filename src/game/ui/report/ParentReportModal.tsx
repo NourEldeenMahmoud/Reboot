@@ -407,9 +407,9 @@ export function ParentReportModal({ world }: { world: GameWorld }) {
         />
       </div>
 
-      {/* Top Floating Studio Header + Mode Tabs */}
-      <header className="atlas-topbar" dir="rtl">
-        <div className="atlas-brand">
+      {/* Top Floating Studio Header + Mode Tabs (Close button stays on far right in all locales) */}
+      <header className="atlas-topbar" dir="ltr">
+        <div className="atlas-brand" dir="rtl">
           <span className="atlas-tag">REBOOT // ATLAS</span>
           <div className="atlas-identity">
             <strong>{report.heroName}</strong>
@@ -419,7 +419,7 @@ export function ParentReportModal({ world }: { world: GameWorld }) {
           </div>
         </div>
 
-        <nav className="atlas-tabs" aria-label="أقسام التقرير">
+        <nav className="atlas-tabs" dir="rtl" aria-label="أقسام التقرير">
           <button
             type="button"
             className={tab === 'atlas' ? 'is-active' : ''}
@@ -444,11 +444,11 @@ export function ParentReportModal({ world }: { world: GameWorld }) {
         </nav>
 
         <div className="atlas-top-actions">
-          <button type="button" className="atlas-btn atlas-btn-amber" onClick={() => window.print()}>
+          <button type="button" className="atlas-btn atlas-btn-amber" dir="rtl" onClick={() => window.print()}>
             <IconPrint />
             <span>حفظ PDF</span>
           </button>
-          <button type="button" className="atlas-btn" onClick={close}>
+          <button type="button" className="atlas-btn" dir="rtl" onClick={close}>
             <IconClose />
             <span>إغلاق</span>
           </button>

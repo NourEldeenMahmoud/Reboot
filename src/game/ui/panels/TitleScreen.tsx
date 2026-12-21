@@ -62,6 +62,9 @@ const EMPTY_SETTLE_MS = 900;
 /** The bar never passes this until loading has settled. */
 const BAR_CAP = 97;
 
+/** Show the initial asset-loading veil once per session, not again when returning from Settings or Chapters. */
+let initialVeilDone = false;
+
 /**
  * One loading bar from start to finish. Models load in several batches, and each new batch
  * raised the loader's total and pulled the raw percentage back down; the bar shown here only
@@ -71,8 +74,8 @@ function LoadingVeil() {
   useLocale();
   const { active, loaded, total } = useProgress();
   const [tipIdx] = useState(() => Math.floor(Math.random() * TIPS.length));
-  const [shown, setShown] = useState(0);
-  const [done, setDone] = useState(false);
+  const [shown, setShown] = useState(() => (initialVeilDone ? 100 : 0));
+  const [done, setDone] = useState(() => initialVeilDone);
   // Latest loader state, read by the animation loop below.
   const loader = useRef({ raw: 0, finished: false, empty: true });
   useEffect(() => {
@@ -85,6 +88,7 @@ function LoadingVeil() {
 
   // Ease the bar forward only; it reaches 100% once loading has stayed finished for a moment.
   useEffect(() => {
+    if (done) return;
     let raf = 0;
     let last = performance.now();
     let value = 0;
@@ -107,19 +111,26 @@ function LoadingVeil() {
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, []);
+  }, [done]);
 
   const full = shown >= 100;
   useEffect(() => {
-    if (!full) return;
-    const t = window.setTimeout(() => setDone(true), 350);
+    if (done || !full) return;
+    const t = window.setTimeout(() => {
+      initialVeilDone = true;
+      setDone(true);
+    }, 350);
     return () => window.clearTimeout(t);
-  }, [full]);
+  }, [done, full]);
   // Never trap the player behind the veil: if a load stalls, show the menu anyway.
   useEffect(() => {
-    const t = window.setTimeout(() => setDone(true), VEIL_MAX_MS);
+    if (done) return;
+    const t = window.setTimeout(() => {
+      initialVeilDone = true;
+      setDone(true);
+    }, VEIL_MAX_MS);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [done]);
   if (done) return null;
   const pct = Math.floor(shown);
   return (

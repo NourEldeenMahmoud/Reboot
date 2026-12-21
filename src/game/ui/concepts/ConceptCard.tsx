@@ -566,14 +566,23 @@ export function ConceptCard({ world }: { world: GameWorld }) {
     return () => window.clearTimeout(t);
   }, [readyKey, activeKey, unlockLeft]);
 
+  const isOpen = Boolean(activeKey && readyKey === activeKey && !cinematic && !minigame);
+
+  useEffect(() => {
+    useGame.setState({ conceptCardOpen: isOpen });
+    return () => {
+      if (useGame.getState().conceptCardOpen) useGame.setState({ conceptCardOpen: false });
+    };
+  }, [isOpen]);
+
   // The chapter outro is spoken while the chapter-end card is up (it replaced ChapterCompleteCard).
-  const outroVisible = Boolean(chapterComplete && !learnedKey && readyKey === activeKey && !cinematic && !minigame);
+  const outroVisible = Boolean(chapterComplete && !learnedKey && isOpen);
   useHubSpeech(
     (chapterComplete?.outro ?? []).map((l) => voiceIdForText(l.text)),
     outroVisible && chapterComplete ? `${chapterComplete.missionId}@${chapterComplete.completedAt}` : null,
   );
 
-  if (!activeKey || readyKey !== activeKey || cinematic || minigame) return null;
+  if (!isOpen) return null;
 
   const rawMeta = learnedKey ? CONCEPT_PROMPTS[learnedKey] : undefined;
   const meta = learnedKey

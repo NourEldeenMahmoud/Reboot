@@ -572,13 +572,13 @@ function ProactiveNudgeBubble({
       role="status"
       aria-live="polite"
     >
-      <div className="asst-nudge-top">
+      <div className="asst-nudge-top" dir="ltr">
         {inTerminal ? (
           <span className="hv-mini" data-mood={nudge.mood ?? 'encourage'}>
             <HubFace speaking={Boolean(nudge.mood)} level={0} />
           </span>
         ) : <Badge speaker="hub" small />}
-        <p className="asst-nudge-text">{arabic ? nudge.messageAr : nudge.messageEn}</p>
+        <p className="asst-nudge-text" dir={arabic ? 'rtl' : 'ltr'}>{arabic ? nudge.messageAr : nudge.messageEn}</p>
         <button
           type="button"
           className="asst-nudge-close"

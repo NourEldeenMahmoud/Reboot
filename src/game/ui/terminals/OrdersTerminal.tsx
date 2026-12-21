@@ -225,7 +225,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
     play('click');
   };
 
-  const hintList = task ? ordersHints(task) : [];
+  const hintList = task ? ordersHints(task, mode) : [];
   const revealedHints = task && hintStep.task === task ? hintStep.count : 0;
   const revealNextHint = () => {
     if (!task || revealedHints >= hintList.length) return;
@@ -238,7 +238,7 @@ export function OrdersTerminal({ world }: { world: GameWorld }) {
   const showHubTab = assistantEnabled();
 
   return (
-    <aside className="terminal" aria-label={t('orders.aria', undefined, "Nadia's orders")}>
+    <aside className="terminal orders-terminal" aria-label={t('orders.aria', undefined, "Nadia's orders")}>
       <div className="term-head">
         <div className="term-head-top">
           <span className="term-title">

@@ -1235,7 +1235,7 @@ export class GameWorld {
     const goal = this.snapWalkable(x, z);
     if (this.setPath(this.hero, goal)) {
       this.hero.task = { kind: 'move' };
-      this.hero.status = this.rover.mounted ? 'Driving Scout SUV' : 'Walking';
+      this.hero.status = this.rover.mounted ? 'Driving Scout Buggy' : 'Walking';
     } else {
       this.emit({ type: 'hero-blocked', message: "Can't find a way there." });
     }
@@ -1268,14 +1268,14 @@ export class GameWorld {
       h.yaw = r.yaw;
       h.path = [];
       h.task = { kind: 'none' };
-      h.status = 'Driving Scout SUV';
+      h.status = 'Driving Scout Buggy';
       this.flags.add('drove_rover');
       return 'mounted';
     }
     const goal = this.snapWalkable(r.x, r.z);
     if (this.setPath(h, goal)) {
       h.task = { kind: 'mountRover' };
-      h.status = 'Heading to Scout SUV';
+      h.status = 'Heading to Scout Buggy';
     }
     return 'walking';
   }
@@ -1287,7 +1287,7 @@ export class GameWorld {
     this.rover.headlights = next;
     this.emit({
       type: 'toast',
-      text: `Scout SUV headlights: ${next.toUpperCase()}`,
+      text: `Scout Buggy headlights: ${next.toUpperCase()}`,
       tone: 'info',
     });
     return next;
@@ -1587,13 +1587,13 @@ export class GameWorld {
         h.z = r.z;
         h.yaw = r.yaw;
         h.task = { kind: 'none' };
-        h.status = 'Driving Scout SUV';
+        h.status = 'Driving Scout Buggy';
         h.clip = 'Idle_Loop';
         this.flags.add('drove_rover');
         return;
       case 'move':
         h.task = { kind: 'none' };
-        h.status = r.mounted ? 'Driving Scout SUV' : 'Ready';
+        h.status = r.mounted ? 'Driving Scout Buggy' : 'Ready';
         h.clip = 'Idle_Loop';
         return;
       case 'gather': {

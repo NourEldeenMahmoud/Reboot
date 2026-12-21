@@ -31,6 +31,8 @@ import {
   campBuildingIfStopped,
   chapterPresetDesc,
   chapterPresetLabel,
+  displayMachineName,
+  formatDimensions,
   libraryBody,
   libraryExampleLabel,
   libraryMistake,
@@ -421,7 +423,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                         <div className="bstore-chips">
                           {d.powerKw !== 0 && (
                             <span className={`bstore-chip ${d.powerKw < 0 ? 'is-good' : ''}`}>
-                              ⚡ {d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}
+                              ⚡ <span dir="ltr">{d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}</span>
                             </span>
                           )}
                           {d.storage > 0 && (
@@ -445,7 +447,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                             </span>
                           )}
                           <span className="bstore-chip is-dim">
-                            {d.padW}×{d.padD}m
+                            {formatDimensions(d.padW, d.padD)}
                           </span>
                         </div>
                       </div>
@@ -482,7 +484,8 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                         <div>
                           <span>{t('buildMenu.sizePower', undefined, 'Size / Power')}</span>
                           <b>
-                            {d.padW}×{d.padD}m · {d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}
+                            {formatDimensions(d.padW, d.padD)} ·{' '}
+                            <span dir="ltr">{d.powerKw < 0 ? `+${-d.powerKw} kW` : `${d.powerKw} kW`}</span>
                           </b>
                         </div>
                       </div>
@@ -574,7 +577,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
       useGame.getState().toast(
         t(
           'programs.assignedToast',
-          { name: script.name, target: world.machine(id)?.name ?? id },
+          { name: script.name, target: world.machine(id) ? displayMachineName(world.machine(id)!.name) : id },
           'Assigned "{name}" to {target}',
         ),
         'good',
@@ -813,7 +816,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                             .filter((m) => m.state !== 'broken' && m.state !== 'malfunction')
                             .map((m) => (
                               <option key={m.id} value={`machine:${m.id}`}>
-                                {m.name}
+                                {displayMachineName(m.name)}
                               </option>
                             ))}
                         {s.scope === 'building' &&
@@ -838,7 +841,7 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
               <li key={m.id} className="list-row">
                 <span className={`state-dot sd-${m.state}`} />
                 <div className="grow">
-                  <b>{m.name}</b>
+                  <b>{displayMachineName(m.name)}</b>
                   <small>
                     {t('programs.scope.machine', undefined, 'Machine')} ·{' '}
                     {p ? p.name : t('programs.noProgram', undefined, 'No program')} ·{' '}
@@ -1041,7 +1044,7 @@ function ManualPage({
               {def.powerKw !== 0 && (
                 <span className={`lib-stat ${def.powerKw < 0 ? 'is-good' : ''}`}>
                   <Icon name="power" size={14} />{' '}
-                  {def.powerKw < 0 ? `+${-def.powerKw} kW` : `${def.powerKw} kW`}
+                  <span dir="ltr">{def.powerKw < 0 ? `+${-def.powerKw} kW` : `${def.powerKw} kW`}</span>
                 </span>
               )}
               {def.storage > 0 && (
@@ -1062,7 +1065,7 @@ function ManualPage({
                 </span>
               )}
               <span className="lib-stat">
-                {def.padW}×{def.padD}m
+                {formatDimensions(def.padW, def.padD)}
               </span>
             </div>
             {built[0] && (

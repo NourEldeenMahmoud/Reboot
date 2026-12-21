@@ -12,6 +12,7 @@ import {
 } from '../editors/pilot';
 import { localizeQuickFixLabel, localizeScriptError } from '../editors/scriptErrorI18n';
 import { displayCode, displayInlineCode, displayPlace, t, tp, useCodeLanguage, useLocale } from '../../i18n';
+import { displayMachineName } from '../../i18n/content';
 import { buildCartPrediction, shouldPredictBeforeRun } from '../editors/cartPrediction';
 import { cardsToSource } from '../editors/cards';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -772,7 +773,7 @@ function TerminalHeader({
         <div className="term-title">
           <span className={`state-dot sd-${machine.state}`} />
           <div>
-            <strong>{machine.name}</strong>
+            <strong>{displayMachineName(machine.name)}</strong>
             <small>{stateLabel(machine.state)}</small>
           </div>
         </div>
