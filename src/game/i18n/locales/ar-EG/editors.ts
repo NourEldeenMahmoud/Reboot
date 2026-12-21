@@ -605,10 +605,10 @@ export const arEgEditors: TranslationDict = {
   // ── BuildingIntroCard.tsx & BeforeAfterCard.tsx ───────────────────────────
   'bintro.newBuilding': 'مبنى جديد',
   'bintro.overview': 'نظرة على المبنى',
-  'bintro.in': 'داخل',
-  'bintro.out': 'خارج',
-  'bintro.spec.outKw': 'خارج {kw} kW',
-  'bintro.spec.inKw': 'داخل {kw} kW',
+  'bintro.in': 'بياخد',
+  'bintro.out': 'بيطلّع',
+  'bintro.spec.outKw': 'بيطلّع {kw} kW',
+  'bintro.spec.inKw': 'بياخد {kw} kW',
   'bintro.spec.storage': '+{n} تخزين',
   'bintro.spec.beds': '+{n} سراير',
   'bintro.spec.jobs': {
