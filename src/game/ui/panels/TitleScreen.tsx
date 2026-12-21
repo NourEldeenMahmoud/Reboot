@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { play } from '../../audio/sfx';
 import { filmRuntime } from '../../cinematic/runtime';
-import { t, tp, useLocale } from '../../i18n';
+import { LOCALE_OPTIONS, t, tp, useLocale } from '../../i18n';
 import { loadGame, newGame, saveInfo } from '../../session';
+import { useGame } from '../../store';
 import { ChapterSelectPanel, SettingsPanel } from './Panels';
 import pkg from '../../../../package.json';
 
@@ -155,7 +156,7 @@ function TitleCutVeil() {
 }
 
 export function TitleScreen() {
-  useLocale();
+  const locale = useLocale();
   const [sub, setSub] = useState<Sub>('none');
   const [leaving, setLeaving] = useState(false);
   const info = saveInfo();
@@ -260,6 +261,24 @@ export function TitleScreen() {
 
       <footer className="title-foot">
         <span>v{pkg.version}</span>
+        <div className="title-lang-switch" role="group" aria-label={t('settings.language', undefined, 'Language / اللغة')}>
+          {LOCALE_OPTIONS.map((opt) => (
+            <button
+              key={opt.code}
+              type="button"
+              className={`title-lang-btn ${locale === opt.code ? 'is-active' : ''}`}
+              aria-pressed={locale === opt.code}
+              onClick={() => {
+                if (locale !== opt.code) {
+                  play('click');
+                  useGame.getState().updateSettings({ locale: opt.code });
+                }
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </footer>
 
       {sub === 'confirm-new' &&
@@ -304,9 +323,9 @@ export function TitleScreen() {
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>Credits</h2>
+            <h2>{t('title.credits', undefined, 'Credits')}</h2>
             <div className="credits-team">
-              <span className="credits-team-kicker">Created by</span>
+              <span className="credits-team-kicker">{t('title.credits.createdBy', undefined, 'Created by')}</span>
               <ul className="credits-names">
                 <li>
                   <a
@@ -338,24 +357,28 @@ export function TitleScreen() {
                 </li>
                 <li>Moamen Mohsen Mosaad</li>
               </ul>
-              <small className="credits-team-role">Design · Engineering · AI · Narrative</small>
+              <small className="credits-team-role">
+                {t('title.credits.roles', undefined, 'Design · Engineering · AI · Narrative')}
+              </small>
             </div>
             <div className="credits-ack">
-              <span className="credits-ack-head">Third-Party Assets &amp; Tools</span>
+              <span className="credits-ack-head">
+                {t('title.credits.thirdParty', undefined, 'Third-Party Assets & Tools')}
+              </span>
               <dl>
-                <dt>3D &amp; environment</dt>
+                <dt>{t('title.credits.cat3d', undefined, '3D & environment')}</dt>
                 <dd>
                   Kiln · Kenney City Kit Industrial, Factory &amp; Car Kits · Quaternius Downtown City,
                   Modular Characters, Survival, Nature &amp; Animation Library (CC0)
                 </dd>
-                <dt>UI, VFX &amp; audio</dt>
+                <dt>{t('title.credits.catUiAudio', undefined, 'UI, VFX & audio')}</dt>
                 <dd>Kenney UI &amp; Particle Packs · Stylized VFX · CC0 SFX &amp; Ambience</dd>
-                <dt>Fonts</dt>
+                <dt>{t('title.credits.catFonts', undefined, 'Fonts')}</dt>
                 <dd>Fredoka &amp; Nunito (SIL Open Font License)</dd>
               </dl>
             </div>
             <button className="kit kit-cream" onClick={() => setSub('none')}>
-              Back
+              {t('common.back', undefined, 'Back')}
             </button>
           </div>
         </div>

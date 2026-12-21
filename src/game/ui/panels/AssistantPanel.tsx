@@ -540,7 +540,7 @@ function ProactiveNudgeBubble({
     () => handsFree.getSnapshot().active,
     () => handsFree.getSnapshot().active,
   );
-  const [spokenLang] = useState<'ar' | 'en'>(() => (arabic ? 'ar' : 'en'));
+  const spokenLang: 'ar' | 'en' = arabic ? 'ar' : 'en';
   useEffect(() => {
     const { settings } = useGame.getState();
     if (!handsFreeActive && voiceId && settings.hubVoice && settings.volume > 0) {
@@ -583,7 +583,7 @@ function ProactiveNudgeBubble({
           type="button"
           className="asst-nudge-close"
           data-testid="assistant-nudge-dismiss"
-          aria-label={arabic ? 'إغلاق الاقتراح' : 'Dismiss suggestion'}
+          aria-label={t('assistant.nudge.dismissAria', undefined, 'Dismiss suggestion')}
           onClick={onDismiss}
         >
           ✕
@@ -596,8 +596,9 @@ function ProactiveNudgeBubble({
           data-testid="assistant-nudge-accept"
           onClick={onAccept}
         >
-          {nudge.reason === 'off_course' ? (arabic ? 'ورّيني على الخريطة' : 'Show on map')
-            : arabic ? 'أيوه، ساعدني' : 'Yes, help me'}
+          {nudge.reason === 'off_course'
+            ? t('assistant.nudge.showOnMap', undefined, 'Show on map')
+            : t('assistant.nudge.yesHelp', undefined, 'Yes, help me')}
         </button>
       </div>}
     </aside>

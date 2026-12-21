@@ -193,7 +193,13 @@ export class GameWorld {
     this.generatorOverloaded = false;
     this.flags.add('generator_stabilized');
     this.updatePower(0);
-    this.addLog('Power Grid', 'system', 'Generator load sequence stabilized — steady 60 kW.', 'info');
+    this.addLog(
+      'Power Grid',
+      'system',
+      'Generator load sequence stabilized — steady 60 kW.',
+      'info',
+      'world.log.genStabilized',
+    );
   }
   /** Grades the currently active work order through the simulation without advancing game time. */
   gradeWorkOrder(source: string) {
@@ -758,7 +764,14 @@ export class GameWorld {
     this.toast(`Scout Buggy upgraded: ${kind.toUpperCase()}!`, 'good', 'world.toast.buggyUpgraded', {
       kind: kind.toUpperCase(),
     });
-    this.addLog('Garage', 'building', `Installed Scout Buggy ${kind} upgrade.`, 'info');
+    this.addLog(
+      'Garage',
+      'building',
+      `Installed Scout Buggy ${kind} upgrade.`,
+      'info',
+      'world.log.buggyUpgrade',
+      { kind },
+    );
     return true;
   }
 
@@ -841,11 +854,22 @@ export class GameWorld {
     sourceKind: LogEntry['sourceKind'],
     message: string,
     level: LogEntry['level'] = 'info',
+    key?: string,
+    vars?: I18nVars,
   ): void {
     const h = Math.floor(this.clockHours);
     const m = Math.floor((this.clockHours - h) * 60);
     const clock = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    this.logs.push({ id: this.logSeq++, day: this.day, clock, source, sourceKind, level, message });
+    this.logs.push({
+      id: this.logSeq++,
+      day: this.day,
+      clock,
+      source,
+      sourceKind,
+      level,
+      message,
+      ...(key ? { key, vars } : {}),
+    });
     if (this.logs.length > 120) this.logs.shift();
   }
 
@@ -2311,7 +2335,14 @@ export class GameWorld {
         m.state = 'error';
         m.action = null;
         m.path = [];
-        this.addLog(m.name, 'machine', `Line ${rt.error?.line ?? 0}: ${rt.error?.message ?? 'Error'}`, 'error');
+        this.addLog(
+          m.name,
+          'machine',
+          `Line ${rt.error?.line ?? 0}: ${rt.error?.message ?? 'Error'}`,
+          'error',
+          'world.log.machineError',
+          { line: rt.error?.line ?? 0, message: rt.error?.message ?? 'Error' },
+        );
         this.emit({
           type: 'machine-error',
           machineId: m.id,
@@ -3282,6 +3313,8 @@ export class GameWorld {
           'system',
           `Battery low (${Math.round((batteryStored / batteryCap) * 100)}%) — add Solar or Battery Bank!`,
           'warn',
+          'world.log.batteryLow',
+          { pct: Math.round((batteryStored / batteryCap) * 100) },
         );
       }
     }
@@ -3453,7 +3486,13 @@ export class GameWorld {
           if (!s.hungry && buffered) {
             this.skipInterrupt = 'Stopped: Food ran out!';
             this.toast('Hungry! Haul Food from Hydro Farm or build another Farm.', 'warn', 'world.toast.hungry');
-            this.addLog('Camp', 'system', 'Food empty in storage — settlers are hungry!', 'warn');
+            this.addLog(
+              'Camp',
+              'system',
+              'Food empty in storage — settlers are hungry!',
+              'warn',
+              'world.log.foodEmpty',
+            );
           }
           s.hungry = true;
           s.hunger = eatEvery;
@@ -3514,7 +3553,14 @@ export class GameWorld {
               profession: leaver.profession,
               reason: 'Left due to food shortage',
             });
-            this.addLog('Camp', 'system', `${leaver.name} (${leaver.profession}) left — no Food!`, 'warn');
+            this.addLog(
+              'Camp',
+              'system',
+              `${leaver.name} (${leaver.profession}) left — no Food!`,
+              'warn',
+              'world.log.settlerLeftNoFood',
+              { name: leaver.name, profession: leaver.profession, professionKey: `profession.${leaver.profession}` },
+            );
             this.toast(`${leaver.name} left because Food ran out!`, 'warn', 'world.toast.leftFood', {
               name: leaver.name,
             });
@@ -3549,6 +3595,12 @@ export class GameWorld {
         'system',
         `Day ${this.day} dawn · Yesterday: +${this.lastDayReport.produced.supplies} Food, ${this.lastDayReport.consumed.supplies} eaten`,
         'info',
+        'world.log.morningReport',
+        {
+          day: this.day,
+          produced: this.lastDayReport.produced.supplies,
+          consumed: this.lastDayReport.consumed.supplies,
+        },
       );
       this.dailyStats = {
         day: this.day,
@@ -4013,7 +4065,14 @@ export class GameWorld {
       this.flags.add('bp-garage');
       this.flags.add('mechanic_unlocked');
       this.addSettler('Jules', 'settler', 'p3-mechanic-punk', poi.x, poi.z, true, 'mechanic');
-      this.addLog('Exploration', 'system', `Discovered ${poi.name}! Mechanic Jules joined & Garage unlocked!`, 'info');
+      this.addLog(
+        'Exploration',
+        'system',
+        `Discovered ${poi.name}! Mechanic Jules joined & Garage unlocked!`,
+        'info',
+        'world.log.discoveredGarage',
+        { name: poi.name },
+      );
       this.toast(
         `Discovered ${poi.name}! Mechanic Jules joined & Garage unlocked!`,
         'good',
@@ -4023,14 +4082,28 @@ export class GameWorld {
     } else if (poi.reward === 'scrap-large') {
       const n = this.addNode(poi.name.toLowerCase(), 'materials', poi.x, poi.z, 48, 0);
       n.size = 'large';
-      this.addLog('Exploration', 'system', `Discovered ${poi.name}: 48 Materials to haul.`, 'info');
+      this.addLog(
+        'Exploration',
+        'system',
+        `Discovered ${poi.name}: 48 Materials to haul.`,
+        'info',
+        'world.log.discoveredMaterials',
+        { name: poi.name },
+      );
       this.toast(`Discovered ${poi.name} (48 Materials)!`, 'good', 'world.toast.discoveredMaterials', {
         name: poi.name,
       });
     } else {
       const amount = poi.needsVehicle ? 80 : 36;
       this.addNode(poi.name.toLowerCase(), 'supplies', poi.x, poi.z, amount, 0);
-      this.addLog('Exploration', 'system', `Discovered ${poi.name}: ${amount} Food to haul.`, 'info');
+      this.addLog(
+        'Exploration',
+        'system',
+        `Discovered ${poi.name}: ${amount} Food to haul.`,
+        'info',
+        'world.log.discoveredFood',
+        { name: poi.name, amount },
+      );
       this.toast(`Discovered ${poi.name} (${amount} Food)!`, 'good', 'world.toast.discoveredFood', {
         name: poi.name,
         amount,
@@ -4097,7 +4170,14 @@ export class GameWorld {
       spec = { name: 'Nadia', role: 'settler', model: 'p3-scout-female', profession: 'scout' };
       // Welcome Nadia immediately after decoding so Ch8 finishes as a short beat with no fast-forward (F27).
       this.queueArrivals([spec]);
-      this.addLog('Radio Tower', 'system', `Signal decoded: ${spec.name} (${sig.profession}) is arriving at camp.`, 'info');
+      this.addLog(
+        'Radio Tower',
+        'system',
+        `Signal decoded: ${spec.name} (${sig.profession}) is arriving at camp.`,
+        'info',
+        'world.log.radioArrivingNow',
+        { name: spec.name, profession: sig.profession, professionKey: `profession.${sig.profession}` },
+      );
       this.toast(
         `📻 ${spec.name} the ${sig.profession} heard you and is walking into camp!`,
         'good',
@@ -4111,7 +4191,14 @@ export class GameWorld {
       spec = { name: pick.name, role: 'settler', model: pick.model, profession: sig.profession };
     }
     this.dawnArrivals.push(spec);
-    this.addLog('Radio Tower', 'system', `Signal decoded: ${spec.name} (${sig.profession}) walks in at dawn.`, 'info');
+    this.addLog(
+      'Radio Tower',
+      'system',
+      `Signal decoded: ${spec.name} (${sig.profession}) walks in at dawn.`,
+      'info',
+      'world.log.radioArrives',
+      { name: spec.name, profession: sig.profession, professionKey: `profession.${sig.profession}` },
+    );
     this.toast(
       `📻 ${spec.name} the ${sig.profession} heard you. Arrives at dawn!`,
       'good',

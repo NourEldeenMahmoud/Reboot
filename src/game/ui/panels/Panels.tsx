@@ -736,10 +736,13 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                             ? t('programs.scope.building', undefined, 'Building')
                             : t('programs.scope.machine', undefined, 'Machine')}{' '}
                           ·{' '}
-                          {new Date(s.updatedAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                          {new Date(s.updatedAt).toLocaleTimeString(
+                            locale === 'ar-EG' ? 'ar-EG-u-nu-latn' : 'en-US',
+                            {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            },
+                          )}
                         </small>
                       </div>
                     )}
@@ -1775,7 +1778,7 @@ export function PauseMenu() {
           <small className="muted">
             {t(
               'pause.lastSave',
-              { label: info.label, date: new Date(info.savedAt).toLocaleString() },
+              { label: info.label, date: new Date(info.savedAt).toLocaleString(locale === 'ar-EG' ? 'ar-EG-u-nu-latn' : 'en-US') },
               'Last save: {label} · {date}',
             )}
           </small>

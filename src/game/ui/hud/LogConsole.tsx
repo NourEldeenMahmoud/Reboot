@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { play } from '../../audio/sfx';
-import { displayInlineCode, displayQuotedText, useCodeLanguage, useI18n } from '../../i18n';
+import { displayInlineCode, displayQuotedText, translateMessage, useCodeLanguage, useI18n } from '../../i18n';
 import { localizeScriptError } from '../editors/scriptErrorI18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -102,9 +102,9 @@ export function LogConsole({ world }: { world: GameWorld }) {
               </span>
               <span className="log-src">{e.source}</span>
               <span className="log-msg">
-                {e.level === 'error' || e.level === 'warn'
+                {!e.key && (e.level === 'error' || e.level === 'warn')
                   ? localizeScriptError(e.message)
-                  : displayQuotedText(e.message, false, codeLang)}
+                  : displayQuotedText(translateMessage(e.message, e.key, e.vars), false, codeLang)}
               </span>
             </div>
           ))
