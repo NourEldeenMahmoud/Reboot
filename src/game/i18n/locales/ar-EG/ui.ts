@@ -60,7 +60,7 @@ export const arEgUi: TranslationDict = {
   'title.startNewGame': 'ابدأ لعبة جديدة',
 
   'settings.title': 'الإعدادات',
-  'settings.language': 'اللغة',
+  'settings.language': 'اللغة / Language',
   'settings.textSize': 'حجم الكلام',
   'settings.volume': 'الصوت',
   'settings.hubVoice': 'HUB يتكلم بصوت عالي (والكلام يفضل على الشاشة)',

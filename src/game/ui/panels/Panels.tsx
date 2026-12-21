@@ -8,7 +8,7 @@ import {
   type AgeBand,
   type Experience,
 } from '../../assistant/profile';
-import { t, tp, useLocale } from '../../i18n';
+import { LOCALE_OPTIONS, t, tp, useLocale, type Locale } from '../../i18n';
 import {
   buildingIoInputs,
   buildingIoOutputs,
@@ -1402,6 +1402,16 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
   return (
     <PanelFrame title={t('settings.title', undefined, 'Settings')} icon="gear" onClose={onClose}>
       <div className="form">
+        <label className="field">
+          <span>{t('settings.language', undefined, 'Language / اللغة')}</span>
+          <select value={settings.locale} onChange={(e) => update({ locale: e.target.value as Locale })}>
+            {LOCALE_OPTIONS.map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>{t('settings.textSize', undefined, 'Text size')}</span>
           <input

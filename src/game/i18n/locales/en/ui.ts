@@ -39,7 +39,7 @@ export const enUi: TranslationDict = {
   'title.startNewGame': 'Start new game',
 
   'settings.title': 'Settings',
-  'settings.language': 'Language',
+  'settings.language': 'Language / اللغة',
   'settings.textSize': 'Text size',
   'settings.volume': 'Volume',
   'settings.hubVoice': 'HUB speaks aloud (text stays on screen)',
