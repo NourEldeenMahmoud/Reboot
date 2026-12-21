@@ -8,7 +8,16 @@ import {
   type AgeBand,
   type Experience,
 } from '../../assistant/profile';
-import { LOCALE_OPTIONS, t, tp, useLocale, type CodeLanguage, type Locale } from '../../i18n';
+import {
+  LOCALE_OPTIONS,
+  displayCode,
+  t,
+  tp,
+  useCodeLanguage,
+  useLocale,
+  type CodeLanguage,
+  type Locale,
+} from '../../i18n';
 import {
   buildingIoInputs,
   buildingIoOutputs,
@@ -529,6 +538,7 @@ const PROGRAMMABLE_BUILDINGS: BuildingType[] = ['workshop', 'farm', 'water'];
 
 export function ProgramsPanel({ world }: { world: GameWorld }) {
   const locale = useLocale();
+  const codeLang = useCodeLanguage();
   useGame((s) => s.version);
   const [tab, setTab] = useState<'scripts' | 'devices'>('devices');
   const [filter, setFilter] = useState<'all' | ScriptScope>('all');
@@ -778,7 +788,9 @@ export function ProgramsPanel({ world }: { world: GameWorld }) {
                       {t('programs.delete', undefined, 'Delete')}
                     </button>
                   </div>
-                  <pre className="repo-preview">{s.source.split('\n').slice(0, 4).join('\n')}</pre>
+                  <pre className="repo-preview">
+                    {displayCode(s.source, codeLang).split('\n').slice(0, 4).join('\n')}
+                  </pre>
                   <div className="repo-assign">
                     <label>
                       <span>{t('programs.assignTo', undefined, 'Assign to:')}</span>
@@ -1245,10 +1257,12 @@ function BuildOnDiff({
   insert: ((t: string) => void) | null;
 }) {
   useLocale();
+  const codeLang = useCodeLanguage();
   const [copied, setCopied] = useState(false);
   const afterCode = guide.after.map((l) => l.code).join('\n');
+  const displayAfterLines = displayCode(afterCode, codeLang).split('\n');
   const copyAfter = () => {
-    void navigator.clipboard?.writeText(afterCode).catch(() => undefined);
+    void navigator.clipboard?.writeText(displayCode(afterCode, codeLang)).catch(() => undefined);
     setCopied(true);
     play('click');
     window.setTimeout(() => setCopied(false), 1600);
@@ -1286,7 +1300,7 @@ function BuildOnDiff({
               <span className="doc-diff-mark" aria-hidden>
                 {line.added ? '+' : ' '}
               </span>
-              <span>{line.code || ' '}</span>
+              <span>{displayAfterLines[i] || ' '}</span>
             </span>
           ))}
         </pre>
@@ -1305,6 +1319,8 @@ function BuildOnDiff({
 
 function CodeBreakdown({ code, label }: { code: string; label: string }) {
   useLocale();
+  const codeLang = useCodeLanguage();
+  const displayLines = displayCode(code, codeLang).split('\n');
   return (
     <ol
       className="ex-lines"
@@ -1319,7 +1335,7 @@ function CodeBreakdown({ code, label }: { code: string; label: string }) {
           <li key={idx} className={`ex-row is-d${depth}`}>
             <span className="ex-ln">{idx + 1}</span>
             <div className="ex-content">
-              <code className="ex-code">{trimmed}</code>
+              <code className="ex-code">{(displayLines[idx] ?? raw).trim()}</code>
               <span className="ex-arrow" aria-hidden>
                 →
               </span>
@@ -1342,6 +1358,8 @@ function Example({
   insert: ((t: string) => void) | null;
 }) {
   useLocale();
+  const codeLang = useCodeLanguage();
+  const shownCode = displayCode(code, codeLang);
   return (
     <figure className="example">
       <figcaption>
@@ -1360,7 +1378,7 @@ function Example({
           <button
             className="kit kit-cream kit-sm"
             onClick={() => {
-              void navigator.clipboard?.writeText(code);
+              void navigator.clipboard?.writeText(shownCode);
               useGame.getState().toast(
                 t(
                   'libraryPanel.exampleCopied',
@@ -1375,7 +1393,7 @@ function Example({
           </button>
         )}
       </figcaption>
-      <pre>{code}</pre>
+      <pre>{shownCode}</pre>
     </figure>
   );
 }

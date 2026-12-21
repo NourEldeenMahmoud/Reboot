@@ -6,7 +6,7 @@ import { useHubSpeech } from '../../audio/useHubSpeech';
 import { profileRule } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
-import { t, useLocale } from '../../i18n';
+import { displayCode, t, useLocale } from '../../i18n';
 import { missionBriefLearn, missionTitle } from '../../i18n/content';
 import { openLibrary } from '../actions';
 import { ConceptDiagram } from './ConceptDiagram';
@@ -720,10 +720,11 @@ export function ConceptCard({ world }: { world: GameWorld }) {
                     const cls = ['concept-line', modeClass, isTarget ? 'is-correct' : '']
                       .filter(Boolean)
                       .join(' ');
+                    const shown = displayCode(txt);
                     return (
                       <div key={ln} className={cls}>
                         <span className="concept-line-num">{ln}</span>
-                        <code>{renderHighlightedLine(txt)}</code>
+                        <code>{shown === txt ? renderHighlightedLine(txt) : shown}</code>
                         {isTarget && (
                           <span className="concept-line-check" aria-hidden>
                             ✓

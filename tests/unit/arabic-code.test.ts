@@ -27,6 +27,18 @@ import { TOOLBOX, toolExample } from '../../src/game/content/toolbox';
 import { WORK_ORDER_TEMPLATES } from '../../src/game/content/workOrders';
 import { readProgram, writeProgram } from '../../src/game/ui/editors/blockProgram';
 import { readOrdersProgram, writeOrdersProgram } from '../../src/game/ui/editors/ordersProgram';
+import {
+  getEffectiveCodeLanguage,
+  setCodeLanguage,
+  setLocale,
+  t,
+} from '../../src/game/i18n';
+import { arEG } from '../../src/game/i18n/locales/ar-EG';
+import {
+  localizeQuickFixLabel,
+  localizeQuickFixReplacement,
+  localizeScriptError,
+} from '../../src/game/ui/editors/scriptErrorI18n';
 
 /** Strips `# ...` comments outside quotes so we can verify no Latin leaks into Arabic code. */
 function stripComments(src: string): string {
@@ -439,5 +451,181 @@ describe('Arabic programming mode — column mapping & diagnostics', () => {
     expect(suggestArabicCommand('رووح')).toBe('روح');
     expect(suggestArabicCommand('كررر')).toBe('كرّر');
     expect(suggestArabicCommand('hello')).toBeNull();
+  });
+
+  it('localizes diagnostics and applies quick fixes at the right Arabic columns to produce valid code', () => {
+    setLocale('ar-EG');
+    setCodeLanguage('ar');
+    try {
+      // 1. Missing colon on Arabic repeat line
+      const badRepeat = 'كرّر 3 مرات\n    روح المركز';
+      const res1 = toEnglishWithMap(badRepeat);
+      const a1 = analyzeProgram(res1.text, { places: ['hub'] });
+      const d1 = a1.diagnostics.find((d) => d.fix);
+      expect(d1).toBeDefined();
+      const mapped1 = mapEnRangeToAr(res1.lines[d1!.line - 1], d1!.from, d1!.to);
+      const arLine1 = badRepeat.split('\n')[d1!.line - 1];
+      const repl1 = localizeQuickFixReplacement(d1!.fix!.replacement, arLine1.slice(mapped1.from, mapped1.to));
+      const fixedLine1 = arLine1.slice(0, mapped1.from) + repl1 + arLine1.slice(mapped1.to);
+      const fixedDoc1 = [fixedLine1, '    روح المركز'].join('\n');
+      expect(hasErrors(analyzeProgram(toEnglish(fixedDoc1), { places: ['hub'] }).diagnostics)).toBe(false);
+
+      // 2. Misspelled Arabic command suggestion
+      const badCmdMsg = localizeScriptError('"شل" is not a command this machine knows. Check the Library for commands.');
+      expect(badCmdMsg).toContain('تقصد «شيل»؟');
+
+      // 3. Unknown place quick fix
+      const badPlace = 'روح المخز';
+      const res2 = toEnglishWithMap(badPlace);
+      const a2 = analyzeProgram(res2.text, { places: ['hub', 'warehouse'] });
+      expect(a2.diagnostics.length).toBeGreaterThan(0);
+      expect(localizeQuickFixLabel('Change to "warehouse"')).toContain('المخزن');
+    } finally {
+      setCodeLanguage('en');
+      setLocale('en');
+    }
+  });
+});
+
+describe('Arabic programming mode — t() sweep & English lock', () => {
+  /**
+   * Short justified allow-list of non-code Latin words that legitimately appear in Arabic UI:
+   * - Proper nouns / game brands / machine names: REBOOT, HUB, MERIDIAN, Cart, R
+   * - Units & technical acronyms: kW, kWh, FPS, GPU, AI, USB, ON, OFF, Script
+   * - Keyboard shortcut letters & key names: W, A, S, D, E, F, V, K, I, B, L, P, M, H, C, G, N, Q, R, T, X, Z, Ctrl, Alt, Shift, Tab, Esc, Space, Enter, WASD, Arrow
+   * - The Settings language label itself: English, Language
+   * - Template interpolation variables that only exist when un-interpolated (passed as {var})
+   */
+  const ALLOWED_LATIN = new Set([
+    'REBOOT',
+    'HUB',
+    'MERIDIAN',
+    'Cart',
+    'AI',
+    'JSON',
+    'PDF',
+    'GPS',
+    'AND',
+    'OR',
+    'NOT',
+    'Slot',
+    // Encoding / Caesar-cipher lesson examples
+    'ASCII',
+    'Unicode',
+    'HI',
+    'IJ',
+    'kW',
+    'kWh',
+    'FPS',
+    'GPU',
+    'UI',
+    'ID',
+    'ON',
+    'OFF',
+    'OK',
+    'Script',
+    'English',
+    'Language',
+    'WASD',
+    'Ctrl',
+    'Alt',
+    'Shift',
+    'Tab',
+    'Esc',
+    'Space',
+    'Enter',
+    'Shift',
+    'Backspace',
+    'Delete',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+    's',
+    'm',
+    'L',
+    'x',
+    'X',
+    'N',
+    'W',
+    'A',
+    'S',
+    'D',
+    'E',
+    'F',
+    'V',
+    'K',
+    'I',
+    'B',
+    'P',
+    'M',
+    'H',
+    'C',
+    'G',
+    'Q',
+    'R',
+    'T',
+    'Y',
+    'U',
+    'O',
+    'J',
+    'Z',
+    'a',
+    'b',
+    'c',
+  ]);
+
+  it('leaves no un-allowed Latin code words in t() output when Arabic code mode is on', () => {
+    setLocale('ar-EG');
+    setCodeLanguage('ar');
+    try {
+      const leftovers: Array<{ key: string; words: string[]; text: string }> = [];
+      for (const key of Object.keys(arEG)) {
+        const rendered = t(key);
+        // Strip {placeholder} tokens before checking for Latin words
+        const withoutVars = rendered.replace(/\{[A-Za-z0-9_]+\}/g, '');
+        const latinWords = withoutVars.match(/[A-Za-z][A-Za-z0-9_-]*/g) ?? [];
+        const bad = latinWords.filter((w) => !ALLOWED_LATIN.has(w) && !/^Cart-\d+$/.test(w) && !/^R-\d+$/.test(w));
+        if (bad.length > 0) {
+          leftovers.push({ key, words: [...new Set(bad)], text: rendered });
+        }
+      }
+      expect(
+        leftovers,
+        `Found ${leftovers.length} keys with leftover Latin words:\n` +
+          leftovers
+            .slice(0, 25)
+            .map((x) => `  ${x.key}: [${x.words.join(', ')}] => ${x.text}`)
+            .join('\n'),
+      ).toEqual([]);
+    } finally {
+      setCodeLanguage('en');
+      setLocale('en');
+    }
+  });
+
+  it('enforces English lock: English UI and Arabic UI with English code are unchanged', () => {
+    // 1. English UI with codeLanguage='ar' still has effective code language 'en'
+    setLocale('en');
+    setCodeLanguage('ar');
+    expect(getEffectiveCodeLanguage()).toBe('en');
+    expect(t('blocks.drop', undefined, 'drop all')).toBe('drop all');
+
+    // 2. Arabic UI with codeLanguage='en' keeps English code and dual labels untouched
+    setLocale('ar-EG');
+    setCodeLanguage('en');
+    expect(getEffectiveCodeLanguage()).toBe('en');
+    expect(t('blocks.drop')).toBe(arEG['blocks.drop'] as string);
+    expect(t('scriptErr.ifWhat')).toContain('if storage is full:');
+
+    // 3. Arabic UI with codeLanguage='ar' translates code & drops dual parentheticals
+    setCodeLanguage('ar');
+    expect(getEffectiveCodeLanguage()).toBe('ar');
+    expect(t('blocks.drop')).not.toContain('drop all');
+    expect(t('scriptErr.ifWhat')).not.toContain('if storage is full:');
+
+    // Restore defaults
+    setCodeLanguage('en');
+    setLocale('en');
   });
 });

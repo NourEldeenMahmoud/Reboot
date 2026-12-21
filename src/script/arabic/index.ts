@@ -92,13 +92,25 @@ export function translateInlineCodeToArabic(enFragment: string): string {
   if (trimmed === 'while ...:') return `${lead}طول ما ...:${trail}`;
   if (trimmed === 'repeat N times:') return `${lead}كرّر ن مرات:${trail}`;
   if (trimmed === 'go to ...') return `${lead}روح ...${trail}`;
+  if (trimmed === 'go to <name> site') return `${lead}روح موقع <اسم>${trail}`;
+  if (trimmed === 'go to <site name>') return `${lead}روح <اسم الموقع>${trail}`;
+  if (trimmed === 'set name to value') return `${lead}خلّي الاسم يبقى القيمة${trail}`;
+  if (trimmed === 'function name():') return `${lead}دالة الاسم():${trail}`;
+  if (trimmed === 'name()') return `${lead}الاسم()${trail}`;
+  if (trimmed === 'north farm') return `${lead}المزرعة الشمالية${trail}`;
+  if (trimmed === 'the') return `${lead}الـ${trail}`;
   if (trimmed === 'nadia.explore(...)') return `${lead}نادية.استكشفي(...)${trail}`;
   if (trimmed === 'nadia.explore("place")') return `${lead}نادية.استكشفي("مكان")${trail}`;
 
-  // Temporarily replace angle-bracket placeholders & ellipsis with safe tokens so the translator preserves them
+  // Temporarily replace {var} template placeholders, <placeholder>, and ... with safe tokens
   let work = trimmed;
   const restored: Array<[string, string]> = [];
   let idx = 0;
+  work = work.replace(/\{[a-zA-Z0-9_]+\}/g, (m) => {
+    const token = `__ph_${idx++}__`;
+    restored.push([token, m]);
+    return token;
+  });
   work = work.replace(/<[a-z]+>/gi, (m) => {
     const token = `__ph_${idx++}__`;
     const ar = PLACEHOLDER_MAP[m.toLowerCase()] ?? m;

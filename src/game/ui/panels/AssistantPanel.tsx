@@ -15,7 +15,7 @@ import { captureEvalSnapshot } from '../../assistant/toolHandlers';
 import { voiceIdForNudge } from '../../audio/hubVoice';
 import { play } from '../../audio/sfx';
 import { useHubSpeech } from '../../audio/useHubSpeech';
-import { t, useLocale } from '../../i18n';
+import { displayCode, displayInlineCode, t, useCodeLanguage, useLocale } from '../../i18n';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
 import { HubFace, HubVoiceButton } from '../hud/HubVoiceButton';
@@ -110,6 +110,7 @@ function MessageBody({ message, replyArabic }: { message: ChatMessage; replyArab
   const isThinking = message.text.length === 0 && Boolean(message.streaming);
   const rtl = isThinking ? replyArabic : hasArabic(message.text);
   const segments = parseMessageSegments(message.text);
+  const codeLang = useCodeLanguage();
   return (
     <div
       className={`asst-bubble asst-${message.role} ${message.error ? 'is-error' : ''}`}
@@ -121,15 +122,15 @@ function MessageBody({ message, replyArabic }: { message: ChatMessage; replyArab
         segments.map((seg, idx) => {
           if (seg.kind === 'block') {
             return (
-              <pre key={idx} className="asst-code-block" dir="ltr">
-                <code>{seg.value}</code>
+              <pre key={idx} className="asst-code-block" dir={codeLang === 'ar' ? 'rtl' : 'ltr'}>
+                <code>{displayCode(seg.value, codeLang)}</code>
               </pre>
             );
           }
           if (seg.kind === 'inline') {
             return (
-              <code key={idx} className="asst-code-inline" dir="ltr">
-                {seg.value}
+              <code key={idx} className="asst-code-inline" dir={codeLang === 'ar' ? 'rtl' : 'ltr'}>
+                {displayInlineCode(seg.value, codeLang)}
               </code>
             );
           }

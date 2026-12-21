@@ -312,12 +312,13 @@ export function localizeScriptError(message: string): string {
 }
 
 /** Translates a quick-fix replacement string into Arabic when Arabic code mode is active. */
-export function localizeQuickFixReplacement(replacement: string, originalLineText?: string): string {
+export function localizeQuickFixReplacement(replacement: string, originalSpanText?: string): string {
   if (!isArabicCode() || !replacement) return replacement;
   if (replacement === ':') return ':';
-  // Missing colon fix often looks like "<lastChar>:"
-  if (replacement.length === 2 && replacement.endsWith(':') && originalLineText) {
-    return `${originalLineText.slice(-1)}:`;
+  // Missing colon fix in parser.ts replaces the last token/char with "<char>:";
+  // in Arabic column mapping that span may cover the whole Arabic word (e.g. "مرات"), so preserve the full span + ":".
+  if (replacement.length === 2 && replacement.endsWith(':') && originalSpanText) {
+    return `${originalSpanText}:`;
   }
   if (replacement.endsWith(' times')) {
     return replacement.replace(/\s+times$/, ' مرات');

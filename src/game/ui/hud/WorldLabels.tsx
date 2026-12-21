@@ -4,7 +4,7 @@ import { sampleWorldHeight } from '../../../world/mapTerrain';
 import { labelView, projectToScreen } from '../../scene/labelProjection';
 import type { EntityRef } from '../../sim/types';
 import { castName } from '../../assistant/profile';
-import { t, useLocale } from '../../i18n';
+import { displayQuotedText, t, useCodeLanguage, useLocale } from '../../i18n';
 import { buildingTypeLabel, professionLabel } from '../../i18n/content';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
@@ -62,6 +62,7 @@ function refPos(w: GameWorld, ref: EntityRef): { x: number; z: number } | null {
 /** Name pills, status dots, speech bubbles, "?" problem markers, construction progress and the objective "!". */
 export function WorldLabels({ world }: { world: GameWorld }) {
   useLocale();
+  const codeLang = useCodeLanguage();
   useGame((s) => s.version);
   const selection = useGame((s) => s.selection);
   const objectiveTarget = useGame((s) => s.objectiveTarget);
@@ -127,7 +128,7 @@ export function WorldLabels({ world }: { world: GameWorld }) {
         return (
           <Anchored key={m.id} get={() => m} height={2.4}>
             <div className="wl-stack">
-              {m.bubble && <div className="wl-bubble">{m.bubble.text}</div>}
+              {m.bubble && <div className="wl-bubble">{displayQuotedText(m.bubble.text, false, codeLang)}</div>}
               {err && <div className="wl-problem">?</div>}
               <div className={`wl-pill wl-${m.state}`}>
                 <span className="wl-dot" />
