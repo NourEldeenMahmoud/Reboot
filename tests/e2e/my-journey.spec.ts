@@ -18,12 +18,21 @@ async function seedRichJourneyStorage(page: Page) {
     jumpToChapter('5');
     const { world, director } = useGame.getState();
 
-    // Add an unrun draft on Warehouse so we verify the separate "Unrun edits" display.
+    // Add an unrun draft on Warehouse (with comments + string containing #) so we verify
+    // presentation-only comment hiding, preserved strings, and separate "Unrun edits" display.
     const wh = world.buildings.find((b: { type: string }) => b.type === 'warehouse');
     if (wh) {
-      wh.codeSource = 'say "Warehouse ready"';
-      wh.codeDraft = 'say "Unrun warehouse draft"';
-      wh.codeStatus = 'OK';
+      wh.codeSource =
+        '# Warehouse header comment\nsay "Warehouse #1 ready" # trailing note';
+      wh.codeDraft = '# Draft comment\nsay "Unrun warehouse draft"';
+      wh.codeStatus = 'Running: made 1 batch (workers keep producing over time).';
+    }
+
+    // Add a Workshop with comment-only code so we verify graceful comment-only display.
+    const ws = world.buildings.find((b: { type: string }) => b.type === 'workshop');
+    if (ws) {
+      ws.codeSource = '# Workshop orders (none yet, so it makes nothing)';
+      ws.codeStatus = 'Nothing to run yet: only comments. Add a command.';
     }
 
     // Add a machine with missing program link + give Cart-1 stats & shared program.
@@ -32,7 +41,7 @@ async function seedRichJourneyStorage(page: Page) {
     if (cart1) {
       const prog = world.addProgram(
         'My Valley Loop',
-        'repeat 3 times:\n    go to scrap pile\n    pick up materials\n    go to hub\n    drop all',
+        '# Cart header note\nrepeat 3 times: # repeat count\n    go to scrap pile\n    pick up materials\n    go to hub\n    drop all',
         cart2 ? [cart1.id, cart2.id] : [cart1.id],
       );
       cart1.programId = prog.id;
@@ -167,6 +176,13 @@ test('My Journey enforces full read-only isolation over >15s, preserves saves, a
   }
   await page.getByRole('button', { name: 'View Code' }).click();
   await expect(page.getByRole('dialog', { name: /Code View/i })).toBeVisible();
+  // Verify edge-to-edge backdrop dimming (top === 0, no bright strip above modal)
+  const backdropBox = await page.locator('.j-sheet-backdrop').boundingBox();
+  expect(backdropBox?.y).toBe(0);
+  // Verify comments are hidden in code viewer without mutating saved source
+  await expect(page.locator('.j-code-lines')).not.toContainText('Cart header note');
+  await expect(page.locator('.j-code-lines')).not.toContainText('# repeat count');
+  await expect(page.locator('.j-code-src').first()).toContainText('repeat 3 times:');
   await page.getByRole('button', { name: 'Back to Card' }).click();
   await expect(page.locator('.journey-hud')).toHaveAttribute('data-journey-filter', 'machines');
 
@@ -174,10 +190,31 @@ test('My Journey enforces full read-only isolation over >15s, preserves saves, a
   await page.locator('.j-list-item', { hasText: 'Cart-2' }).click();
   await expect(page.locator('.j-entity-card')).toContainText(/Program unavailable/i);
 
-  // Check Warehouse unrun draft separation.
+  // Check Warehouse unrun draft separation + preserved # inside string literal.
   await page.getByRole('button', { name: 'Buildings', exact: true }).click();
   await page.locator('.j-list-item', { hasText: 'Warehouse' }).first().click();
   await expect(page.locator('.j-entity-card')).toContainText(/Unrun edits/i);
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/en-wide-entity-warehouse.png` });
+  }
+  await page.getByRole('button', { name: 'View Code' }).click();
+  await expect(page.locator('.j-code-lines').first()).toContainText('Warehouse #1 ready');
+  await expect(page.locator('.j-code-lines').first()).not.toContainText('Warehouse header comment');
+  await expect(page.locator('.j-code-lines').first()).not.toContainText('trailing note');
+  if (process.env.UI_SHOT_DIR) {
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/en-wide-code-viewer.png` });
+  }
+  await page.getByRole('button', { name: 'Back to Card' }).click();
+
+  // Check Workshop comment-only program handled gracefully without mutating saved source.
+  const wsItem = page.locator('.j-list-item', { hasText: 'Workshop' }).first();
+  if ((await wsItem.count()) > 0) {
+    await wsItem.click();
+    await page.getByRole('button', { name: 'View Code' }).click();
+    await expect(page.getByTestId('journey-code-comments-only')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to Card' }).click();
+  }
 
   // Open Economy details from top resource bar.
   await page.locator('.j-stat-btn').first().click();
@@ -185,13 +222,33 @@ test('My Journey enforces full read-only isolation over >15s, preserves saves, a
   await expect(page.locator('.j-sheet')).toContainText(/Save-moment snapshot only/i);
   await page.keyboard.press('Escape');
 
-  // Open My Progress tab -> check Parent Summary, Approved Extra #1 (Review Concept) & Extra #2 (Solved Requests).
+  // Open My Progress interactive dashboard -> verify charts, route, donut, skills, and both extras.
   await page.getByRole('tab', { name: 'My Progress' }).click();
   await expect(page.getByRole('dialog', { name: /My Progress/i })).toBeVisible();
   await expect(page.locator('.j-sheet')).toContainText(/Parent Summary/i);
   await expect(page.locator('.j-sheet')).toContainText(/Passed in Preview/i);
   await expect(page.locator('.j-sheet')).toContainText(/Completed in City/i);
   await expect(page.locator('.j-sheet')).toContainText(/Storage full is a city resource bottleneck/i);
+  // Interactive chapter route node click updates inspector
+  await page.locator('.j-route-node').nth(1).click();
+  await expect(page.locator('.j-route-inspector')).toContainText(/Ch 2/i);
+  // Interactive help donut legend focus updates center readout
+  await page.locator('.j-donut-legend-btn').first().click();
+  await expect(page.locator('.j-donut-center')).toContainText('1/3');
+  // Interactive skill medallion selection
+  await page.locator('.j-skill-pill').nth(1).click();
+  await expect(page.locator('.j-skill-spotlight')).toBeVisible();
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/en-wide-progress-top.png` });
+    await page.locator('.j-dash-body').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/en-wide-progress-bottom.png` });
+    await page.locator('.j-dash-body').evaluate((el) => {
+      el.scrollTop = 0;
+    });
+  }
 
   // Approved Extra #1: open unlocked concept review and return cleanly.
   await page.getByRole('button', { name: 'Review Concept' }).first().click();
@@ -290,8 +347,46 @@ test('My Journey handles empty save, corrupted save (without overwriting), Arabi
   // Select Cart-1 -> summary collapses on laptop & code renders LTR English inside Arabic UI!
   await page.getByRole('button', { name: 'عربيات', exact: true }).click();
   await page.locator('.j-list-item', { hasText: 'Cart-1' }).click();
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-laptop-entity-cart.png` });
+  }
   await page.getByRole('button', { name: 'شوف الكود' }).click();
   const codeSrc = page.locator('.j-code-src').first();
   await expect(codeSrc).toHaveAttribute('dir', 'ltr');
   await expect(codeSrc).toContainText('repeat 3 times:');
+  await expect(page.locator('.j-code-lines')).not.toContainText('Cart header note');
+  const arBackdrop = await page.locator('.j-sheet-backdrop').boundingBox();
+  expect(arBackdrop?.y).toBe(0);
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-laptop-code-viewer.png` });
+  }
+  await page.getByRole('button', { name: 'رجوع للكارت' }).click();
+
+  // Check Arabic Warehouse polished status & Progress dashboard on laptop + wide screens
+  await page.getByRole('button', { name: 'مباني', exact: true }).click();
+  await page.locator('.j-list-item', { hasText: 'المخزن' }).first().click();
+  await expect(page.locator('.j-entity-card')).not.toContainText('Running:');
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-laptop-entity-warehouse.png` });
+  }
+
+  await page.getByRole('tab', { name: 'تقدّمي' }).click();
+  await expect(page.getByRole('dialog', { name: /تقدّمي/ })).toBeVisible();
+  if (process.env.UI_SHOT_DIR) {
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-laptop-progress-top.png` });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-wide-progress-top.png` });
+    await page.locator('.j-dash-body').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-wide-progress-bottom.png` });
+    // Also capture wide Arabic code viewer (same viewport as user screenshot 1!)
+    await page.getByRole('tab', { name: 'مدينتي' }).click();
+    await page.getByRole('button', { name: 'شوف الكود' }).click();
+    await expect(page.getByRole('dialog', { name: /عرض الكود/ })).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ar-wide-code-viewer.png` });
+  }
 });

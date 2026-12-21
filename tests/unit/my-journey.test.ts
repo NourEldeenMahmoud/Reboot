@@ -15,7 +15,17 @@ import {
   loadJourneySaveSnapshot,
   type StorageReader,
 } from '../../src/game/journey/snapshot';
-import { highlightRebootSource } from '../../src/game/journey/syntaxHighlight';
+import {
+  highlightRebootSource,
+  prepareJourneyCodeDisplay,
+  stripCommentFromLine,
+  stripCommentsForDisplay,
+} from '../../src/game/journey/syntaxHighlight';
+import {
+  formatBuildingCodeStatus,
+  formatBuildingState,
+  formatMachineState,
+} from '../../src/game/journey/statusFormat';
 import { emptyJournal } from '../../src/game/report/learningJournal';
 import { buildTerrainOracle } from '../../src/game/terrain';
 
@@ -408,5 +418,93 @@ describe('My Journey read-only snapshot, economy & analytics', () => {
     expect(arLines).toHaveLength(3);
     expect(arLines[0].tokens.some((tok) => tok.kind === 'keyword')).toBe(true);
     expect(arLines[0].displayedText).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('hides full-line and trailing comments presentation-only for EN and AR while preserving strings and indentation', () => {
+    const rawSource = [
+      '# Workshop orders (none yet, so it makes nothing)',
+      'repeat 2 times: # loop header',
+      '    craft repair kit # make one batch',
+      '    # indented note inside loop',
+      '    say "Order #1 ready" # trailing note',
+      "    say 'Tag #B' # single-quoted marker",
+    ].join('\n');
+    const originalCopy = rawSource;
+
+    const stripped = stripCommentsForDisplay(rawSource);
+    expect(stripped.hadOnlyComments).toBe(false);
+    expect(stripped.hiddenCommentCount).toBe(6);
+    expect(stripped.lines).toEqual([
+      'repeat 2 times:',
+      '    craft repair kit',
+      '    say "Order #1 ready"',
+      "    say 'Tag #B'",
+    ]);
+    // Saved source string was never mutated.
+    expect(rawSource).toBe(originalCopy);
+
+    // English presentation
+    const enPrepared = prepareJourneyCodeDisplay(rawSource, 'en');
+    expect(enPrepared.hadOnlyComments).toBe(false);
+    expect(enPrepared.lines.map((l) => l.displayedText)).toEqual([
+      'repeat 2 times:',
+      '    craft repair kit',
+      '    say "Order #1 ready"',
+      "    say 'Tag #B'",
+    ]);
+    expect(enPrepared.lines.every((l) => !l.tokens.some((tok) => tok.kind === 'comment'))).toBe(true);
+    // Line numbers re-indexed from 1 after hiding top comment
+    expect(enPrepared.lines.map((l) => l.lineNumber)).toEqual([1, 2, 3, 4]);
+
+    // Arabic presentation (including Arabic guillemets containing #)
+    setLocale('ar-EG');
+    setCodeLanguage('ar');
+    const arPrepared = prepareJourneyCodeDisplay(rawSource, 'ar');
+    expect(arPrepared.hadOnlyComments).toBe(false);
+    expect(arPrepared.lines).toHaveLength(4);
+    expect(arPrepared.lines[1].displayedText.startsWith('    ')).toBe(true);
+    expect(arPrepared.lines[2].displayedText).toContain('#1');
+    expect(arPrepared.lines.every((l) => !l.tokens.some((tok) => tok.kind === 'comment'))).toBe(true);
+
+    const guillemet = stripCommentFromLine('    قول «طلب #7 جاهز» # تعليق نهائي');
+    expect(guillemet.code).toBe('    قول «طلب #7 جاهز»');
+    expect(guillemet.hadComment).toBe(true);
+  });
+
+  it('handles comment-only programs gracefully without mutating saved source', () => {
+    const commentsOnly = '# Workshop orders (none yet, so it makes nothing)\n   # another note\n';
+    const enPrepared = prepareJourneyCodeDisplay(commentsOnly, 'en');
+    expect(enPrepared.hadAnySource).toBe(true);
+    expect(enPrepared.hadOnlyComments).toBe(true);
+    expect(enPrepared.lines).toEqual([]);
+
+    setLocale('ar-EG');
+    setCodeLanguage('ar');
+    const arPrepared = prepareJourneyCodeDisplay(commentsOnly, 'ar');
+    expect(arPrepared.hadOnlyComments).toBe(true);
+    expect(arPrepared.lines).toEqual([]);
+  });
+
+  it('formats building and machine status messages cleanly in Arabic and English without mutating saves', () => {
+    setLocale('en');
+    expect(formatBuildingState('operational')).toBe('Running');
+    expect(formatMachineState('idle', false)).toBe('Idle at save');
+    expect(
+      formatBuildingCodeStatus('Running: made 1 batch (workers keep producing over time).', 'en'),
+    ).toBe('Running: made 1 batch (workers keep producing over time).');
+
+    setLocale('ar-EG');
+    expect(formatBuildingState('operational')).toBe('شغّال');
+    expect(formatBuildingState('construction')).toBe('تحت البناء');
+    expect(formatBuildingState('damaged')).toBe('محتاج تصليح');
+    expect(formatMachineState('idle', false)).toBe('متوقفة وقت الحفظ');
+    expect(formatMachineState('idle', true)).toBe('كانت شغّالة وقت الحفظ');
+    expect(
+      formatBuildingCodeStatus('Running: made 1 batch (workers keep producing over time).', 'ar-EG'),
+    ).toContain('شغّال');
+    expect(
+      formatBuildingCodeStatus('Running: made 1 batch (workers keep producing over time).', 'ar-EG'),
+    ).not.toContain('Running:');
+    expect(formatBuildingCodeStatus('OK', 'ar-EG')).toBe('الكود مفعّل وشغّال');
   });
 });

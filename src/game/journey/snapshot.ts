@@ -230,6 +230,7 @@ export type JourneyFilter = 'all' | 'buildings' | 'machines' | 'projects';
 export interface JourneyProjectItem {
   id: string;
   kind: 'building' | 'machine' | 'orders';
+  buildingType?: BuildingType;
   ref: EntityRef | null;
   title: string;
   subtitle: string;
@@ -252,6 +253,7 @@ export function collectPlayerProjects(world: GameWorld): JourneyProjectItem[] {
     items.push({
       id: `building:${b.id}`,
       kind: 'building',
+      buildingType: b.type,
       ref: { kind: 'building', id: b.id },
       title: b.name,
       subtitle: BUILDING_DEFS[b.type].label,

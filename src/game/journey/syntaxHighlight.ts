@@ -30,6 +30,124 @@ export interface HighlightedCodeLine {
   explanation: string;
 }
 
+export interface StrippedCodeResult {
+  /** Lines with full-line and trailing comments removed, preserving indentation. */
+  lines: string[];
+  /** True when the original source contained at least one non-whitespace character. */
+  hadAnySource: boolean;
+  /** True when the original source contained comments only (zero executable lines). */
+  hadOnlyComments: boolean;
+  /** Count of full-line or trailing comments hidden from display. */
+  hiddenCommentCount: number;
+}
+
+export interface PreparedJourneyCode {
+  lines: HighlightedCodeLine[];
+  hadAnySource: boolean;
+  hadOnlyComments: boolean;
+  hiddenCommentCount: number;
+}
+
+/**
+ * Strips a trailing `#` comment from a single REBOOT Script line (English or Arabic),
+ * preserving leading indentation and respecting `#` inside quoted strings (`"`, `'`, `“...”`, `«...»`).
+ */
+export function stripCommentFromLine(line: string): {
+  code: string;
+  hadComment: boolean;
+  isFullLineComment: boolean;
+} {
+  let quote: string | null = null;
+  let commentIndex = -1;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === '\\' && i + 1 < line.length) {
+        i += 1;
+        continue;
+      }
+      if (
+        ch === quote ||
+        (quote === '“' && ch === '”') ||
+        (quote === '"' && ch === '”') ||
+        (quote === '«' && ch === '»')
+      ) {
+        quote = null;
+      }
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === '“' || ch === '«') {
+      quote = ch;
+      continue;
+    }
+
+    if (ch === '#') {
+      commentIndex = i;
+      break;
+    }
+  }
+
+  if (commentIndex === -1) {
+    return { code: line, hadComment: false, isFullLineComment: false };
+  }
+
+  const before = line.slice(0, commentIndex);
+  if (before.trim().length === 0) {
+    return { code: '', hadComment: true, isFullLineComment: true };
+  }
+
+  // Preserve leading indentation exactly; trim only trailing whitespace before `#`.
+  const code = before.replace(/[ \t]+$/, '');
+  return { code, hadComment: true, isFullLineComment: false };
+}
+
+/**
+ * Presentation-only comment stripper for REBOOT Script (English & Arabic).
+ * Never mutates the caller's source string; drops full-line comments, trims trailing comments,
+ * preserves indentation, and identifies comment-only programs cleanly.
+ */
+export function stripCommentsForDisplay(source: string): StrippedCodeResult {
+  const normalized = source.replace(/\r\n/g, '\n');
+  const hadAnySource = normalized.trim().length > 0;
+  if (!hadAnySource) {
+    return { lines: [], hadAnySource: false, hadOnlyComments: false, hiddenCommentCount: 0 };
+  }
+
+  const rawLines = normalized.split('\n');
+  const kept: string[] = [];
+  let hiddenCommentCount = 0;
+
+  for (const rawLine of rawLines) {
+    const { code, hadComment, isFullLineComment } = stripCommentFromLine(rawLine);
+    if (hadComment) hiddenCommentCount += 1;
+    if (isFullLineComment) continue;
+    kept.push(code);
+  }
+
+  // Trim leading/trailing blank lines left behind after dropping header/footer comments,
+  // and collapse consecutive blank lines to at most one.
+  const compacted: string[] = [];
+  for (const line of kept) {
+    const isBlank = line.trim().length === 0;
+    if (isBlank && (compacted.length === 0 || compacted[compacted.length - 1].trim().length === 0)) {
+      continue;
+    }
+    compacted.push(line);
+  }
+  while (compacted.length > 0 && compacted[compacted.length - 1].trim().length === 0) {
+    compacted.pop();
+  }
+
+  return {
+    lines: compacted,
+    hadAnySource,
+    hadOnlyComments: compacted.length === 0 && hiddenCommentCount > 0,
+    hiddenCommentCount,
+  };
+}
+
 const EN_KEYWORDS = new Set([
   'repeat',
   'times',
@@ -265,11 +383,20 @@ export function tokenizeRebootLine(line: string, codeLang: CodeLanguage): Syntax
     }
 
     // Quoted string
-    if (ch === '"' || ch === "'" || ch === '«') {
-      const close = ch === '«' ? '»' : ch;
+    if (ch === '"' || ch === "'" || ch === '“' || ch === '«') {
+      const close = ch === '«' ? '»' : ch === '“' ? '”' : ch;
       let j = i + 1;
-      while (j < line.length && line[j] !== close) j++;
-      if (j < line.length) j++;
+      while (j < line.length) {
+        if (line[j] === '\\' && j + 1 < line.length) {
+          j += 2;
+          continue;
+        }
+        if (line[j] === close || (close === '"' && line[j] === '”')) {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
       push('string', line.slice(i, j));
       lineStart = false;
       i = j;
@@ -335,12 +462,54 @@ export function tokenizeRebootLine(line: string, codeLang: CodeLanguage): Syntax
   return tokens;
 }
 
-/** Highlights canonical English REBOOT Script according to the active codeLanguage and pairs line explanations. */
-export function highlightRebootSource(source: string, codeLang: CodeLanguage): HighlightedCodeLine[] {
-  const enLines = source.replace(/\r\n/g, '\n').split('\n');
-  const shownLines = displayCode(source, codeLang).replace(/\r\n/g, '\n').split('\n');
-  return enLines.map((enLine, idx) => {
-    const displayedText = shownLines[idx] ?? enLine;
+/**
+ * Prepares REBOOT Script for read-only Journey presentation.
+ * By default hides full-line and trailing comments in both English and Arabic without mutating source.
+ */
+export function prepareJourneyCodeDisplay(
+  source: string,
+  codeLang: CodeLanguage,
+  opts?: { hideComments?: boolean },
+): PreparedJourneyCode {
+  const hideComments = opts?.hideComments ?? true;
+
+  if (!hideComments) {
+    const enLines = source.replace(/\r\n/g, '\n').split('\n');
+    const shownLines = displayCode(source, codeLang).replace(/\r\n/g, '\n').split('\n');
+    return {
+      lines: enLines.map((enLine, idx) => {
+        const displayedText = shownLines[idx] ?? enLine;
+        return {
+          lineNumber: idx + 1,
+          rawEnglish: enLine,
+          displayedText,
+          tokens: tokenizeRebootLine(displayedText, codeLang),
+          explanation: explainCodeLine(enLine),
+        };
+      }),
+      hadAnySource: source.trim().length > 0,
+      hadOnlyComments: false,
+      hiddenCommentCount: 0,
+    };
+  }
+
+  const stripped = stripCommentsForDisplay(source);
+  if (stripped.lines.length === 0) {
+    return {
+      lines: [],
+      hadAnySource: stripped.hadAnySource,
+      hadOnlyComments: stripped.hadOnlyComments,
+      hiddenCommentCount: stripped.hiddenCommentCount,
+    };
+  }
+
+  const cleanedEn = stripped.lines.join('\n');
+  const translatedLines = displayCode(cleanedEn, codeLang).replace(/\r\n/g, '\n').split('\n');
+
+  const lines: HighlightedCodeLine[] = stripped.lines.map((enLine, idx) => {
+    const rawShown = translatedLines[idx] ?? enLine;
+    // Defensive pass in case source already contained Arabic comments or translated comment tokens.
+    const displayedText = stripCommentFromLine(rawShown).code;
     return {
       lineNumber: idx + 1,
       rawEnglish: enLine,
@@ -349,4 +518,20 @@ export function highlightRebootSource(source: string, codeLang: CodeLanguage): H
       explanation: explainCodeLine(enLine),
     };
   });
+
+  return {
+    lines,
+    hadAnySource: stripped.hadAnySource,
+    hadOnlyComments: stripped.hadOnlyComments,
+    hiddenCommentCount: stripped.hiddenCommentCount,
+  };
+}
+
+/** Highlights canonical English REBOOT Script according to the active codeLanguage and pairs line explanations. */
+export function highlightRebootSource(
+  source: string,
+  codeLang: CodeLanguage,
+  opts?: { hideComments?: boolean },
+): HighlightedCodeLine[] {
+  return prepareJourneyCodeDisplay(source, codeLang, opts).lines;
 }
