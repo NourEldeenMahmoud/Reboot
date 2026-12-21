@@ -2,10 +2,22 @@ import { useEffect, useState } from 'react';
 import { castName, interpolateHero } from '../../assistant/profile';
 import { voiceIdForText } from '../../audio/hubVoice';
 import { translateMessage, useLocale } from '../../i18n';
+import {
+  missionAct,
+  missionBriefGoal,
+  missionBriefLearn,
+  missionBriefProblem,
+  missionOutroText,
+  missionTitle,
+  objectiveActionLabel,
+  objectiveHint,
+  objectiveHowTo,
+  objectiveText,
+} from '../../i18n/content';
 import { play } from '../../audio/sfx';
 import { useHubSpeech } from '../../audio/useHubSpeech';
 import { CAST } from '../../content/cast';
-import type { DirectorView, HighlightId, ObjectiveAction } from '../../content/missions';
+import { MISSIONS, type DirectorView, type HighlightId, type ObjectiveAction } from '../../content/missions';
 import { BALANCE, BUILDING_DEFS, PROFESSION_META, RESOURCE_LABEL, RESOURCES } from '../../sim/defs';
 import type { DialogueLine, EntityRef, Profession, SettlerJob } from '../../sim/types';
 import { GameWorld } from '../../sim/world';
@@ -418,6 +430,7 @@ function actionIcon(a: ObjectiveAction | undefined): IconName {
 }
 
 export function MissionTracker({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const director = useGame((s) => s.director);
   const coach = useCoachHighlight(world);
@@ -439,7 +452,7 @@ export function MissionTracker({ world }: { world: GameWorld }) {
             <div>
               <small>Next Chapter Ready</small>
               <b>
-                Chapter {v.offer.number}: {v.offer.title}
+                Chapter {v.offer.number}: {missionTitle(v.offer.missionId, v.offer.title)}
               </b>
             </div>
           </div>
@@ -474,12 +487,14 @@ export function MissionTracker({ world }: { world: GameWorld }) {
               aria-expanded={!collapsed}
             >
               <small>
-                {v.mission.act}
+                {missionAct(v.mission.number, v.mission.act)}
                 {total > 0 ? ` · Step ${stepNum} of ${total}` : ''}
               </small>
-              <b>{v.mission.title}</b>
+              <b>{missionTitle(v.mission.number, v.mission.title)}</b>
               {v.mission.brief?.learn && (
-                <small className="goal-learn-line">Learn: {v.mission.brief.learn}</small>
+                <small className="goal-learn-line">
+                  Learn: {missionBriefLearn(v.mission.number, v.mission.brief.learn)}
+                </small>
               )}
               <span className="goal-fold" aria-hidden>
                 {collapsed ? '▾' : '▴'}
@@ -499,6 +514,7 @@ export function MissionTracker({ world }: { world: GameWorld }) {
 }
 
 export function ChapterCompleteCard({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const notice = useGame((s) => s.chapterComplete);
   const director = useGame((s) => s.director);
@@ -537,16 +553,21 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
     play('objective');
   };
 
+  const completedMission = MISSIONS.find((m) => m.id === notice.missionId);
+  const completedAct = missionAct(notice.missionId, notice.act);
+  const completedTitle = missionTitle(notice.missionId, notice.title);
+  const completedLearn = missionBriefLearn(notice.missionId, notice.learn);
+
   return (
     <div className="chapter-scrim">
-      <section className="chapter-complete-card card" role="dialog" aria-label={`${notice.act} Complete`}>
+      <section className="chapter-complete-card card" role="dialog" aria-label={`${completedAct} Complete`}>
         <div className="cc-header">
           <span className="cc-check" aria-hidden>
             <Icon name="check" size={22} />
           </span>
           <div className="cc-title">
-            <small>{notice.act} · Complete</small>
-            <h3>{notice.title}</h3>
+            <small>{completedAct} · Complete</small>
+            <h3>{completedTitle}</h3>
           </div>
         </div>
 
@@ -563,7 +584,7 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
                     <b style={{ color: `var(--ui-${c.color === 'cyan' ? 'blue' : c.color})` }}>
                       {speakerLabel}
                     </b>
-                    <p>{interpolateHero(line.text, profile)}</p>
+                    <p>{interpolateHero(missionOutroText(notice.missionId, i, line.text), profile)}</p>
                   </div>
                 </div>
               );
@@ -573,17 +594,20 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
 
         <div className="cc-learn">
           <span className="brief-label">What You Mastered</span>
-          <p>{notice.learn}</p>
+          <p>{completedLearn}</p>
         </div>
 
         {notice.objectives.length > 0 && (
           <ul className="cc-list">
-            {notice.objectives.map((text, i) => (
-              <li key={i}>
-                <Icon name="check" size={14} />
-                <span>{text}</span>
-              </li>
-            ))}
+            {notice.objectives.map((text, i) => {
+              const objId = completedMission?.objectives[i]?.id;
+              return (
+                <li key={i}>
+                  <Icon name="check" size={14} />
+                  <span>{objId ? objectiveText(objId, text) : text}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -592,7 +616,7 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
             <>
               <small>Up Next</small>
               <b>
-                Chapter {notice.next.number}: {notice.next.title}
+                Chapter {notice.next.number}: {missionTitle(notice.next.number, notice.next.title)}
               </b>
             </>
           ) : (
@@ -617,6 +641,7 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
 }
 
 export function ChapterBriefCard({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const director = useGame((s) => s.director);
   const briefOpen = useGame((s) => s.briefOpen);
@@ -631,6 +656,7 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
   const data =
     showOffer && v.offer
       ? {
+          missionId: v.offer.missionId,
           act: v.offer.act,
           title: v.offer.title,
           giver: v.offer.giver,
@@ -639,6 +665,7 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
         }
       : briefOpen && v.mission
         ? {
+            missionId: v.mission.number,
             act: v.mission.act,
             title: v.mission.title,
             giver: 'hub' as const,
@@ -648,6 +675,9 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
         : null;
 
   if (!data) return null;
+
+  const briefAct = missionAct(data.missionId, data.act);
+  const briefTitle = missionTitle(data.missionId, data.title);
 
   const onClose = () => {
     if (data.isOffer) {
@@ -662,26 +692,26 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
 
   return (
     <div className="chapter-scrim">
-      <section className="brief-card card" role="dialog" aria-label={`${data.act} Brief`}>
+      <section className="brief-card card" role="dialog" aria-label={`${briefAct} Brief`}>
         <div className="brief-head">
           <Badge speaker={data.giver} />
           <div>
-            <small>{data.act} · Brief</small>
-            <h3>{data.title}</h3>
+            <small>{briefAct} · Brief</small>
+            <h3>{briefTitle}</h3>
           </div>
         </div>
         <div className="brief-rows">
           <div className="brief-row">
             <span className="brief-label">The Problem</span>
-            <p>{data.brief.problem}</p>
+            <p>{missionBriefProblem(data.missionId, data.brief.problem)}</p>
           </div>
           <div className="brief-row">
             <span className="brief-label">Chapter Goal</span>
-            <p>{data.brief.goal}</p>
+            <p>{missionBriefGoal(data.missionId, data.brief.goal)}</p>
           </div>
           <div className="brief-row">
             <span className="brief-label">What You’ll Learn</span>
-            <p>{data.brief.learn}</p>
+            <p>{missionBriefLearn(data.missionId, data.brief.learn)}</p>
           </div>
         </div>
         <button type="button" className="kit kit-amber kit-wide" onClick={onClose}>
@@ -693,6 +723,7 @@ export function ChapterBriefCard({ world }: { world: GameWorld }) {
 }
 
 export function IncomingRequestBanner({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const terminal = useGame((s) => Boolean(s.terminalMachineId || s.terminalBuildingId || s.ordersOpen));
   const selection = useGame((s) => s.selection);
@@ -776,7 +807,7 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
             : bType === 'solar' || bType === 'workshop' || bType === 'substation' || bType === 'comms'
               ? 'teo'
               : 'mara';
-    body = buildObj.text.replace(/^(Ruth|Mara|Teo|Nadia):\s*/i, '');
+    body = objectiveText(buildObj.id, buildObj.text).replace(/^(Ruth|Mara|Teo|Nadia|روث|مارا|تيو|نادية):\s*/i, '');
     const placed = world.buildings.find((b) => b.type === bType);
     const operational = placed?.state === 'operational';
     const isProg = Boolean(bDef.programmable);
@@ -886,8 +917,10 @@ export function IncomingRequestBanner({ world }: { world: GameWorld }) {
 }
 
 function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
+  useLocale();
   const director = useGame((s) => s.director)!;
   const mapHint = useGame((s) => s.mapHint);
+  const currentObj = v.objectives.find((o) => o.current);
   useEffect(() => {
     if (!mapHint) return;
     const id = window.setTimeout(() => useGame.setState({ mapHint: null }), 12000);
@@ -909,8 +942,8 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                   )}
                 </span>
                 <div className="goal-text">
-                  <p>{o.text}</p>
-                  {o.current && o.howTo && <p className="goal-howto">{o.howTo}</p>}
+                  <p>{objectiveText(o.id, o.text)}</p>
+                  {o.current && o.howTo && <p className="goal-howto">{objectiveHowTo(o.id, o.howTo)}</p>}
                   {o.current && o.progress && (
                     <span className="bar">
                       <i
@@ -948,7 +981,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                             className="kit-sq kit-cream goal-map-btn"
                             title="Show on Map"
                             aria-label="Show on Map"
-                            onClick={() => showObjectiveOnMap(world, o.target, o.howTo)}
+                            onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                           >
                             <Icon name="target" size={16} />
                           </button>
@@ -966,7 +999,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                           className="kit kit-teal kit-sm goal-go"
                           onClick={() => runObjectiveAction(world, action)}
                         >
-                          {action.label}
+                          {objectiveActionLabel(o.id, action.label)}
                         </button>
                         {o.target && (
                           <button
@@ -974,7 +1007,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                             className="kit-sq kit-cream goal-map-btn"
                             title="Show on Map"
                             aria-label="Show on Map"
-                            onClick={() => showObjectiveOnMap(world, o.target, o.howTo)}
+                            onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                           >
                             <Icon name="target" size={16} />
                           </button>
@@ -987,7 +1020,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
                       <button
                         type="button"
                         className="kit kit-amber kit-sm goal-go"
-                        onClick={() => showObjectiveOnMap(world, o.target, o.howTo)}
+                        onClick={() => showObjectiveOnMap(world, o.target, objectiveHowTo(o.id, o.howTo))}
                       >
                         Show on Map
                       </button>
@@ -1009,7 +1042,7 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
           <Icon name="hint" size={22} />
           <div>
             {v.hints.map((h, i) => (
-              <p key={i}>{h}</p>
+              <p key={i}>{currentObj ? objectiveHint(currentObj.id, i, h) : h}</p>
             ))}
           </div>
         </div>
@@ -1019,7 +1052,11 @@ function GoalList({ world, v }: { world: GameWorld; v: DirectorView }) {
           <button
             className="kit-sq kit-cream"
             onClick={() =>
-              showObjectiveOnMap(world, v.target, v.objectives.find((x) => x.current)?.howTo ?? '')
+              showObjectiveOnMap(
+                world,
+                v.target,
+                currentObj ? objectiveHowTo(currentObj.id, currentObj.howTo) : '',
+              )
             }
             title="Show on Map"
             aria-label="Show on Map"

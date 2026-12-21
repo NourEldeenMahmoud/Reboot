@@ -88,6 +88,11 @@ function lookupRaw(key: string, locale: Locale): TranslationValue | undefined {
   return undefined;
 }
 
+export function hasTranslation(key: string, locale: Locale = currentLocale): boolean {
+  const dict = DICTS[locale];
+  return Boolean(dict && Object.prototype.hasOwnProperty.call(dict, key));
+}
+
 /**
  * Translates `key`. When the caller passes `fallback`, it is the English text that lives in the
  * game's own code, so it always wins over the `en` dictionary: localization never rewords English.

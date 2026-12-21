@@ -49,3 +49,21 @@
 - اتقارن الـ HTML بتاع 886 لقطة من اللوحات (كل الشباتر، وبروفايل طفل ومبرمج) بين `9e11cc5` والكود الجديد: الإنجليزي متطابق كله، وتركيب الصفحة في العربي هو نفسه.
 - المقارنة لقت نصوص إنجليزي اتغيرت في التقرير (زي `Vehicle Garage` بدل `Garage`). السبب إن قاموس `en` القديم كان بيغلب نص الكود. دلوقتي `t()` بتدي الأولوية للنص اللي في الكود.
 - `tests/unit/i18n-source-sync.test.ts` بيقع لو نص في الكود اتغير والقاموس لأ، عشان الترجمة تتراجع.
+
+## المرحلة 2A (محتوى الحملة والمكتبة فقط)
+
+- **قواميس المهمات والمكتبة (`en` و`ar-EG`)**:
+  - اتبنت `src/game/i18n/locales/en/missions.ts` و`src/game/i18n/locales/ar-EG/missions.ts` على الـ 9 فصول الحاليين (بما فيها كل `act`/`title`/`pitch`/`brief`/`intro`/`outro` والأهداف والـ `howTo` والتلميحات وأزرار الإجراءات والطلبات الجانبية والطلبات الإجبارية `request-*`، مع مفاتيح مبنية على `objective.id` مش رقم الفصل)، ومعاها توستات `session.ts` و`missions.ts` وافتراضيات `scriptVault.ts`.
+  - اتبنت `src/game/i18n/locales/en/library.ts` و`src/game/i18n/locales/ar-EG/library.ts` لكل صفحات المكتبة (بما فيها صفحة التشفير `encoding` و`campPages` و`SECOND_EXAMPLES` و`BUILD_ON_EXAMPLES` وتصنيفات المكتبة)، واتحدثت `chapterPreset.1..9` و`free` في `content.ts` واتشالت المفاتيح القديمة (`logs`، `radio`، `explore`).
+  - اتسجّلت `missions` و`library` في `en.ts` و`ar-EG.ts`، واتعمل `src/game/i18n/content.ts` بدوال مساعدة للبحث بـ `t(key, vars, ENGLISH_SOURCE)`.
+- **توصيل أماكن العرض فقط (من غير كروم الواجهة)**:
+  - `Hud.tsx` (`MissionTracker`، `GoalList`، `ChapterBriefCard`، `ChapterCompleteCard`، `IncomingRequestBanner` لهدف البناء)، و`ConceptCard.tsx` (عنوان وملخص الفصل عند الإتمام)، و`Panels.tsx` (`LibraryPanel`، `ManualPage`، `BuildOnDiff`، `ChapterSelectPanel`، و`ifStopped` في `BuildMenu`)، مع تمرير `key` في `missions.ts` و`session.ts` للـ `dialogue` والـ `toast` وإبقاء النص الإنجليزي الأصلي لـ `voiceIdForText` وملخصات HUB.
+- **التحقق والاختبارات**:
+  - اتوسّع `tests/unit/i18n-source-sync.test.ts` للتحقق من تطابق كل نص مصدر في المهمات والأهداف والطلبات والمكتبة و`campPages` و`CHAPTER_PRESETS` مع `en` و`ar-EG` بنفس الـ placeholders ومن غير مفاتيح يتيمة.
+  - مقارنة الإنجليزي مع الأساس: `shots 886 886 different 0`، وتركيب العربي: `structure differs: 0` بدون أي نص محتوى إنجليزي متسرّب.
+
+## مراجعة المرحلة 2A
+
+- الإنجليزي متطابق في 886 لقطة، وتركيب الصفحة في العربي هو نفسه.
+- `Scout` بقى "مستكشف"، عشان "كشّاف" هي ترجمة الـ Floodlight.
+- `tests/unit/asset-publication.test.ts` بيقع أحياناً على ويندوز بـ `EPERM` وهو بيغيّر اسم ملف مؤقت. مالوش علاقة بالترجمة.

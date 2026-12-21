@@ -334,7 +334,7 @@ export function jumpToChapter(target: ChapterId): void {
     d.s.objectiveIndex = 0;
     const m = MISSIONS[mIdx];
     // Same opening line as a normal chapter start (CampaignDirector.startMission).
-    w.dialogue = m.intro.slice(0, 1);
+    w.dialogue = m.intro.slice(0, 1).map((line, i) => ({ ...line, key: `mission.${m.id}.intro.${i}` }));
     w.resetMissionDialogueLog(w.dialogue);
     m.onStart?.(w, d);
     if (m.id === '2' && hauler && !hauler.programId) {
@@ -352,9 +352,16 @@ export function jumpToChapter(target: ChapterId): void {
     briefOpen: false,
     cinematic: null,
   });
+  const preset = CHAPTER_PRESETS.find((c) => c.id === target);
+  const presetLabel = preset?.label ?? target;
   useGame
     .getState()
-    .toast(`Jumped to ${CHAPTER_PRESETS.find((c) => c.id === target)?.label ?? target}`, 'good');
+    .toast(
+      `Jumped to ${presetLabel}`,
+      'good',
+      'session.toast.jumpedTo',
+      preset ? { label: presetLabel, labelKey: `chapterPreset.${preset.id}.label` } : { label: presetLabel },
+    );
   startAmbience();
 }
 
@@ -389,10 +396,10 @@ export function saveGame(silent = false): boolean {
       profile: normalizeProfile(profile),
     };
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(file));
-    if (!silent) useGame.getState().toast('Game saved.', 'good');
+    if (!silent) useGame.getState().toast('Game saved.', 'good', 'session.toast.saved');
     return true;
   } catch {
-    useGame.getState().toast('Could not save: browser storage is unavailable.', 'warn');
+    useGame.getState().toast('Could not save: browser storage is unavailable.', 'warn', 'session.toast.saveFailed');
     return false;
   }
 }
@@ -414,11 +421,13 @@ export function loadGame(): boolean {
       speed: 1,
       cinematic: null,
     });
-    useGame.getState().toast('Game loaded. Running machines restart their programs from line 1.', 'info');
+    useGame
+      .getState()
+      .toast('Game loaded. Running machines restart their programs from line 1.', 'info', 'session.toast.loaded');
     startAmbience();
     return true;
   } catch {
-    useGame.getState().toast('That save could not be loaded.', 'warn');
+    useGame.getState().toast('That save could not be loaded.', 'warn', 'session.toast.loadFailed');
     return false;
   }
 }

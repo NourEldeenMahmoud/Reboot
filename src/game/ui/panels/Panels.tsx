@@ -7,6 +7,26 @@ import {
   type AgeBand,
   type Experience,
 } from '../../assistant/profile';
+import { useLocale } from '../../i18n';
+import {
+  buildOnFromLabel,
+  buildOnTip,
+  buildOnWatchOut,
+  campBuildingIfStopped,
+  chapterPresetDesc,
+  chapterPresetLabel,
+  libraryBody,
+  libraryExampleLabel,
+  libraryMistake,
+  libraryMoreBody,
+  libraryMoreExampleLabel,
+  libraryMoreTitle,
+  librarySource,
+  librarySummary,
+  libraryTitle,
+  libraryWhen,
+  secondExampleLabel,
+} from '../../i18n/content';
 import { play, setVolume } from '../../audio/sfx';
 import { BUILDING_IF_STOPPED, campPageId, campPageType } from '../../content/campPages';
 import {
@@ -118,6 +138,7 @@ const ROLE_THUMB: Record<Profession, `role_${Profession}`> = {
 };
 
 export function BuildMenu({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const [tab, setTab] = useState<ShopMainTab>('buildings');
   const [cat, setCat] = useState<BuildCategory>('all');
@@ -391,7 +412,7 @@ export function BuildMenu({ world }: { world: GameWorld }) {
                       </div>
                       {BUILDING_IF_STOPPED[t] && (
                         <p className="bstore-back-warn">
-                          <b>If it stops:</b> {BUILDING_IF_STOPPED[t]}
+                          <b>If it stops:</b> {campBuildingIfStopped(t, BUILDING_IF_STOPPED[t])}
                         </p>
                       )}
                       <div className="bstore-back-actions">
@@ -766,6 +787,7 @@ const tabOf = (cat: LibraryCategory): ManualTab =>
   (Object.keys(TAB_CATS) as ManualTab[]).find((t) => TAB_CATS[t].includes(cat)) ?? 'code';
 
 export function LibraryPanel({ world }: { world: GameWorld }) {
+  useLocale();
   const selected = useGame((s) => s.libraryEntry);
   const insert = useGame((s) => s.editorInsert);
   const pages = allPages();
@@ -813,7 +835,7 @@ export function LibraryPanel({ world }: { world: GameWorld }) {
                 ) : (
                   e.replay && <Icon name="replay" size={18} />
                 )}
-                {e.title}
+                {libraryTitle(e.id, e.title)}
               </button>
             );
           })}
@@ -839,6 +861,7 @@ function ManualPage({
   entry: LibraryEntry;
   insert: ((t: string) => void) | null;
 }) {
+  useLocale();
   const bt = campPageType(entry.id);
   const def = bt ? BUILDING_DEFS[bt] : null;
   const built = bt ? world.buildings.filter((b) => b.type === bt && b.state === 'operational') : [];
@@ -852,13 +875,13 @@ function ManualPage({
           <BuildingThumbnail type={bt} label={def.label} />
           <div className="lib-bld-meta">
             <div className="lib-bld-title-row">
-              <h3>{entry.title}</h3>
+              <h3>{libraryTitle(entry.id, entry.title)}</h3>
               <span className="lib-camp-badge">
                 In camp: <b>{built.length}</b>
                 {stopped > 0 && <em> · {stopped} stopped</em>}
               </span>
             </div>
-            <p className="lib-summary">{entry.summary}</p>
+            <p className="lib-summary">{librarySummary(entry.id, entry.summary)}</p>
             <div className="lib-stats">
               {def.cost > 0 && (
                 <span className="lib-stat">
@@ -917,17 +940,17 @@ function ManualPage({
           {entry.when && (
             <div className="lib-callout is-when">
               <b>When to build</b>
-              <p>{entry.when}</p>
+              <p>{libraryWhen(entry.id, entry.when)}</p>
             </div>
           )}
           <div className="lib-callout is-warn">
             <b>If it stops</b>
-            <p>{BUILDING_IF_STOPPED[bt]}</p>
+            <p>{campBuildingIfStopped(bt, BUILDING_IF_STOPPED[bt])}</p>
           </div>
         </div>
 
-        {entry.examples.map((ex) => (
-          <Example key={ex.label} label={ex.label} code={ex.code} insert={insert} />
+        {entry.examples.map((ex, i) => (
+          <Example key={ex.label} label={libraryExampleLabel(entry.id, i, ex.label)} code={ex.code} insert={insert} />
         ))}
       </article>
     );
@@ -946,11 +969,11 @@ function ManualPage({
 
   return (
     <article className="lib-entry">
-      <h3>{entry.title}</h3>
-      <p className="lib-summary">{entry.summary}</p>
+      <h3>{libraryTitle(entry.id, entry.title)}</h3>
+      <p className="lib-summary">{librarySummary(entry.id, entry.summary)}</p>
       {entry.when && (
         <p className="lib-when">
-          <b>Build one:</b> {entry.when}
+          <b>Build one:</b> {libraryWhen(entry.id, entry.when)}
         </p>
       )}
       {entry.replay && (
@@ -965,7 +988,11 @@ function ManualPage({
               <span>1</span> Full Code
             </div>
           )}
-          <Example label={primaryExample.label} code={primaryExample.code} insert={insert} />
+          <Example
+            label={libraryExampleLabel(entry.id, 0, primaryExample.label)}
+            code={primaryExample.code}
+            insert={insert}
+          />
         </section>
       )}
 
@@ -975,7 +1002,7 @@ function ManualPage({
           <div className="doc-sec-head">
             <span>2</span> Adding to Previous Code
           </div>
-          <BuildOnDiff guide={buildOn} insert={insert} />
+          <BuildOnDiff entryId={entry.id} guide={buildOn} insert={insert} />
         </section>
       )}
 
@@ -995,7 +1022,10 @@ function ManualPage({
           <div className="doc-sec-head">
             <span>{3 + offset}</span> Code Breakdown (Line by Line)
           </div>
-          <CodeBreakdown code={primaryExample.code} label={primaryExample.label} />
+          <CodeBreakdown
+            code={primaryExample.code}
+            label={libraryExampleLabel(entry.id, 0, primaryExample.label)}
+          />
         </section>
       )}
 
@@ -1007,8 +1037,17 @@ function ManualPage({
               <span>{4 + offset}</span> Another Example
             </div>
           )}
-          {secondaryExamples.map((ex) => (
-            <Example key={ex.label} label={ex.label} code={ex.code} insert={insert} />
+          {secondaryExamples.map((ex, i) => (
+            <Example
+              key={ex.label}
+              label={
+                entry.examples.length > 1
+                  ? libraryExampleLabel(entry.id, i + 1, ex.label)
+                  : secondExampleLabel(entry.id, ex.label)
+              }
+              code={ex.code}
+              insert={insert}
+            />
           ))}
         </section>
       )}
@@ -1017,8 +1056,8 @@ function ManualPage({
         <div className="lib-mistakes">
           <b>Watch out</b>
           <ul>
-            {entry.mistakes.map((m) => (
-              <li key={m}>{m}</li>
+            {entry.mistakes.map((m, i) => (
+              <li key={m}>{libraryMistake(entry.id, i, m)}</li>
             ))}
           </ul>
         </div>
@@ -1027,30 +1066,37 @@ function ManualPage({
         <details className="lib-details">
           <summary>Read more</summary>
           {entry.body.map((p, i) => (
-            <p key={i}>{p}</p>
+            <p key={i}>{libraryBody(entry.id, i, p)}</p>
           ))}
           {hasMore && entry.more && (
             <div className="lib-more">
-              <h4>More: {entry.more.title}</h4>
+              <h4>More: {libraryMoreTitle(entry.id, entry.more.title)}</h4>
               {entry.more.body.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>{libraryMoreBody(entry.id, i, p)}</p>
               ))}
-              {entry.more.examples.map((ex) => (
-                <Example key={ex.label} label={ex.label} code={ex.code} insert={insert} />
+              {entry.more.examples.map((ex, i) => (
+                <Example
+                  key={ex.label}
+                  label={libraryMoreExampleLabel(entry.id, i, ex.label)}
+                  code={ex.code}
+                  insert={insert}
+                />
               ))}
             </div>
           )}
         </details>
       )}
-      <small className="lib-source">Found: {entry.source}</small>
+      <small className="lib-source">Found: {librarySource(entry.id, entry.source)}</small>
     </article>
   );
 }
 
 function BuildOnDiff({
+  entryId,
   guide,
   insert,
 }: {
+  entryId: string;
   guide: BuildOnExample;
   insert: ((t: string) => void) | null;
 }) {
@@ -1064,7 +1110,7 @@ function BuildOnDiff({
   };
   return (
     <div className="doc-buildon">
-      <div className="doc-buildon-title">{guide.fromLabel}</div>
+      <div className="doc-buildon-title">{buildOnFromLabel(entryId, guide.fromLabel)}</div>
       <div className="doc-buildon-col">
         <div className="doc-buildon-col-head is-after">
           <span>
@@ -1100,11 +1146,11 @@ function BuildOnDiff({
         </pre>
       </div>
       <p className="doc-buildon-tip">
-        <b>Where it goes:</b> {guide.tip}
+        <b>Where it goes:</b> {buildOnTip(entryId, guide.tip)}
       </p>
       {guide.watchOut && (
         <p className="doc-buildon-warn">
-          <b>Watch out:</b> {guide.watchOut}
+          <b>Watch out:</b> {buildOnWatchOut(entryId, guide.watchOut)}
         </p>
       )}
     </div>
@@ -1437,6 +1483,7 @@ export function SettingsPanel({ onClose }: { onClose?: () => void }) {
 // ───────────────────────────── Chapter Selector (Testing) ─────────────────────────────
 
 export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
+  useLocale();
   return (
     <PanelFrame title="Chapter select" icon="star" onClose={onClose}>
       <p className="muted" style={{ margin: '0 0 0.65rem' }}>
@@ -1453,8 +1500,8 @@ export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
               jumpToChapter(c.id);
             }}
           >
-            <b>{c.label}</b>
-            <small>{c.desc}</small>
+            <b>{chapterPresetLabel(c.id, c.label)}</b>
+            <small>{chapterPresetDesc(c.id, c.desc)}</small>
           </button>
         ))}
       </div>

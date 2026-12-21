@@ -394,7 +394,7 @@ export const arEgUi: TranslationDict = {
   'profession.farmer.duty1': 'المزرعة المائية',
   'profession.farmer.duty2': 'مضخة المياه',
   'profession.farmer.duty3': 'بيأكّل المخيم',
-  'profession.scout.label': 'كشّاف',
+  'profession.scout.label': 'مستكشف',
   'profession.scout.desc': 'بيستكشف الوادي بره ويلاقي الأطلال والإشارات.',
   'profession.scout.roleDesc': 'بيستكشف الوادي الضلمة لما تدّيه أوامر',
   'profession.scout.duty1': 'بيستكشف الضباب',
@@ -689,7 +689,7 @@ export const arEgUi: TranslationDict = {
 
   'orders.aria': 'أوامر نادية',
   'orders.title': 'أوامر لنادية',
-  'orders.scout': '🔦 كشّافة · ',
+  'orders.scout': '🔦 مستكشفة · ',
   'orders.notInCamp': 'لسه مش في المخيم',
   'orders.atCamp': 'في المخيم',
   'orders.comingHome': 'راجعة من {site}',
@@ -711,7 +711,7 @@ export const arEgUi: TranslationDict = {
   'orders.tip.2': 'شفت خردة بس إيدي كانت فاضية. قبل explore، زوّد nadia.bring("scrap").',
   'orders.tip.3':
     'زوّد say nadia.found بعد explore وشغّلها: هتقول "nothing" عشان أنا لسه ماشية! حطها تحت "when nadia returns:" عشان تشتغل لما أرجع.',
-  'orders.tip.4': 'فيه حد عطلان عند الجراج القديم. ابعتني: nadia.explore("garage").',
+  'orders.tip.4': 'فيه حد متعطّل عند الجراج القديم. ابعتني: nadia.explore("garage").',
   'orders.tip.5': 'الوادي البعيد بعيد أوي على المشي. ابني جراج وبعدين عربية الاستكشاف، وأنا هسوقها.',
   'orders.tip.6': 'نفس الكود، مكان جديد: nadia.explore("far valley"). بقيت بسوق دلوقتي، فهتشتغل.',
   'orders.tip.done': 'الوادي كله اترسم على الخريطة. ابعتني تاني في أي وقت أجيبلك حاجات أكتر.',

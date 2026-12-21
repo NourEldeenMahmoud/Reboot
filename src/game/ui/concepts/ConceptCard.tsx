@@ -6,6 +6,8 @@ import { useHubSpeech } from '../../audio/useHubSpeech';
 import { profileRule } from '../../learningPath';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
+import { useLocale } from '../../i18n';
+import { missionBriefLearn, missionTitle } from '../../i18n/content';
 import { openLibrary } from '../actions';
 import { ConceptDiagram } from './ConceptDiagram';
 import { Icon } from '../Icons';
@@ -492,6 +494,7 @@ function getPlayerSource(world: GameWorld): string {
  * Waits ~2.2s after the success moment before appearing, never interrupts mid-run.
  */
 export function ConceptCard({ world }: { world: GameWorld }) {
+  useLocale();
   useGame((s) => s.version);
   const cinematic = useGame((s) => s.cinematic);
   const minigame = useGame((s) => s.minigame);
@@ -726,8 +729,11 @@ export function ConceptCard({ world }: { world: GameWorld }) {
               )}
               {(chapterVisual?.summary || chapterComplete?.learn) && (
                 <p className="concept-summary-line">
-                  <strong>{chapterComplete?.title}:</strong>{' '}
-                  {chapterVisual?.summary ?? chapterComplete?.learn}
+                  <strong>
+                    {chapterComplete ? missionTitle(chapterComplete.missionId, chapterComplete.title) : ''}:
+                  </strong>{' '}
+                  {chapterVisual?.summary ??
+                    (chapterComplete ? missionBriefLearn(chapterComplete.missionId, chapterComplete.learn) : '')}
                 </p>
               )}
               {beforeAfter && beforeAfter.metrics.length > 0 && (

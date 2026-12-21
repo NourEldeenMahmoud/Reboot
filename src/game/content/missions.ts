@@ -1182,7 +1182,7 @@ interface RequestDef {
   grant(w: GameWorld, d: CampaignDirector): void;
 }
 
-const REQUESTS: RequestDef[] = [
+export const REQUESTS: RequestDef[] = [
   {
     id: 'cart2',
     giver: 'teo',
@@ -1346,7 +1346,7 @@ export class CampaignDirector implements Director {
     this.s.hintLevel = 0;
     this.s.stuckSeconds = 0;
     this.s.nudged = false;
-    w.dialogue = m.intro.slice(0, 1);
+    w.dialogue = m.intro.slice(0, 1).map((line, i) => ({ ...line, key: `mission.${m.id}.intro.${i}` }));
     w.resetMissionDialogueLog(w.dialogue);
     m.onStart?.(w, this);
     for (const r of REQUESTS)
@@ -1538,7 +1538,7 @@ export class CampaignDirector implements Director {
       w.settlers.length < 16
     ) {
       this.arrive(w, 1);
-      w.toast('A new settler heard about the valley and is on the way.', 'good');
+      w.toast('A new settler heard about the valley and is on the way.', 'good', 'mission.newSettler');
     }
   }
 
@@ -1553,7 +1553,7 @@ export class CampaignDirector implements Director {
       if (row) row.errors++;
     }
     if (e.type === 'machine-error' && /is full/.test(e.message)) w.unlock('storage-full');
-    if (e.type === 'tier' && e.tier === 'camp') w.toast('Settlement tier: Camp', 'good');
+    if (e.type === 'tier' && e.tier === 'camp') w.toast('Settlement tier: Camp', 'good', 'mission.tierCamp');
   }
 
   view(w: GameWorld): DirectorView {
