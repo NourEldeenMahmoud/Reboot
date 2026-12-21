@@ -9218,7 +9218,7 @@ body:has(.terminal .cart-lab) .asst-nudge.is-in-terminal {
     font-size: 0.9rem;
     line-height: 1.05;
   }
-  .stat-body small {
+  .stat-body small:not(.stat-water-sub) {
     display: none;
   }
   .power-bar {

@@ -219,6 +219,8 @@ describe('My Journey read-only snapshot, economy & analytics', () => {
     if (snap.status !== 'ready') return;
 
     expect(snap.world.paused).toBe(true);
+    expect(snap.hasFogData).toBe(true);
+    expect(snap.world.fogAt(-4, 4)).toBe(0);
     expect(snap.world.events).toEqual([]);
     expect(snap.world.dialogue).toEqual([]);
 

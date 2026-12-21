@@ -193,8 +193,9 @@ export function loadJourneySaveSnapshot(reader?: StorageReader | null): JourneyS
     world.dialogue = [];
 
     const hasFogData = Boolean(data.fog);
-    if (!hasFogData) {
-      // Legacy saves without serialized fog reveal the camp & saved objects without ticking.
+    if (!hasFogData || world.fog.every((cell) => cell === 255)) {
+      // Saves made before the first tick still have an entirely opaque fog grid.
+      // Seed only the initial visible areas in the preview, preserving explored saves.
       world.revealAt(-4, 4, 96);
       for (const b of world.buildings) world.revealAt(b.x, b.z, 28);
       for (const n of world.nodes) world.revealAt(n.x, n.z, 22);
