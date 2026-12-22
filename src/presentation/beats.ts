@@ -421,8 +421,8 @@ export const BEATS: Beat[] = [
     step: 0,
     part: PART.idea,
     title: 'الدخول',
-    notes: ['سيب المشهد يشتغل لوحده 15 ثانية', ...say('3/[لما الاسم ينزل]').notes],
-    seconds: 21,
+    notes: ['سيب المشهد يشتغل لوحده 10 ثواني', ...say('3/[لما الاسم ينزل]').notes],
+    seconds: 16,
     cue: () => {
       paper();
       stage.running = false;
@@ -432,29 +432,29 @@ export const BEATS: Beat[] = [
       stage.farmLamp = true;
       stage.flowsGoal = stage.pinsGoal = stage.ghostsGoal = 0;
       stage.hour = stage.hourGoal = 11;
-      stage.penSpeed = 0.42;
+      stage.penSpeed = 0.75;
       stage.penGoal = 1;
-      stage.riseSpeed = 0.3;
+      stage.riseSpeed = 0.52;
       playSound('pen');
-      later(2700, () => {
+      later(1500, () => {
         stage.riseGoal = 1;
-        shot({ at: [8, 2, 2], bearing: 74, pitch: 34, distance: 104, fov: 38, time: 3.4 });
+        shot({ at: [8, 2, 2], bearing: 74, pitch: 34, distance: 104, fov: 38, time: 2 });
         playSound('rise');
       });
-      later(5600, () => {
+      later(3200, () => {
         stage.running = true;
         cart('ambient', AMBIENT, 1, () => emptyHub(300));
         stage.origin.set(8, 2, 0);
         stage.hour = 6.4;
-        setHour(9.4, 0.42);
-        wave('real', 5.2);
+        setHour(9.4, 0.7);
+        wave('real', 3);
         playSound('bloom');
-        shot({ at: [3, 3, 2], bearing: 66, pitch: 13, distance: 52, fov: 44, time: 2.6 });
+        shot({ at: [3, 3, 2], bearing: 66, pitch: 13, distance: 52, fov: 44, time: 1.6 });
       });
-      later(9400, () => {
-        shot({ ...S.hero, time: 3 });
+      later(5100, () => {
+        shot({ ...S.hero, time: 2.2 });
       });
-      later(10200, () => {
+      later(5700, () => {
         stage.signGoal = 1;
         for (let i = 0; i < 6; i++) later(1000 + i * 160, () => playSound('land', i));
       });

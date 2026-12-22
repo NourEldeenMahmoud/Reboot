@@ -62,8 +62,8 @@ const ORDERS = [
   { t: 'معلقة', n: 1 },
   { t: 'من غير', n: 0 },
 ];
-/** One glass per order, in step with the ticks on the list. */
-const MAKE = { first: 1.6, gap: 2 };
+/** In the order it is told: the moon, the orders, one glass per order with its tick, then the line. */
+const MAKE = { list: 0.9, first: 2.3, gap: 0.9, line: 5.4 };
 
 export function DayScene({ step }: { step: number }) {
   return (
@@ -76,6 +76,12 @@ export function DayScene({ step }: { step: number }) {
               <Kid at={0.4} />
             </g>
             <Pen at={1.2} w={3} d="M150 940 H1130" />
+            <Ink x={390} y={470} size={76} at={2.4}>
+              هحكيلكم عن
+            </Ink>
+            <Ink x={390} y={580} size={76} at={3} color="var(--red)">
+              يوم عادي من حياته
+            </Ink>
           </g>
         )}
         {step === 1 && (
@@ -116,9 +122,9 @@ export function DayScene({ step }: { step: number }) {
         {step === 3 && (
           <g key="3">
             <g transform="translate(225 600)">
-              <Names list={ORDERS.map((o) => o.t)} at={0.2} first={MAKE.first + 1.4} gap={MAKE.gap} />
+              <Names list={ORDERS.map((o) => o.t)} at={MAKE.list} first={MAKE.first + 1} gap={MAKE.gap} />
             </g>
-            <Ink x={225} y={306} size={46} at={0.4}>
+            <Ink x={225} y={306} size={46} at={MAKE.list + 0.2}>
               طلبات الشاي
             </Ink>
             {ORDERS.map((o, i) => {
@@ -157,7 +163,7 @@ export function DayScene({ step }: { step: number }) {
       {step === 0 && <Line className="is-title">ده عمرو، أخويا الصغير</Line>}
       {step === 1 && <Line>الدنيا برد، فلبس الجاكيت</Line>}
       {step === 2 && <Line>معاه 50، وزاد 10</Line>}
-      {step === 3 && <Line>نفس الخطوات، والسكر بس بيتغيّر</Line>}
+      {step === 3 && <Line at={MAKE.line}>نفس الخطوات، والسكر بس بيتغيّر</Line>}
       {step === 4 && <Line className="is-title">يوم عادي جدًا.</Line>}
     </>
   );

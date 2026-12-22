@@ -1066,7 +1066,7 @@
   bottom: 84px;
   text-align: center;
   color: #fffdf6;
-  animation: head 1s 13.2s var(--out) both;
+  animation: head 0.8s 7.3s var(--out) both;
 }
 .pz-entrance p {
   font-size: 58px;

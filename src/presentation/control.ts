@@ -50,7 +50,7 @@ export function next(): void {
   const { index, live } = useDeck.getState();
   if (live) return;
   // The way in plays by itself; an early press must not cut it before the name lands.
-  if (BEATS[index].scene === 'entrance' && Date.now() - enteredAt < 13000) return;
+  if (BEATS[index].scene === 'entrance' && Date.now() - enteredAt < 8000) return;
   if (index !== LAST && index < BEATS.length - 1) goTo(index + 1);
 }
 
