@@ -1102,10 +1102,6 @@ export const arEgUi: TranslationDict = {
   'bterm.workshop.storageFull': 'الأمر شغال، بس التخزين مليان. ابني مخزن.',
   'bterm.workshop.done': '✓ الأمر شغال. العمال بيكملوا تصنيع عدد التصليح.',
 
-  // ── Parent Report Modal chrome (Egyptian Arabic) ──────────────────────────
-  'parentReport.print': 'طباعة / حفظ PDF',
-  'parentReport.close': 'إغلاق',
-
   // ── Opening Film captions & inserts (Egyptian Arabic) ────────────────────
   'film.titleCard.threeWeeks': 'بعد تلات أسابيع',
   'film.caption.0': 'المدينة دي كانت ماشية على شبكة MERIDIAN.',

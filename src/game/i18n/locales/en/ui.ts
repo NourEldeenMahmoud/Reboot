@@ -1063,10 +1063,6 @@ export const enUi: TranslationDict = {
   'bterm.workshop.storageFull': 'Order active, but camp storage is full. Build a Warehouse.',
   'bterm.workshop.done': '✓ Order running. Workers keep making Repair Kits.',
 
-  // ── Parent Report Modal chrome ────────────────────────────────────────────
-  'parentReport.print': 'Print / Save PDF',
-  'parentReport.close': 'Close',
-
   // ── Opening Film captions & inserts ───────────────────────────────────────
   'film.titleCard.threeWeeks': 'THREE WEEKS LATER',
   'film.caption.0': 'This city ran on MERIDIAN.',

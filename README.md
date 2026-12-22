@@ -186,7 +186,7 @@ Choose **My Journey (رحلتي)** on the main menu after saving a game. A learn
 
 **Reading the numbers.** The current save and the device's learning journal have different histories. The journal can span multiple games. The help chart groups completed programming tasks by recorded guidance level, with unclassified tasks shown separately. HUB questions and manual hints have their own counts. These measures cannot tell you what percentage of a solution came from AI.
 
-My Journey reads local data without advancing the simulation, writing the save or calling an AI service. The separate in-game [parent report](src/game/report/parentReportAi.ts) can request an optional Arabic paragraph from a structured summary. The screenshots above use an example save.
+My Journey reads local data without advancing the simulation, writing the save or calling an AI service. The screenshots above use an example save.
 
 ## HUB, the AI tutor
 
