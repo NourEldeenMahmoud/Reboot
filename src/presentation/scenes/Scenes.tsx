@@ -1,12 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import type { SceneId } from '../beats';
 import type { ClipId } from '../clips';
 import { CHAPTER_PINS } from '../content';
-import { Kid, Names, Pen, Phone, Wallet } from '../paper/Doodles';
-import type { SceneId } from '../beats';
+import { Cup, Ink, Kid, Pen, Wallet } from '../paper/Doodles';
+import { Handout } from '../paper/Paper';
 import { cuts } from '../stage/Marks';
-import { Crop, FullClip, PairClip } from './Clip';
-import { RealEditor } from './RealEditor';
-import { at, Card, Follow, Gauge, Head, Hub, Say, useCart } from './kit';
+import { stage } from '../stage/director';
+import { Clip } from './Clip';
+import { Inside, RUNGS } from './Inside';
+import { at, Card, Follow, Head, Hub } from './kit';
+import { Jacket } from './RealEditor';
 
 interface P {
   step: number;
@@ -23,7 +26,7 @@ function Entrance() {
 
 const IDEAS = [
   { t: 'مدينة بتبنيها بالبرمجة', s: 'بتبدأ بمشكلة، مش بدرس' },
-  { t: 'ومعاك HUB', s: 'AI Tutor بيساعدك تفكر، مش بيحل مكانك' },
+  { t: 'ومعاك HUB', s: 'الـAI Assistant بتاعك' },
   { t: 'كل واحد بطريقته', s: 'نفس المشكلة، من كروت لكود كامل' },
   { t: 'والمدينة بتكبر معاك', s: 'وكودك بيفضل شغال فيها' },
 ];
@@ -42,7 +45,7 @@ function Idea({ step }: P) {
       <Head sub={i.s}>{i.t}</Head>
       {step === 2 && (
         <ul className="pz-people">
-          {['طفل', 'كبير أول مرة يبرمج', 'مبرمج'].map((p, k) => (
+          {['طفل: كروت', 'كبير أول مرة يبرمج: بلوكات', 'مبرمج: كود'].map((p, k) => (
             <li key={p} style={at(0.5 + k * 0.25)}>
               {p}
             </li>
@@ -53,229 +56,44 @@ function Idea({ step }: P) {
   );
 }
 
-/** Title and live count beside the real editor; the city between them stays clear. */
-function Beside({ title, sub, count }: { title: ReactNode; sub?: ReactNode; count?: number }) {
+/** What the cart has to do before it unloads, and the name of that idea. */
+function Ask() {
   return (
-    <div className="pz-beside">
-      <Head sub={sub}>{title}</Head>
-      {count !== undefined && (
-        <Card delay={0.35}>
-          <Gauge value={count} />
-        </Card>
-      )}
+    <>
+      <Follow to="b:hub" className="is-ask" delay={0.6}>
+        المركز مليان؟
+      </Follow>
+      <div className="pz-side is-ask">
+        <Head sub="العربية تسأل قبل ما تنزّل">
+          اسمها <code className="pz-word">if</code>
+        </Head>
+        <Jacket />
+      </div>
+    </>
+  );
+}
+
+function Rungs() {
+  return (
+    <div className="pz-side is-wide">
+      <Head sub="بيقرّبك خطوة، وإنت اللي توصل">بيساعد درجة درجة</Head>
+      <ol className="pz-rungs">
+        {RUNGS.map((r, i) => (
+          <li key={r} style={{ ...at(0.4 + i * 0.6), ['--n' as string]: i }}>
+            <b>{i + 1}</b>
+            {r}
+          </li>
+        ))}
+      </ol>
     </div>
   );
-}
-
-function CartScene({ step }: P) {
-  const { delivered } = useCart();
-  if (step === 0)
-    return (
-      <div className="pz-side">
-        <Head sub="والعربية بتشيل 4 في المرة">المركز محتاج 16 مادة</Head>
-        <Card delay={0.35}>
-          <Gauge value={0} />
-        </Card>
-      </div>
-    );
-  const goal = step === 1 ? 4 : 12;
-  return (
-    <>
-      <Beside
-        key={step}
-        title={step === 1 ? 'رحلة واحدة' : 'عمرو كرّرها 3 مرات'}
-        sub={
-          delivered >= goal ? (step === 1 ? 'وصلت 4 بس. نعمل إيه؟' : 'وقفت عند 12، والمركز محتاج 16') : ' '
-        }
-        count={delivered}
-      />
-      <RealEditor who="kid" level={0} lesson="loop" />
-    </>
-  );
-}
-
-const LEVELS = [
-  { t: 'كروت', s: 'طفل' },
-  { t: 'بلوكات', s: 'كبير أول مرة يبرمج' },
-  { t: 'بلوكات وكودها', s: 'الكود بيبان جنب كل بلوك' },
-  { t: 'تكملة كود', s: 'بيكمّل السطور بنفسه' },
-  { t: 'كود كامل', s: 'مبرمج' },
-  { t: 'وبالعربي كمان', s: 'نفس الكود، ونفس النتيجة' },
-];
-
-/** One job, one cart, five editors: only the terminal changes. */
-function Levels({ step }: P) {
-  const l = LEVELS[step];
-  const { delivered } = useCart();
-  return (
-    <>
-      <div className={`pz-beside ${step === 2 || step === 3 ? 'is-slim' : ''}`}>
-        <Head key={step} sub={l.s}>
-          {l.t}
-        </Head>
-        <ol className="pz-ticks" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((n) => (
-            <li key={n} className={n <= Math.min(step, 4) ? 'is-on' : ''} style={{ ['--n' as string]: n }} />
-          ))}
-        </ol>
-        <Card delay={0.2}>
-          <Gauge value={delivered} />
-        </Card>
-      </div>
-      <RealEditor
-        who={step === 0 ? 'kid' : step < 4 ? 'adult' : 'pro'}
-        level={Math.min(step, 4) as 0 | 1 | 2 | 3 | 4}
-        arabic={step === 5}
-        lesson="loop"
-      />
-    </>
-  );
-}
-
-const VERSIONS: Array<{ t: ReactNode; s: string; goal?: number }> = [
-  { t: 'نفس الرحلة 4 مرات', s: '16 سطر. شغالة، بس طويلة', goal: 16 },
-  { t: '16 سطر بقوا 5', s: 'نفس الشغل بالظبط', goal: 16 },
-  { t: <code className="pz-word">while</code>, s: 'بتقف لوحدها لما المركز يتملى' },
-  { t: <code className="pz-word">function</code>, s: 'لأي مكان. زي رسالة العيد، والاسم بيتغير' },
-];
-
-function Evolve({ step }: P) {
-  const { delivered } = useCart();
-  const v = VERSIONS[step];
-  return (
-    <>
-      <Beside key={step} title={v.t} sub={v.s} count={v.goal ? delivered : undefined} />
-      <RealEditor who="pro" level={4} className={step === 0 ? 'is-long' : 'is-tall'} />
-    </>
-  );
-}
-
-function Same({ step }: P) {
-  return (
-    <>
-      <div className="pz-beside">
-        <Head sub={step === 0 ? 'لو المركز مليان، روح المخزن' : 'لو الدنيا ليل، نوّر'}>
-          <code className="pz-word">if</code> {step === 0 ? 'في العربية' : 'في عمود النور'}
-        </Head>
-        {step === 1 && (
-          <div className="pz-note is-low" style={at(2.2)}>
-            <h2>وفي حياتنا</h2>
-            <div className="pz-row">
-              <p>لو الدنيا برد، البس الجاكيت</p>
-              <svg viewBox="-140 -170 280 510">
-                <Kid at={2.4} jacket jacketAt={3.2} />
-              </svg>
-            </div>
-          </div>
-        )}
-      </div>
-      <RealEditor
-        key={step}
-        who="pro"
-        level={4}
-        building={step === 1 ? 'lamp' : undefined}
-        className="is-tall"
-      />
-    </>
-  );
-}
-
-const RUNGS = ['يوضّح المطلوب', 'يشرح الفكرة', 'يسمّي الأمر', 'يقول مكانه'];
-
-function HubScene({ step }: P) {
-  const { line, delivered } = useCart();
-  switch (step) {
-    case 0:
-      return <FullClip id="hub-ask-kid" title="«اكتبلي الكود كله»" sub="عمرو طلب الحل. HUB رجّعه يفكر" />;
-    case 1:
-      return (
-        <>
-          <Beside title="شايف اللي إنت شايفه" sub="من غير ما عمرو يشرح" />
-          <Follow to="b:hub" className="is-scan" delay={0.6}>
-            <b>المهمة</b> 16 مادة، ووصل {Math.min(delivered, 12)}
-          </Follow>
-          <Follow to="Cart-1" className="is-scan" delay={1.2}>
-            <b>الرحلة</b> {line ? `في سطر ${line}` : 'خلصت أوامرها'}
-          </Follow>
-          <RealEditor who="kid" level={0} lesson="loop" />
-        </>
-      );
-    case 2:
-      return (
-        <>
-          <Beside
-            title="عمرو اللي صلّحها"
-            sub={delivered >= 16 ? 'واللعبة هي اللي حكمت، مش الـAI' : '3 بقت 4'}
-            count={delivered}
-          />
-          <RealEditor who="kid" level={0} lesson="loop" />
-        </>
-      );
-    case 3:
-      return (
-        <>
-          <div className="pz-shot">
-            <Crop id="concept-card" width={820} height={860} />
-            <span className="pz-film-tag">من اللعبة</span>
-          </div>
-          <div className="pz-beside is-wide">
-            <Head>
-              اسمها <code className="pz-word">loop</code>
-            </Head>
-            <div className="pz-note" style={at(0.6)}>
-              <h2>وفي حياتنا</h2>
-              <ol className="pz-names">
-                {['أحمد', 'سارة', 'محمود', 'تيتة'].map((n, i) => (
-                  <li key={n} style={at(1 + i * 0.55)}>
-                    <b>{n}</b>
-                    <span>كل سنة وانت طيب</span>
-                  </li>
-                ))}
-              </ol>
-              <p>اسم اسم، لحد ما القايمة تخلص</p>
-            </div>
-          </div>
-        </>
-      );
-    case 4:
-      return (
-        <PairClip
-          title="نفس الطلب، ردين"
-          sub="«اكتبلي الكود»"
-          clips={[
-            { id: 'hub-ask-kid', label: 'طفل' },
-            { id: 'hub-ask-adult', label: 'مبرمج' },
-          ]}
-        />
-      );
-    case 5:
-      return (
-        <div className="pz-side is-wide">
-          <Head sub="مابيقفزش للحل">بيساعد درجة درجة</Head>
-          <ol className="pz-rungs">
-            {RUNGS.map((r, i) => (
-              <li key={r} style={{ ...at(0.4 + i * 0.6), ['--n' as string]: i }}>
-                <b>{i + 1}</b>
-                {r}
-              </li>
-            ))}
-          </ol>
-        </div>
-      );
-    case 6:
-      return <FullClip id="hub-proactive" title="مش مستنيك تسأل" sub="بيلاحظ إنك واقف، ويعرض مساعدة" />;
-    default:
-      return (
-        <FullClip id="docs-library" title="عايز تقرا بنفسك؟" sub="كل مفهوم فتحته، بأمثلة وأخطاء شائعة" />
-      );
-  }
 }
 
 /** The recording that shows each chapter's new idea being played. */
 const CHAPTER_CLIP: Record<number, ClipId> = {
   1: 'ch1-puzzle',
   2: 'ch2-runaway',
-  3: 'ch3-cards-run',
+  3: 'if-problem',
   4: 'ch4-building-code',
   5: 'ch5-predict',
   6: 'ch6-list',
@@ -284,34 +102,35 @@ const CHAPTER_CLIP: Record<number, ClipId> = {
   9: 'ch9-nadia',
 };
 
-function Chapters({ step }: P) {
+function Chapters() {
   const [open, setOpen] = useState(0);
-  const n = step || open;
-  if (n) {
-    const p = CHAPTER_PINS[n - 1];
+  if (open) {
+    const p = CHAPTER_PINS[open - 1];
     return (
-      <>
-        <FullClip
-          id={CHAPTER_CLIP[n]}
-          title={
-            <>
-              <b className="pz-num">{n}</b> {p.title} <code dir="auto">{p.concept}</code>
-            </>
-          }
-          sub={p.extra}
-        />
-        {!step && (
+      <div className="pz-window is-in" dir="rtl">
+        <div className="pz-around" />
+        <div className="pz-frame">
+          <div className="pz-screen-in">
+            <Clip id={CHAPTER_CLIP[open]} />
+          </div>
+        </div>
+        <span className="pz-tag">تسجيل من اللعبة</span>
+        <aside className="pz-steps">
+          <div>
+            <h1>{p.title}</h1>
+            <p>{p.extra}</p>
+          </div>
           <button type="button" className="pz-btn is-back" onClick={() => setOpen(0)}>
             الخريطة
           </button>
-        )}
-      </>
+        </aside>
+      </div>
     );
   }
   return (
     <>
       <div className="pz-side is-map">
-        <Head sub="وكل فصل بيركز على حاجة">دي كانت مهمة واحدة، من 9 فصول</Head>
+        <Head sub="وهنقف عند 3">دي كانت مهمة واحدة، من 9 فصول</Head>
       </div>
       {CHAPTER_PINS.map((p, i) => (
         <Follow key={p.n} to={`p:${p.n}`} className="is-pin" delay={0.35 + i * 0.16}>
@@ -328,214 +147,203 @@ function Chapters({ step }: P) {
   );
 }
 
-function City({ step }: P) {
+function Links() {
   const [off, setOff] = useState({ power: false, water: false });
   useEffect(() => {
     cuts.power = off.power;
     cuts.water = off.water;
   }, [off]);
-  if (step === 0) {
-    const farmOff = off.power || off.water;
-    return (
-      <>
-        <Head className="is-top">كل حاجة مربوطة ببعض</Head>
-        <Follow to="b:generator" className={`is-tag ${off.power ? 'is-off' : ''}`} delay={0.4}>
-          المولد
-        </Follow>
-        <Follow to="b:water" className={`is-tag ${farmOff ? 'is-off' : ''}`} delay={0.7}>
-          المية
-        </Follow>
-        <Follow to="b:farm" className={`is-tag ${farmOff ? 'is-off' : ''}`} delay={1}>
-          {farmOff ? 'المزرعة وقفت' : 'المزرعة'}
-        </Follow>
-        <Follow to="b:shelter" className={`is-tag ${farmOff ? 'is-off' : ''}`} delay={1.3}>
-          {farmOff ? 'مفيش أكل جديد' : 'السكان'}
-        </Follow>
-        <Follow to="b:hub" className="is-tag" delay={0.2}>
-          المركز
-        </Follow>
-        <div className="pz-switches" style={at(1.4)}>
-          {(['power', 'water'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={off[k] ? 'is-off' : ''}
-              onClick={() => setOff((v) => ({ ...v, [k]: !v[k] }))}
-            >
-              <i />
-              {k === 'power' ? 'الكهرباء' : 'المية'}
-            </button>
-          ))}
-        </div>
-      </>
-    );
-  }
-  if (step === 1)
-    return (
-      <Head className="is-top" sub="كل عربية ماشية بكود">
-        من معسكر صغير لمدينة
-      </Head>
-    );
-  if (step === 2) return <FullClip id="ruth-ask" title="والناس ليها طلبات" sub="روث: المزرعة بتبطأ بالليل" />;
-  if (step === 3) return <FullClip id="ruth-solve" title="المكان والكود مع بعض" sub="مفيش زرار حل" />;
-  return <FullClip id="ruth-result" title="نوّرت" sub="والمزرعة رجعت لسرعتها بالليل" />;
-}
-
-function Journey({ step }: P) {
-  if (step === 0)
-    return (
-      <FullClip id="journey-parent" title="لو اللاعب طفل" sub="الأب يعرف ابنه اتعلم إيه، وفين احتاج مساعدة" />
-    );
-  if (step === 1)
-    return (
-      <FullClip
-        id="journey-adult"
-        title="لو اللاعب بالغ"
-        sub="مهاراتك، وأخطاؤك، واعتمدت على المساعدة قد إيه"
-      />
-    );
-  return <FullClip id="journey-city" title="والمدينة نفسها دليل" sub="دوس على أي عربية تشوف كودها" />;
-}
-
-const TOOLS = [
-  'get_player_code',
-  'get_runtime_trace',
-  'highlight_code_line',
-  'get_code_diagnostics',
-  'get_current_objective',
-  'get_objective_hints',
-  'get_world_summary',
-  'get_player_progress',
-  'get_library_entry',
-  'open_library_page',
-  'focus_camera',
-  'point_at_hud',
-];
-const STATIONS = [
-  'السؤال ومعاه حالة اللعبة',
-  'إيه نوع السؤال؟',
-  'السيرفر بيحدد الدرجة',
-  'ومعاه 12 أداة',
-  'الرد بيتراجع قبل ما يوصل',
-];
-const SCORE = [
-  { t: 'نوع المساعدة', v: 35 },
-  { t: 'استخدم مفهوم قديم', v: 25 },
-  { t: 'صلّح غلطته بنفسه', v: 20 },
-  { t: 'محاولات قليلة', v: 20 },
-];
-
-function Station({ step }: P) {
+  const dry = off.power || off.water;
   return (
-    <div className="pz-side is-wide">
-      <div className="pz-rail" dir="rtl">
-        {STATIONS.map((s, i) => (
-          <i key={s} className={i < step ? 'is-done' : i === step ? 'is-on' : ''} />
+    <>
+      <Head className="is-top">كل حاجة مربوطة ببعض</Head>
+      <Follow to="b:generator" className={`is-tag ${off.power ? 'is-off' : ''}`} delay={0.4}>
+        الكهربا
+      </Follow>
+      <Follow to="b:water" className={`is-tag ${dry ? 'is-off' : ''}`} delay={0.7}>
+        {off.power ? 'المية وقفت' : 'المية'}
+      </Follow>
+      <Follow to="b:farm" className={`is-tag ${dry ? 'is-off' : ''}`} delay={1}>
+        {dry ? 'المزرعة وقفت' : 'المزرعة'}
+      </Follow>
+      <Follow to="b:shelter" className={`is-tag ${dry ? 'is-off' : ''}`} delay={1.3}>
+        {dry ? 'مفيش أكل جديد' : 'الناس'}
+      </Follow>
+      <div className="pz-switches" style={at(1.4)}>
+        {(['power', 'water'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            className={off[k] ? 'is-off' : ''}
+            onClick={() => setOff((v) => ({ ...v, [k]: !v[k] }))}
+          >
+            <i />
+            {k === 'power' ? 'الكهربا' : 'المية'}
+          </button>
         ))}
       </div>
-      <Head key={step}>{STATIONS[step]}</Head>
-      <div className="pz-q" dir="rtl">
-        العربية وقفت ليه؟
+    </>
+  );
+}
+
+/** The battery of the real city, read from the running simulation. */
+function DayNight() {
+  const [s, set] = useState({ charge: 100, night: false });
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const p = stage.world?.power;
+      const h = stage.hour % 24;
+      if (p)
+        set({
+          charge: Math.round((p.batteryStored / Math.max(1, p.batteryCap)) * 100),
+          night: h < 5.5 || h > 18.5,
+        });
+    }, 200);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <>
+      <Head
+        className="is-top"
+        sub={s.night ? 'بالليل عايشة على البطارية، والشغل أبطأ' : 'الشمس بتدي كهربا بالنهار'}
+      >
+        ليل ونهار
+      </Head>
+      <Card delay={0.6} className={`pz-battery ${s.charge < 35 ? 'is-low' : ''}`}>
+        <span>البطارية</span>
+        <i>
+          <u style={{ width: `${s.charge}%` }} />
+        </i>
+        <b dir="ltr">{s.charge}%</b>
+      </Card>
+    </>
+  );
+}
+
+function City({ step }: P) {
+  if (step === 2) return <Links />;
+  if (step === 3) return <DayNight />;
+  return (
+    <Head className="is-top" sub="وكل عربية ماشية بكود">
+      من معسكر صغير لمدينة
+    </Head>
+  );
+}
+
+/** The grey page from the first minutes. Nothing on it changed: he now knows where three of its words come from. */
+function SamePage() {
+  return (
+    <>
+      <Handout lit={[2.6, 0, 0, 4.6, 6.6]} />
+      <svg className="pz-chalk" viewBox="0 0 1920 1080">
+        <g transform="translate(1260 215) scale(.6)">
+          <Kid at={2.8} jacket jacketAt={3.2} />
+        </g>
+        <Ink x={1490} y={300} size={64} at={3.6}>
+          الجاكيت
+        </Ink>
+        <Pen at={2.6} len={0.7} w={5} color="var(--ui-amber)" d="M380 275 C620 210 900 300 1120 250" />
+        <g transform="translate(1290 500) scale(.62)">
+          <Wallet at={4.8} />
+        </g>
+        <Ink x={1590} y={605} size={64} at={5.4}>
+          المحفظة
+        </Ink>
+        <Pen at={4.6} len={0.7} w={5} color="var(--ui-amber)" d="M480 558 C700 520 900 610 1110 580" />
+        <g transform="translate(1290 860) scale(.8)">
+          <Cup at={6.8} />
+        </g>
+        <Ink x={1510} y={850} size={64} at={7.4}>
+          الشاي
+        </Ink>
+        <Pen at={6.6} len={0.7} w={5} color="var(--ui-amber)" d="M480 652 C740 660 900 860 1160 830" />
+      </svg>
+    </>
+  );
+}
+
+const KNOWS = ['hub', 'water', 'farm', 'shelter', 'workshop', 'warehouse'];
+
+/** Two big names, each one first as a thing that happens in the city. */
+function Next() {
+  return (
+    <>
+      <Head className="is-top" sub="قريبًا">
+        واللي جاي أكبر
+      </Head>
+      {[0, 1, 2].map((i) => (
+        <Follow key={i} to={`g:${i}`} className="is-ghost" delay={1 + i * 0.4}>
+          مركز جديد
+        </Follow>
+      ))}
+      {KNOWS.map((k, i) => (
+        <Follow key={k} to={`b:${k}`} className="is-knows" delay={12.4 + i * 0.22}>
+          عرف
+        </Follow>
+      ))}
+      <div className="pz-names">
+        <Card delay={5}>
+          <p>الشغل اتوزّع على كذا مركز</p>
+          <code>system design</code>
+        </Card>
+        <Card delay={14.5}>
+          <p>الكهربا قطعت، والكل عرف لوحده</p>
+          <code>design pattern</code>
+        </Card>
       </div>
-      {step === 0 && (
-        <ul className="pz-ctx">
-          {[
-            ['المهمة', '16 مادة للمركز'],
-            ['الكود', 'repeat 3 times'],
-            ['الرحلة', '3 لفات، وبعدها وقفت'],
-            ['المدينة', 'المركز 12 من 16'],
-          ].map(([a, b], i) => (
-            <li key={a} style={at(0.5 + i * 0.25)}>
-              <b>{a}</b>
-              <span dir="auto">{b}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {step === 1 && (
-        <ul className="pz-lanes">
-          {[
-            ['Guide', 'أعمل إيه؟'],
-            ['Tutor', 'عايز أفهم'],
-            ['Debugger', 'عايز أصلّح'],
-          ].map(([a, b], i) => (
-            <li key={a} className={i === 2 ? 'is-on' : ''} style={at(0.4 + i * 0.2)}>
-              <b dir="ltr">{a}</b>
-              <span>{b}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {step === 2 && (
-        <ol className="pz-rungs is-blue">
-          {RUNGS.map((r, i) => (
-            <li
-              key={r}
-              className={i === 0 ? 'is-on' : 'is-locked'}
-              style={{ ...at(0.3 + i * 0.18), ['--n' as string]: i }}
-            >
-              <b>{i + 1}</b>
-              {r}
-            </li>
-          ))}
-        </ol>
-      )}
-      {step === 3 && (
-        <ul className="pz-tools" dir="ltr">
-          {TOOLS.map((t, i) => (
-            <li
-              key={t}
-              className={i < 3 ? 'is-on' : ''}
-              style={{ ...at(0.25 + i * 0.05), ['--n' as string]: i }}
-            >
-              {t}
-            </li>
-          ))}
-        </ul>
-      )}
-      {step === 4 && (
-        <div className="pz-guard">
-          <Say delay={0.3} className="is-bad">
-            غيّر السطر لـ <code dir="ltr">repeat 4 times</code>
-          </Say>
-          <p style={at(1.3)}>فيه الحل؟ يتكتب من جديد</p>
-          <Say delay={2}>العربية عملت كام رحلة؟ والمركز محتاج كام؟</Say>
-        </div>
-      )}
+    </>
+  );
+}
+
+function Closing({ step }: P) {
+  if (step === 0) return <SamePage />;
+  if (step === 1) return <Next />;
+  if (step === 2)
+    return (
+      <div className="pz-last">
+        <h1>
+          البرمجة <s>صعبة</s>
+        </h1>
+        <p>كانت بس بتبدأ من المكان الغلط</p>
+      </div>
+    );
+  return (
+    <div className="pz-thanks">
+      <h1>شكرًا</h1>
+      <p dir="ltr">404 Salary Not Found</p>
     </div>
   );
 }
 
-function Inside({ step }: P) {
-  if (step < 5) return <Station step={step} />;
-  if (step === 5)
-    return (
-      <div className="pz-full">
-        <Head sub="قواعد واضحة هي اللي بتقرر، مش الـAI">إزاي بيعرف مستواك؟</Head>
-        <Card delay={0.3} className="pz-score">
-          <h2>بعد كل مهمة</h2>
-          <div className="pz-score-bar">
-            {SCORE.map((s, i) => (
-              <div key={s.t} style={{ ...at(0.6 + i * 0.5), flex: s.v, ['--n' as string]: i }}>
-                <b>{s.v}</b>
-                <span>{s.t}</span>
-              </div>
-            ))}
-          </div>
-          <div className="pz-rule" style={at(3)}>
-            <p>
-              <b dir="ltr">85+</b> في مهمتين ورا بعض
-            </p>
-            <svg viewBox="0 0 120 40">
-              <path d="M112 20 H14 M30 6 L14 20 L30 34" />
-            </svg>
-            <p>يقترح مستوى أعلى، واللاعب يقدر يأجله</p>
-          </div>
-        </Card>
-      </div>
-    );
-  return <Model after={step === 7} />;
-}
+const BACKUP: Array<{ t: string; rows: Array<[string, string]> }> = [
+  {
+    t: 'إزاي بنقلّل احتمال إن HUB يسرّب الحل؟',
+    rows: [
+      ['درجة المساعدة', 'السيرفر بيحددها، والموديل مايقدرش يغيرها'],
+      ['فلتر الكود', 'بنفلتر أي كود شبه الحل'],
+      ['مراجعة الرد', 'في دروس الكود، الرد بيتراجع قبل ما يوصل'],
+    ],
+  },
+  {
+    t: 'نتايج الموديل كاملة',
+    rows: [
+      ['على 150 سؤال جديد', 'من 48 لـ102 رد سليم (32% لـ68%)'],
+      ['من غير 27 سؤال قريبين في الصياغة', '63%'],
+      ['البيانات', '600 للتدريب و100 للـvalidation'],
+      ['شرح المفاهيم', 'من 18 لـ17 من 36: ماتحسنش'],
+      ['الحكم', 'موديل تاني، ومش عارف مين كتب الرد. وقراءة تانية مستقلة، واتفقوا في 84 من 90'],
+    ],
+  },
+  {
+    t: 'لو كبرنا؟',
+    rows: [
+      ['اللعبة', 'بتشتغل على جهاز المستخدم'],
+      ['HUB', 'حوالي 1.7 دولار لكل 1000 سؤال في قياسنا'],
+      ['خصوصية', 'سياق الحوار للجلسة بس، والذاكرة الطويلة ملخص تعلّم'],
+      ['من غير نت', 'بعد تحميل اللعبة، التشغيل والتصحيح محليين'],
+    ],
+  },
+];
 
 function Stack() {
   return (
@@ -568,138 +376,8 @@ function Stack() {
   );
 }
 
-/** Our small fine-tuned model, before and after, on the same 150 unseen questions. */
-function Model({ after }: { after: boolean }) {
-  return (
-    <div className="pz-full">
-      <Head sub="تجربة برّه اللعبة: Qwen2.5 1.5B على RTX 2060">وبندرّب موديل بتاعنا</Head>
-      <div className="pz-versus">
-        {[
-          { n: 48, t: 'قبل التدريب', on: true },
-          { n: 102, t: 'بعد التدريب', on: after },
-        ].map((m, k) => (
-          <div key={m.t} className={`${k ? 'is-after' : ''} ${m.on ? 'is-shown' : ''}`}>
-            <p dir="ltr">
-              {m.on ? m.n : '؟'}
-              <small>/150</small>
-            </p>
-            <div className="pz-dots">
-              {Array.from({ length: 150 }, (_, i) => (
-                <i
-                  key={i}
-                  className={m.on && i < m.n ? 'is-on' : ''}
-                  style={{ ['--i' as string]: k ? i : 0 }}
-                />
-              ))}
-            </div>
-            <h2>{m.t}</h2>
-          </div>
-        ))}
-      </div>
-      <p className="pz-under">رد سليم على 150 سؤال جديد. لسه إنجليزي بس، ومش متركب في اللعبة</p>
-    </div>
-  );
-}
-
-/** The room solves one itself: the job changed, so what changes in the program? */
-function Transfer({ step }: P) {
-  const { delivered } = useCart();
-  return (
-    <>
-      <div className="pz-beside">
-        <Head key={step} sub={step === 0 ? 'نغيّر إيه في الكود؟' : '4 بقت 5'}>
-          {step === 0 ? 'المركز بقى محتاج 20' : 'إنتم اللي حلّيتوها'}
-        </Head>
-        <Card delay={0.35}>
-          <Gauge value={delivered} goal={20} />
-        </Card>
-      </div>
-      <RealEditor who="pro" level={4} />
-    </>
-  );
-}
-
-const NEXT = ['هنجرّب مع فصل', 'نسخة للمدرس', 'موديلنا بالعربي جوه اللعبة'];
-
-function Closing({ step }: P) {
-  if (step === 0)
-    return (
-      <>
-        <Head className="is-bottom" sub="وبعد أسبوع نقيس: كام واحد حلّ من غير تلميح؟">
-          الخطوة الجاية
-        </Head>
-        {NEXT.map((n, i) => (
-          <Follow key={n} to={`g:${i}`} className="is-ghost" delay={0.7 + i * 0.4}>
-            {n}
-          </Follow>
-        ))}
-      </>
-    );
-  if (step === 1)
-    return (
-      <>
-        <svg className="pz-chalk" viewBox="0 0 1920 1080">
-          <g transform="translate(330 330) scale(.8)">
-            <Kid at={0.2} jacket jacketAt={0.6} />
-          </g>
-          <g transform="translate(760 300) scale(.62)">
-            <Names list={['أحمد', 'سارة', 'محمود', 'تيتة', 'كريم']} at={0.7} first={1} gap={0.12} />
-          </g>
-          <g transform="translate(1190 290) scale(.6)">
-            <Wallet at={1.2} />
-          </g>
-          <g transform="translate(1600 340) scale(.46)">
-            <Phone at={1.7} messages />
-          </g>
-          <Pen
-            at={2.4}
-            len={1.4}
-            w={4}
-            d="M430 250 C520 190 580 190 640 236 M900 240 C960 190 1000 190 1040 240 M1350 260 C1410 200 1450 200 1500 240"
-          />
-        </svg>
-        <Head className="is-bottom">كان بيعمل كل ده من أول ما صحي</Head>
-      </>
-    );
-  return (
-    <div className="pz-thanks">
-      <h1>شكرًا</h1>
-      <p dir="ltr">404 Salary Not Found</p>
-    </div>
-  );
-}
-
-const BACKUP: Array<{ t: string; rows: Array<[string, string]> }> = [
-  {
-    t: 'إزاي بنقلّل احتمال إن HUB يسرّب الحل؟',
-    rows: [
-      ['درجة المساعدة', 'السيرفر بيحددها، والموديل مايقدرش يغيرها'],
-      ['فلتر الكود', 'بنفلتر أي كود شبه الحل'],
-      ['مراجعة الرد', 'في دروس الكود، الرد بيتراجع قبل ما يوصل'],
-    ],
-  },
-  {
-    t: 'نتايج الموديل كاملة',
-    rows: [
-      ['على 150 سؤال جديد', 'من 48 لـ102 رد سليم (32% لـ68%)'],
-      ['من غير 27 سؤال قريبين في الصياغة', '63%'],
-      ['البيانات', '600 للتدريب و100 للـvalidation'],
-      ['شرح المفاهيم', 'من 18 لـ17 من 36: ماتحسنش'],
-      ['الحكم', 'موديل تاني، ومش عارف مين كتب الرد. واتفق مع بشر في 84 من 90'],
-    ],
-  },
-  {
-    t: 'لو كبرنا؟',
-    rows: [
-      ['اللعبة', 'بتشتغل على جهاز المستخدم'],
-      ['HUB', 'حوالي 1.7 دولار لكل 1000 سؤال في قياسنا'],
-      ['خصوصية', 'سياق الحوار للجلسة بس، والذاكرة الطويلة ملخص تعلّم'],
-      ['من غير نت', 'بعد تحميل اللعبة، التشغيل والتصحيح محليين'],
-    ],
-  },
-];
-
 function Backup({ step }: P) {
+  if (step === 3) return <Stack />;
   const b = BACKUP[step];
   return (
     <div className="pz-full">
@@ -718,39 +396,28 @@ function Backup({ step }: P) {
   );
 }
 
-/** Scenes that keep their state while the presenter steps through them. */
-export function Scene({ scene, step }: { scene: SceneId; step: number }) {
+/** Slides that are not the game's own screen: titles over the city, drawings and the last word. */
+export function Scene({ scene, step, visit }: { scene: SceneId; step: number; visit: number }) {
+  const key = `${step}-${visit}`;
   switch (scene) {
     case 'entrance':
       return <Entrance />;
     case 'idea':
-      return <Idea key={step} step={step} />;
-    case 'cart':
-      return <CartScene step={step} />;
-    case 'levels':
-      return <Levels step={step} />;
-    case 'offer':
-      return <FullClip id="level-offer" title="المستوى بيتطوّر معاك" sub="واللي قبله يفضل مفتوح" />;
-    case 'evolve':
-      return <Evolve step={step} />;
-    case 'same':
-      return <Same step={step} />;
-    case 'hub':
-      return <HubScene key={step} step={step} />;
+      return <Idea key={key} step={step} />;
+    case 'ask':
+      return <Ask key={key} />;
+    case 'rungs':
+      return <Rungs key={key} />;
     case 'chapters':
-      return <Chapters key={step} step={step} />;
+      return <Chapters key={key} />;
     case 'city':
-      return <City key={step} step={step} />;
-    case 'journey':
-      return <Journey step={step} />;
+      return <City key={key} step={step} />;
     case 'inside':
-      return <Inside step={step} />;
+      return <Inside step={step} visit={visit} />;
     case 'closing':
-      return <Closing key={step} step={step} />;
-    case 'transfer':
-      return <Transfer step={step} />;
+      return <Closing key={key} step={step} />;
     case 'backup':
-      return step === 3 ? <Stack /> : <Backup key={step} step={step} />;
+      return <Backup key={key} step={step} />;
     default:
       return null;
   }

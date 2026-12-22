@@ -6,6 +6,7 @@ import { useDeck } from './deck';
 import { firstOf, Overview, Pointer, Road, STOPS, Tools } from './Nav';
 import { Paper } from './paper/Paper';
 import { Preload } from './scenes/Clip';
+import { clipsOf, Frame } from './scenes/Frame';
 import { Scene } from './scenes/Scenes';
 import { Stage } from './stage/Stage';
 import { StageGuard } from './stage/StageGuard';
@@ -193,14 +194,15 @@ export function Presentation({ world }: { world: GameWorld }) {
               dir="rtl"
               key={beat.scene + (beat.scene === 'entrance' ? visit : '')}
             >
-              <Scene scene={beat.scene} step={beat.step} />
+              <Scene scene={beat.scene} step={beat.step} visit={visit} />
             </div>
           )}
+          {!onPaper && <Frame index={index} visit={visit} />}
           {!onPaper && beat.scene !== 'entrance' && <Road index={index} />}
           {overview && <Overview index={index} />}
         </div>
       </div>
-      <Preload ids={[1, 2].flatMap((n) => BEATS[index + n]?.clips ?? [])} />
+      <Preload ids={[1, 2].flatMap((n) => clipsOf(BEATS[index + n]))} />
       {!live && <Tools act={act} />}
       {!live && <Pointer />}
       {live && (

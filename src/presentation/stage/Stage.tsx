@@ -27,7 +27,7 @@ import { useDeck } from '../deck';
 import { cartDelivered, cartOf, ground, stage } from './director';
 import { InkPass } from './InkPass';
 import { Metropolis } from './Metropolis';
-import { Flows, GHOST_SITES, Ghosts, Packet, Pins } from './Marks';
+import { Flows, GHOST_SITES, Ghosts, Pins, Spread } from './Marks';
 import { Sign } from './Sign';
 import { StageCamera } from './StageCamera';
 
@@ -274,7 +274,16 @@ function Ready() {
   const frames = useRef(0);
   useFrame(({ gl, scene, camera }) => {
     frames.current += 1;
-    if (frames.current === 2) gl.compile(scene, camera);
+    if (frames.current === 2) {
+      // The ink look draws into a texture, which needs its own version of every shader. Without this the
+      // first blueprint slide stops for seconds in the middle of the talk.
+      const ink = new THREE.WebGLRenderTarget(4, 4);
+      gl.setRenderTarget(ink);
+      gl.compile(scene, camera);
+      gl.setRenderTarget(null);
+      gl.compile(scene, camera);
+      ink.dispose();
+    }
     if (frames.current === 8) useDeck.setState({ ready: true });
   });
   return null;
@@ -358,7 +367,7 @@ export function Stage({ world }: { world: GameWorld }) {
         <Flows />
         <Pins />
         <Ghosts />
-        <Packet />
+        <Spread />
         <Ready />
       </Suspense>
     </Canvas>

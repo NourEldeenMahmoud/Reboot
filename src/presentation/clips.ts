@@ -1,46 +1,35 @@
 /** Real gameplay recordings in public/presentation/videos/<id>.mp4, each with a still <id>.jpg. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 export interface ClipInfo {
   /** The box that matters, in 1920×1080 pixels: the view moves in on it. */
-  focus?: { x: number; y: number; w: number; h: number };
+  focus?: Box;
   /** Second at which it moves in. */
   focusAt?: number;
+  /** Corner of the small "where are we" picture, when the usual one would hide something. */
+  mini?: 'left' | 'right' | 'top';
   /** How much a boring stretch was sped up. Shown on the slide. */
   speed?: number;
   /** The save was prepared for the recording, not earned by a real learner. */
   demo?: boolean;
+  /** Played with its sound. */
+  sound?: boolean;
+  /** Not recorded yet: the slide shows its drawing instead. Delete the flag when the file is there. */
+  missing?: boolean;
 }
 
-export type ClipId =
-  | 'hub-ask-kid'
-  | 'hub-ask-adult'
-  | 'concept-card'
-  | 'hub-levels'
-  | 'hub-proactive'
-  | 'docs-library'
-  | 'level-offer'
-  | 'ch1-puzzle'
-  | 'ch2-runaway'
-  | 'ch3-cards-run'
-  | 'ch4-building-code'
-  | 'ch5-predict'
-  | 'ch6-list'
-  | 'ch7-error'
-  | 'ch8-radio'
-  | 'ch9-nadia'
-  | 'ruth-ask'
-  | 'ruth-solve'
-  | 'ruth-result'
-  | 'journey-parent'
-  | 'journey-adult'
-  | 'journey-city';
-
-export const CLIPS: Record<ClipId, ClipInfo> = {
-  'hub-ask-kid': { focus: { x: 1355, y: 362, w: 545, h: 156 }, focusAt: 4 },
-  'hub-ask-adult': { focus: { x: 1355, y: 480, w: 545, h: 301 }, focusAt: 4 },
-  'concept-card': { focus: { x: 600, y: 118, w: 718, h: 845 } },
-  'hub-levels': {},
-  'hub-proactive': { focus: { x: 1440, y: 810, w: 480, h: 270 }, focusAt: 13 },
-  'docs-library': { focus: { x: 456, y: 88, w: 1012, h: 920 }, focusAt: 1 },
+const RAW = {
+  'if-problem': { speed: 1.4, focus: { x: 740, y: 330, w: 1170, h: 658 }, focusAt: 10.2 },
+  'docs-if': { focus: { x: 716, y: 232, w: 760, h: 428 }, focusAt: 2.4 },
+  'if-hub-kid': { focus: { x: 1296, y: 380, w: 620, h: 349 }, focusAt: 5.9 },
+  'if-hub-adult': { focus: { x: 1310, y: 456, w: 590, h: 332 }, focusAt: 5.9 },
+  'hub-proactive-if': { speed: 3, focus: { x: 1290, y: 690, w: 620, h: 349 }, focusAt: 12.9, mini: 'top' },
+  'if-fix': { speed: 1.6, focus: { x: 740, y: 330, w: 1170, h: 658 }, focusAt: 1.4 },
+  'if-code-adult': { speed: 2, focus: { x: 740, y: 330, w: 1170, h: 658 }, focusAt: 1.4 },
   'level-offer': { demo: true, focus: { x: 1040, y: 88, w: 880, h: 495 }, focusAt: 1 },
   'ch1-puzzle': { focus: { x: 470, y: 265, w: 980, h: 551 }, focusAt: 1 },
   'ch2-runaway': { focus: { x: 840, y: 90, w: 1080, h: 608 }, focusAt: 1.2 },
@@ -51,10 +40,21 @@ export const CLIPS: Record<ClipId, ClipInfo> = {
   'ch7-error': { focus: { x: 840, y: 175, w: 1080, h: 608 }, focusAt: 1.2 },
   'ch8-radio': { focus: { x: 470, y: 285, w: 980, h: 551 }, focusAt: 1 },
   'ch9-nadia': { focus: { x: 840, y: 90, w: 1080, h: 608 }, focusAt: 1.2 },
-  'ruth-ask': { focus: { x: 1220, y: 88, w: 700, h: 394 }, focusAt: 1.5 },
-  'ruth-solve': { focus: { x: 800, y: 330, w: 1120, h: 630 }, focusAt: 6.5 },
-  'ruth-result': { focus: { x: 700, y: 85, w: 1220, h: 686 }, focusAt: 0.8 },
-  'journey-parent': { demo: true, focus: { x: 354, y: 88, w: 1214, h: 683 }, focusAt: 3 },
+  'build-place': {},
+  'settlers-talk': { focus: { x: 330, y: 230, w: 800, h: 450 }, focusAt: 0.5, mini: 'right' },
+  'ruth-ask': { focus: { x: 1495, y: 86, w: 417, h: 204 } },
+  'ruth-ask-adult': { focus: { x: 1495, y: 86, w: 417, h: 204 } },
+  'ruth-solve': { focus: { x: 880, y: 440, w: 1030, h: 579 }, focusAt: 9.3 },
+  'ruth-result': { focus: { x: 560, y: 200, w: 1280, h: 720 }, focusAt: 1.2, mini: 'right' },
+  'rover-drive': {},
+  'generator-puzzle': { focus: { x: 583, y: 198, w: 754, h: 675 } },
   'journey-adult': { demo: true, focus: { x: 354, y: 88, w: 1214, h: 683 }, focusAt: 3 },
+  'journey-help': { demo: true, focus: { x: 960, y: 520, w: 610, h: 343 }, focusAt: 3 },
+  'journey-parent': { demo: true, focus: { x: 354, y: 88, w: 1214, h: 683 }, focusAt: 3 },
   'journey-city': { demo: true, focus: { x: 520, y: 80, w: 880, h: 495 }, focusAt: 5.5 },
-};
+  'hub-voice': { missing: true, sound: true },
+  'hub-shows': { missing: true },
+} satisfies Record<string, ClipInfo>;
+
+export type ClipId = keyof typeof RAW;
+export const CLIPS: Record<ClipId, ClipInfo> = RAW;

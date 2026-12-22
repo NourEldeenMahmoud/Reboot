@@ -72,8 +72,9 @@ export const stage = {
   pinsGoal: 0,
   pinFocus: 0,
   ghosts: 0,
+  /** When the "what comes next" slide started, for the carts and the signal in it. */
+  nextAt: 0,
   ghostsGoal: 0,
-  packet: -1,
   /** 0..1: how much of the grown-up city around the first camp is built. */
   metro: 0,
   metroGoal: 0,

@@ -49,53 +49,44 @@ export const CHAPTER_PINS: ChapterPin[] = [
   },
 ];
 
-export const ONE_TRIP = `go to scrap pile
-pick up materials
-go to hub
-drop all`;
-
-export const LONG_WAY = Array.from({ length: 4 }, () => ONE_TRIP).join('\n');
-
-export const LOOP = `repeat 4 times:
+/** What Amr has at the start: it works, until the Hub fills up. */
+export const LOOP = `repeat 3 times:
     go to scrap pile
     pick up materials
     go to hub
     drop all`;
 
-/** Amr's first try: one trip short of the 16 the Hub needs. */
-export const THREE_TRIPS = LOOP.replace('4 times', '3 times');
+export const LOOP_FOREVER = LOOP.replace('3 times', 'forever');
 
-/** The job in the last minute: the Hub needs 20. */
-export const FIVE_TRIPS = LOOP.replace('4 times', '5 times');
-
-export const WHILE = `while hub is not full:
+/** His fix: ask first. */
+export const IF_WAIT = `repeat 3 times:
     go to scrap pile
     pick up materials
     go to hub
+    if hub is full:
+        wait 2 seconds
+    else:
+        drop all`;
+
+/** The better answer: do not wait, use the other store. */
+export const IF_WAREHOUSE = `repeat 3 times:
+    go to scrap pile
+    pick up materials
+    if hub is full:
+        go to warehouse
+    else:
+        go to hub
     drop all`;
 
-export const FUNCTION = `function haul(source, dest):
-    go to source
+/** One trip, any place: like the tea, where only the sugar changes. */
+export const FUNCTION = `function make_trip(place):
+    go to scrap pile
     pick up materials
-    go to dest
+    go to place
     drop all
 
-haul("scrap pile", "hub")
-haul("north scrap pile", "warehouse")`;
-
-/** One full trip with a choice in it: the cart on stage really makes it. */
-export const IF_CART_TRIP = `go to scrap pile
-pick up materials
-if hub is full:
-    go to warehouse
-else:
-    go to hub
-drop all`;
-
-export const IF_LAMP = `if is_night:
-    turn on
-else:
-    turn off`;
+make_trip("hub")
+make_trip("warehouse")`;
 
 export const AMBIENT = `repeat forever:
     go to scrap pile
@@ -104,10 +95,12 @@ export const AMBIENT = `repeat forever:
     drop all
     wait 2 seconds`;
 
+/** Our own example of a correct but heavy answer, shown as an example and never as a recording. */
 export const AI_DEFINITION =
-  'الـparameter هو متغير يُعرَّف في توقيع الدالة، ويستقبل قيمة الـargument الممرَّرة وقت الاستدعاء، ويكون نطاقه محليًا داخل جسم الدالة...';
+  'الـfunction كتلة كود مُغلَّفة قابلة لإعادة الاستخدام. الـparameter متغير يُعرَّف في توقيعها، ويستقبل قيمة الـargument الممرَّرة وقت الـfunction call، ونطاقه محلي داخل جسمها...';
 
-export const AI_CODE = `def greet(name):
-    return f"Hello {name}"
+export const AI_CODE = `def make_tea(sugar):
+    add(sugar)
+    return "tea"
 
-print(greet("Sara"))`;
+make_tea(2)`;
