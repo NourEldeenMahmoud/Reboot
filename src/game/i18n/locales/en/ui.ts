@@ -747,7 +747,7 @@ export const enUi: TranslationDict = {
   'term.step': 'Step',
   'term.stopTitle': 'Stop this machine',
   'term.stop': 'Stop',
-  'term.err.full': 'Why: The Hub’s storage is full. Fix: Add "if hub is not full:" before "drop all", or build a Warehouse.',
+  'term.err.full': 'Why: The Hub’s storage is full, so there was no room to drop. Make Cart-1 check for room first, or build a Warehouse.',
   'term.err.empty':
     'Why: Cart-1 tried to unload or pick up when nothing was there. Fix: Check the order (go to scrap pile → pick up → go to hub → drop all).',
   'term.err.place':
