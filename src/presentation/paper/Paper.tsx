@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_CODE, AI_DEFINITION } from '../content';
-import { Bag, Ink, Kid, Moon, Pen, Phone, Question, Sun, Tick, Tint, Wallet, Window } from './Doodles';
+import { Ink, Kid, Moon, Names, Pen, Phone, Question, Sun, Tick, Wallet, Window } from './Doodles';
 
 /** Redraws the pen wobble a few times a second, as if every frame were drawn again by hand. */
 function Boil() {
@@ -46,7 +46,6 @@ function Line({
   );
 }
 
-const SUBJECTS = ['عربي', 'حساب', 'علوم', 'رسم'];
 const NAMES = ['أحمد', 'سارة', 'محمود', 'تيتة', 'كريم'];
 
 /** The sky in the margin: the sun crosses the top of the page as the day goes by. */
@@ -60,68 +59,51 @@ function DaySky({ step }: { step: number }) {
   );
 }
 
+/** The 60 waits long enough for someone in the room to say it first. */
 function Coins() {
-  const [n, setN] = useState(0);
+  const [more, setMore] = useState(false);
   useEffect(() => {
-    const ids = [1700, 3300].map((ms, i) => window.setTimeout(() => setN(i + 1), ms));
-    return () => ids.forEach(window.clearTimeout);
+    const id = window.setTimeout(() => setMore(true), 4500);
+    return () => window.clearTimeout(id);
   }, []);
   return (
     <>
       <Ink x={600} y={772} size={150} at={1}>
-        {['50', '60', '55'][n]}
+        {more ? '60' : '50'}
       </Ink>
-      {n > 0 && (
-        <Ink
-          key={n}
-          x={n === 1 ? 920 : 320}
-          y={430}
-          size={80}
-          color={n === 1 ? 'var(--green)' : 'var(--red)'}
-        >
-          {n === 1 ? '10+' : '5−'}
-        </Ink>
-      )}
-      {n > 0 && (
-        <g key={`a${n}`}>
-          {n === 1 ? (
-            <Pen
-              len={0.5}
-              w={6}
-              color="var(--green)"
-              d="M900 450 C860 500 800 500 770 540 M770 540 l8 -34 M770 540 l36 -8"
-            />
-          ) : (
-            <Pen
-              len={0.5}
-              w={6}
-              color="var(--red)"
-              d="M470 540 C430 500 390 500 350 456 M350 456 l6 36 M350 456 l36 8"
-            />
-          )}
-        </g>
-      )}
+      <Ink x={920} y={430} size={80} at={2} color="var(--green)">
+        10+
+      </Ink>
+      <Pen
+        at={2.3}
+        len={0.5}
+        w={6}
+        color="var(--green)"
+        d="M900 450 C860 500 800 500 770 540 M770 540 l8 -34 M770 540 l36 -8"
+      />
     </>
   );
 }
 
+/** One message per name, in step with the ticks on the list. */
+const SEND = { first: 1.6, gap: 1.3 };
+
 function EidChat() {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const id = window.setInterval(() => setN((v) => v + 1), 1500);
-    return () => window.clearInterval(id);
+    const ids = NAMES.map((_, i) => window.setTimeout(() => setN(i + 1), (SEND.first + i * SEND.gap) * 1000));
+    return () => ids.forEach(window.clearTimeout);
   }, []);
   return (
-    <foreignObject x={440} y={250} width={380} height={640}>
+    <foreignObject x={500} y={250} width={380} height={640}>
       <div className="eid-chat">
-        {Array.from({ length: Math.min(4, n) }, (_, i) => {
-          const k = Math.max(0, n - 4) + i;
-          return (
-            <div key={k} className="eid-msg">
-              كل سنة وانت طيب يا <b>{NAMES[k % NAMES.length]}</b>
+        {NAMES.slice(0, n)
+          .slice(-4)
+          .map((name) => (
+            <div key={name} className="eid-msg">
+              كل سنة وانت طيب يا <b>{name}</b>
             </div>
-          );
-        })}
+          ))}
       </div>
     </foreignObject>
   );
@@ -152,36 +134,6 @@ export function DayScene({ step }: { step: number }) {
             />
           </g>
         )}
-        {step === 2 && (
-          <g key="2">
-            <g transform="translate(420 520) scale(1.2)">
-              <Bag at={0.2} />
-            </g>
-            <Pen at={0.5} w={5} d="M790 380 H1110 V850 H790 Z" />
-            <Ink x={950} y={446} size={46} at={0.8}>
-              جدول بكرة
-            </Ink>
-            <Pen at={0.9} w={3} d="M790 474 H1110" />
-            {SUBJECTS.map((s, i) => (
-              <g key={s}>
-                <Ink x={1060} y={552 + i * 84} size={50} at={0.9 + i * 0.12} anchor="start">
-                  {s}
-                </Ink>
-                <g transform={`translate(840 ${536 + i * 84}) scale(.62)`}>
-                  <Tick at={1.9 + i * 0.75} />
-                </g>
-                <g className="book" style={{ animationDelay: `${1.5 + i * 0.75}s` }}>
-                  <path
-                    d="M0 0 h112 v36 h-112 z M0 8 h112"
-                    stroke="var(--pen)"
-                    strokeWidth="5"
-                    fill={['var(--tint-8)', 'var(--tint-9)', 'var(--tint-10)', 'var(--tint-11)'][i]}
-                  />
-                </g>
-              </g>
-            ))}
-          </g>
-        )}
         {step === 3 && (
           <g key="3">
             <g transform="translate(620 560) scale(1.15)">
@@ -192,17 +144,20 @@ export function DayScene({ step }: { step: number }) {
         )}
         {step === 4 && (
           <g key="4">
-            <g transform="translate(630 570) scale(1.06)">
+            <g transform="translate(250 560)">
+              <Names list={NAMES} at={0.2} first={SEND.first} gap={SEND.gap} />
+            </g>
+            <g transform="translate(690 570) scale(1.06)">
               <Phone at={0.1} />
             </g>
-            <Ink x={630} y={292} size={40} at={0.8}>
+            <Ink x={690} y={292} size={40} at={0.8}>
               عيد سعيد
             </Ink>
             <EidChat />
-            <g transform="translate(1010 640) scale(.98)">
+            <g transform="translate(1040 660) scale(.92)">
               <Kid at={0.5} tall={1.12} glasses />
             </g>
-            <Ink x={1110} y={440} size={52} at={1.5} rotate={-6}>
+            <Ink x={1130} y={450} size={52} at={1.5} rotate={-6}>
               أنا
             </Ink>
           </g>
@@ -212,11 +167,11 @@ export function DayScene({ step }: { step: number }) {
             <g transform="translate(300 350) scale(.62)">
               <Kid jacket jacketAt={0.3} />
             </g>
-            <g transform="translate(720 360) scale(.62)">
-              <Bag at={0.3} />
+            <g transform="translate(760 400) scale(.66)">
+              <Wallet at={0.3} />
             </g>
-            <g transform="translate(320 760) scale(.6)">
-              <Wallet at={0.6} />
+            <g transform="translate(320 790) scale(.56)">
+              <Names list={NAMES} at={0.6} first={0.9} gap={0.1} />
             </g>
             <g transform="translate(730 800) scale(.42)">
               <Phone at={0.8} />
@@ -242,9 +197,8 @@ export function DayScene({ step }: { step: number }) {
           </Line>
         </div>
       )}
-      {step === 1 && <Line>الجو سقعة، فلبس الجاكيت</Line>}
-      {step === 2 && <Line>بيحضّر الشنطة، كتاب كتاب</Line>}
-      {step === 3 && <Line>يزوّد فلوس، ويسحب فلوس</Line>}
+      {step === 1 && <Line>الدنيا برد، فلبس الجاكيت</Line>}
+      {step === 3 && <Line>معاه 50، وزوّد 10. بقى معاه كام؟</Line>}
       {step === 4 && <Line>رسالة واحدة، والاسم بس بيتغير</Line>}
       {step === 5 && <Line className="is-title">يوم عادي جدًا.</Line>}
     </>
@@ -288,7 +242,12 @@ function Typed({ text, at = 0, speed = 24 }: { text: string; at?: number; speed?
 /** The same day, matched to the lesson: word on one side, the moment it came from on the other. */
 const MATCH = [
   { word: 'if', at: 0.2, art: <Kid jacket jacketAt={0.4} />, t: 'scale(.36) translate(0 -80)' },
-  { word: 'list · loop', at: 1.1, art: <Bag at={1.2} />, t: 'scale(.42) translate(0 -160)' },
+  {
+    word: 'list · loop',
+    at: 1.1,
+    art: <Names list={NAMES} at={1.2} first={1.5} gap={0.12} />,
+    t: 'scale(.34) translate(0 -20)',
+  },
   { word: 'variable', at: 2, art: <Wallet at={2.1} />, t: 'scale(.4) translate(0 -140)' },
   { word: 'function(parameter)', at: 2.9, art: <Phone at={3} messages />, t: 'scale(.24) translate(0 0)' },
 ];
@@ -336,7 +295,7 @@ export function ProblemScene({ step }: { step: number }) {
               d="M560 560 C620 640 760 640 838 566 M838 566 l-34 2 M838 566 l-8 34"
             />
             <Ink x={690} y={712} size={56} at={1.4}>
-              إيه ده؟ وبيروح فين؟
+              الاسم ده بيتغيّر فين؟
             </Ink>
           </svg>
         </>
@@ -388,7 +347,7 @@ export function ProblemScene({ step }: { step: number }) {
               كل سنة وانت طيب يا <mark>أحمد</mark>
             </div>
             <pre className="printed" dir="ltr">
-              eid_message(<mark>"أحمد"</mark>)
+              greet(<mark>"أحمد"</mark>)
             </pre>
           </div>
           <svg className="drawing" viewBox="0 0 1920 1080">
@@ -426,7 +385,6 @@ export function ProblemScene({ step }: { step: number }) {
                 />
               </g>
             ))}
-            <Tint d="" color="none" />
           </svg>
           <ul className="match" dir="ltr">
             {MATCH.map((m) => (
@@ -442,7 +400,7 @@ export function ProblemScene({ step }: { step: number }) {
       )}
       {step === 6 && (
         <div className="need" dir="rtl">
-          <Line at={0.2}>محتاجين حاجة تبدأ من الواقع،</Line>
+          <Line at={0.2}>طب لو اتعلّمنا من حاجة بنعملها؟</Line>
           <Line at={1.4}>
             وAI <mark>يعلّمك</mark>، بدل ما يحل مكانك.
           </Line>

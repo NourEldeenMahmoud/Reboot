@@ -31,5 +31,6 @@ export const useDeck = create<DeckState>()(() => ({
   overview: false,
   fit: { k: 1, x: 0, y: 0 },
   sound: true,
-  startedAt: null,
+  startedAt:
+    typeof window === 'undefined' ? null : Number(sessionStorage.getItem('reboot-deck-clock')) || null,
 }));

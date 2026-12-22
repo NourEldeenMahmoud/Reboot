@@ -74,7 +74,14 @@ export const stage = {
   ghosts: 0,
   ghostsGoal: 0,
   packet: -1,
+  /** 0..1: how much of the grown-up city around the first camp is built. */
+  metro: 0,
+  metroGoal: 0,
+  metroSpeed: 0.32,
   farmLamp: false,
+  /** Buildings between the camera and the cart turn to glass, so the cart is never hidden. */
+  clear: false,
+  eye: new THREE.Vector3(),
   /** Projected screen positions of tracked subjects, for DOM labels. */
   track: new Map<string, { x: number; y: number; on: boolean }>(),
   /** Trips counted for the running demo program. */

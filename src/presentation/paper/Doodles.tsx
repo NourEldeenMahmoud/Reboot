@@ -182,18 +182,33 @@ export function Window({ at = 0 }: { at?: number }) {
   );
 }
 
-export function Bag({ at = 0 }: { at?: number }) {
+/** The Eid list: a column of names, ticked one by one. */
+export function Names({
+  list,
+  at = 0,
+  first = 1,
+  gap = 0.5,
+}: {
+  list: string[];
+  at?: number;
+  first?: number;
+  gap?: number;
+}) {
   return (
     <g>
-      <Tint
-        at={at + 0.9}
-        color="var(--tint-5)"
-        d="M-150 330 C-172 160 -150 40 -96 24 H96 C150 40 172 160 150 330 Z"
-      />
-      <Pen at={at} len={1} w={6} d="M-150 330 C-172 160 -150 40 -96 24 H96 C150 40 172 160 150 330 Z" />
-      <Pen at={at + 0.5} w={6} d="M-44 24 C-48 -34 48 -34 44 24" />
-      <Pen at={at + 0.7} d="M-112 206 H112 V318 H-112 Z M-112 236 H112" />
-      <Pen at={at + 0.9} len={0.3} d="M-14 236 v26 h28 v-26" />
+      <Tint at={at + 0.2} d="M-150 -270 H150 V270 H-150 Z" color="var(--sheet, #fff)" opacity={1} />
+      <Pen at={at} w={5} d="M-150 -270 H150 V270 H-150 Z" />
+      {list.map((n, i) => (
+        <g key={n} transform={`translate(0 ${-200 + i * 100})`}>
+          <Ink x={124} y={18} size={48} at={at + 0.2 + i * 0.1} anchor="start">
+            {n}
+          </Ink>
+          <Pen at={at + 0.3} w={3} d="M-130 46 H130" />
+          <g transform="translate(-96 0) scale(.52)">
+            <Tick at={first + i * gap} />
+          </g>
+        </g>
+      ))}
     </g>
   );
 }

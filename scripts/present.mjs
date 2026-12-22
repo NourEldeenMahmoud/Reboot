@@ -3,7 +3,7 @@
  * The browser keeps its own profile, so nothing touches the player's saves in the normal browser.
  */
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -14,11 +14,14 @@ const up = () =>
     .then((r) => r.ok)
     .catch(() => false);
 
+// HUB answers live through the hosted server, the same one the published game uses.
+const hub = /^VITE_ASSISTANT_WS_URL=(.+)$/m.exec(readFileSync('.env.game', 'utf8'))?.[1]?.trim();
+
 if (!(await up())) {
   spawn(
     process.execPath,
     ['node_modules/vite/bin/vite.js', '--configLoader', 'native', '--port', String(PORT), '--strictPort'],
-    { stdio: 'inherit' },
+    { stdio: 'inherit', env: { VITE_ASSISTANT_WS_URL: hub, ...process.env } },
   );
   for (let i = 0; i < 100 && !(await up()); i++) await wait(200);
 }
@@ -31,6 +34,9 @@ const browser = [
 ].find((p) => existsSync(p));
 
 if (browser) {
+  // Temporary files go beside the project: a full system drive makes the browser lose 3D.
+  const temp = resolve('.kiln/tmp/present-temp');
+  mkdirSync(temp, { recursive: true });
   spawn(
     browser,
     [
@@ -44,6 +50,6 @@ if (browser) {
       '--disable-domain-blocking-for-3d-apis',
       `--app=${URL}`,
     ],
-    { detached: true, stdio: 'ignore' },
+    { detached: true, stdio: 'ignore', env: { ...process.env, TEMP: temp, TMP: temp } },
   ).unref();
 } else console.log(`Open ${URL} in Chrome.`);

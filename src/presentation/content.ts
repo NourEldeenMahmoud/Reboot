@@ -16,7 +16,7 @@ export const CHAPTER_PINS: ChapterPin[] = [
     z: -17,
     title: 'صحّي المعسكر',
     concept: 'binary · logic gates',
-    extra: 'ألغاز تشغيل المركز والمولد',
+    extra: 'ألغاز التشغيل',
   },
   { n: 2, x: -46, z: 12, title: 'صلّح العربية', concept: 'sequence', extra: 'عربية مش بتقف' },
   {
@@ -33,8 +33,8 @@ export const CHAPTER_PINS: ChapterPin[] = [
     x: -27,
     z: 32,
     title: 'المباني والـfunctions',
-    concept: 'function · parameter · return',
-    extra: 'سجلات، وتوقّع قبل التشغيل',
+    concept: 'function · parameter',
+    extra: 'أمر واحد، لأي مكان',
   },
   { n: 6, x: 40, z: 13, title: 'شبكة الإمداد', concept: 'list · for each', extra: 'عربية واحدة لكذا مكان' },
   { n: 7, x: 48, z: 36, title: 'ماتقفش', concept: 'try / on error', extra: 'خطة بديلة لو حصلت مشكلة' },
@@ -62,6 +62,12 @@ export const LOOP = `repeat 4 times:
     go to hub
     drop all`;
 
+/** Amr's first try: one trip short of the 16 the Hub needs. */
+export const THREE_TRIPS = LOOP.replace('4 times', '3 times');
+
+/** The job in the last minute: the Hub needs 20. */
+export const FIVE_TRIPS = LOOP.replace('4 times', '5 times');
+
 export const WHILE = `while hub is not full:
     go to scrap pile
     pick up materials
@@ -77,12 +83,7 @@ export const FUNCTION = `function haul(source, dest):
 haul("scrap pile", "hub")
 haul("north scrap pile", "warehouse")`;
 
-export const IF_CART = `go to hub
-if hub is full:
-    go to warehouse
-drop all`;
-
-/** The same rule as one full trip, so the cart on stage really makes the choice. */
+/** One full trip with a choice in it: the cart on stage really makes it. */
 export const IF_CART_TRIP = `go to scrap pile
 pick up materials
 if hub is full:
@@ -102,17 +103,6 @@ export const AMBIENT = `repeat forever:
     go to hub
     drop all
     wait 2 seconds`;
-
-/**
- * HUB's lines in the scripted version of the demo. They follow the server's hint ladder, but they are
- * drafts: replace them with replies recorded from the real HUB before the final.
- */
-export const HUB_REPLIES = {
-  ask: 'العربية وقفت ليه؟ اديني الحل.',
-  kid: 'العربية عملت 3 رحلات وخلصت أوامرها. المركز وصله 12، وهو محتاج 16. فاضل كام؟',
-  adult: 'الـloop خلصت بعد 3 لفات، يعني 12 من 16. راجع عدد اللفات قصاد الحمولة: 4 في الرحلة.',
-  proactive: 'شغّلت نفس الكود مرتين ووقف عند نفس الرقم. تحب نبص على السطر ده سوا؟',
-};
 
 export const AI_DEFINITION =
   'الـparameter هو متغير يُعرَّف في توقيع الدالة، ويستقبل قيمة الـargument الممرَّرة وقت الاستدعاء، ويكون نطاقه محليًا داخل جسم الدالة...';
