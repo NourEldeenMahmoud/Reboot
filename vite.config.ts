@@ -84,7 +84,11 @@ export default defineConfig(({ mode }) => {
     : {
         chunkSizeWarningLimit: 900,
         rollupOptions: {
-          input: { main: resolve('index.html'), game: resolve('game.html') },
+          input: {
+            main: resolve('index.html'),
+            game: resolve('game.html'),
+            presentation: resolve('presentation.html'),
+          },
           output: { manualChunks },
         },
       };

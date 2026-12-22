@@ -269,6 +269,34 @@ function FarmLight() {
   );
 }
 
+/** Slides whose cards cover most of the valley: it keeps moving there, at a lower rate nobody sees. */
+const COVERED = '.s-inside, .s-backup, .pz-full';
+const SLOW_FPS = 30;
+
+/** Asks for each frame: every display frame normally, fewer while cards cover the valley. */
+function Pace() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    let checked = -Infinity;
+    let covered = false;
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (t - checked > 250) {
+        checked = t;
+        covered = document.querySelector(COVERED) !== null;
+      }
+      if (covered && t - last < 1000 / SLOW_FPS - 2) return;
+      last = t;
+      invalidate();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [invalidate]);
+  return null;
+}
+
 /** Tells the deck once every model is in and its shaders are compiled. */
 function Ready() {
   const frames = useRef(0);
@@ -325,7 +353,7 @@ export function Stage({ world }: { world: GameWorld }) {
   const dpr = useMemo<[number, number]>(() => [1, quality === 'high' ? 1.25 : 1], [quality]);
   return (
     <Canvas
-      frameloop={running ? 'always' : 'never'}
+      frameloop={running ? 'demand' : 'never'}
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={dpr}
       gl={{
@@ -336,6 +364,7 @@ export function Stage({ world }: { world: GameWorld }) {
       }}
     >
       <Recover />
+      {running && <Pace />}
       <StageCamera focusRef={focusRef} />
       <StageDriver world={world} />
       <FilmSky />
