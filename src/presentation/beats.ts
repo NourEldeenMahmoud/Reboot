@@ -34,7 +34,8 @@ export type SceneId =
   | 'none';
 
 /** What fills the frame: one recording, a few next to each other, or the game's own editor over the live city. */
-export type Screen = { clip: ClipId } | { parts: Part[]; stack?: boolean } | { live: EditorProps };
+export type Screen =
+  { clip: ClipId } | { parts: Part[]; stack?: boolean; ask?: string } | { live: EditorProps };
 
 export interface Beat {
   scene: SceneId;
@@ -209,7 +210,9 @@ function idea(n: number): void {
   stage.settlers = n > 1;
   stage.farmLamp = n > 1;
   setHour(8 + n * 0.6);
-  cart('ambient', AMBIENT, 1, () => emptyHub(300));
+  // Beside HUB the cart drives up and stops, so there is something to notice and come over for.
+  if (n === 1) cart('stuck', 'go to hub', 1.6);
+  else cart('ambient', AMBIENT, 1, () => emptyHub(300));
   stage.carts = n > 1;
   if (n === 3) {
     stage.metroGoal = 1;
@@ -225,9 +228,9 @@ function idea(n: number): void {
     });
     return;
   }
-  const dist = [40, 34, 74][n];
+  const dist = [40, 42, 74][n];
   shot({
-    at: [n < 2 ? 0 : 6, 3, n < 2 ? 2 : 8],
+    at: [n < 2 ? 0 : 6, n === 1 ? 0 : 3, n < 2 ? 2 : 8],
     bearing: 70 - n * 5,
     pitch: 20 + n * 2.4,
     distance: dist,
@@ -597,17 +600,29 @@ export const BEATS: Beat[] = [
     scene: 'none',
     step: 4,
     part: PART.hub,
-    title: 'على قدّك',
-    sub: '«اكتبلي الكود كامل»، من طفل ومن مبرمج',
+    title: 'بيشرح لكل واحد بطريقته',
+    sub: 'طفل ومبرمج سألوا: يعني إيه if؟',
     place: 'b:hub',
     screen: {
-      stack: true,
+      ask: 'يعني إيه `if`؟',
       parts: [
-        { id: 'if-hub-kid', label: 'طفل', box: { x: 1318, y: 390, w: 580, h: 280 } },
-        { id: 'if-hub-adult', label: 'مبرمج', box: { x: 1330, y: 446, w: 560, h: 270 } },
+        {
+          id: 'if-explain-kid',
+          label: 'عمرو، طفل',
+          box: { x: 1331, y: 390, w: 566, h: 306 },
+          quote: 'لو الكوباية فاضية، صبّ فيها شاي',
+          gist: 'مثال من البيت',
+        },
+        {
+          id: 'if-explain-adult',
+          label: 'أحمد، مبرمج',
+          box: { x: 1331, y: 444, w: 566, h: 306 },
+          quote: 'بنستخدم أمر زي `if` عشان نخلي الماكينة تاخد قرار بنفسها',
+          gist: 'المثال، وربطه بالكود',
+        },
       ],
     },
-    ...say('5/على قدّك'),
+    ...say('5/بيشرح لكل واحد بطريقته'),
     live: 'hub',
     cue: () => backdrop(10.4),
   },

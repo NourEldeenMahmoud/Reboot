@@ -3,7 +3,7 @@ import { BEATS, type Beat } from '../beats';
 import { CLIPS, type ClipId } from '../clips';
 import { useDeck } from '../deck';
 import { stage } from '../stage/director';
-import { Clip, Group } from './Clip';
+import { Answers, Clip, Group } from './Clip';
 import { at, Follow, Head } from './kit';
 import { Jacket, RealEditor } from './RealEditor';
 
@@ -29,6 +29,7 @@ function tagOf(b: Beat): string {
 function Content({ beat }: { beat: Beat }): ReactNode {
   const s = beat.screen;
   if (!s) return null;
+  if ('parts' in s && s.ask) return <Answers ask={s.ask} parts={s.parts} />;
   if ('parts' in s) return <Group parts={s.parts} stack={s.stack} />;
   if ('clip' in s)
     return (

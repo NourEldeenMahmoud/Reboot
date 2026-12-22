@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { CLIPS } from '../clips';
 import { at, Card, Head, Hub } from './kit';
 
-export const RUNGS = ['يوضّح المطلوب', 'يشرح الفكرة', 'يسمّي الأمر', 'يقول مكانه'];
+export const RUNGS = ['يوضّح المطلوب', 'يشرح الفكرة', 'يقولك تستخدم إيه', 'يقول مكانه'];
 
 const ICON = {
   ask: 'M20 4 a8 8 0 0 1 8 8 v8 a8 8 0 0 1 -16 0 v-8 a8 8 0 0 1 8 -8 M6 19 a14 14 0 0 0 28 0 M20 33 v5',

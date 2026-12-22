@@ -27,6 +27,8 @@ const RAW = {
   'docs-if': { focus: { x: 716, y: 232, w: 760, h: 428 }, focusAt: 2.4 },
   'if-hub-kid': { focus: { x: 1296, y: 380, w: 620, h: 349 }, focusAt: 5.9 },
   'if-hub-adult': { focus: { x: 1310, y: 456, w: 590, h: 332 }, focusAt: 5.9 },
+  'if-explain-kid': { focus: { x: 1313, y: 341, w: 592, h: 333 }, focusAt: 8.7 },
+  'if-explain-adult': { focus: { x: 1305, y: 423, w: 608, h: 342 }, focusAt: 8.2 },
   'hub-proactive-if': { speed: 3, focus: { x: 1290, y: 690, w: 620, h: 349 }, focusAt: 12.9, mini: 'top' },
   'if-fix': { speed: 1.6, focus: { x: 740, y: 330, w: 1170, h: 658 }, focusAt: 1.4 },
   'if-code-adult': { speed: 2, focus: { x: 740, y: 330, w: 1170, h: 658 }, focusAt: 1.4 },

@@ -163,7 +163,7 @@ export function DayScene({ step }: { step: number }) {
       {step === 0 && <Line className="is-title">ده عمرو، أخويا الصغير</Line>}
       {step === 1 && <Line>الدنيا برد، فلبس الجاكيت</Line>}
       {step === 2 && <Line>معاه 50، وزاد 10</Line>}
-      {step === 3 && <Line at={MAKE.line}>نفس الخطوات، والسكر بس بيتغيّر</Line>}
+      {step === 3 && <Line at={MAKE.line}>نفس خطوات الشاي، والسكر بس بيتغيّر</Line>}
       {step === 4 && <Line className="is-title">يوم عادي جدًا.</Line>}
     </>
   );
@@ -384,7 +384,7 @@ export function ProblemScene({ step }: { step: number }) {
           <Line at={0.2}>
             طب ما نخلّي البرمجة هي <mark>اللعبة</mark>؟
           </Line>
-          <Line at={3}>وAI على مستواه، يعلّمه خطوة خطوة.</Line>
+          <Line at={3}>وAI Assistant عارف مستواه، وبيعلّمه خطوة بخطوة.</Line>
         </div>
       )}
     </>

@@ -100,6 +100,31 @@ export interface Part {
   id: ClipId;
   label: string;
   box?: Box;
+  /** The line of the recording to read, word for word. Backticks mark code. */
+  quote?: string;
+  /** What that line shows, in our own words. */
+  gist?: string;
+}
+
+const coded = (text: string) => text.split('`').map((t, i) => (i % 2 ? <code key={i}>{t}</code> : t));
+
+/** One question, the recorded answers next to each other, and the line that matters in each of them. */
+export function Answers({ ask, parts }: { ask: string; parts: Part[] }) {
+  return (
+    <div className="pz-answers">
+      <p className="pz-asked">{coded(ask)}</p>
+      {parts.map((p, i) => (
+        <figure key={p.id} style={at(0.4 + i * 0.3)}>
+          <figcaption>{p.label}</figcaption>
+          <Crop id={p.id} box={p.box} width={660} height={350} />
+          <blockquote style={at(5.8 + i * 2)}>
+            <p>«{coded(p.quote ?? '')}»</p>
+            <b>{p.gist}</b>
+          </blockquote>
+        </figure>
+      ))}
+    </div>
+  );
 }
 
 /** Two or three recordings inside the same frame: side by side, or stacked when they are wide. */

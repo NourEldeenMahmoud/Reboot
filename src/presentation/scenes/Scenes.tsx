@@ -7,8 +7,9 @@ import { Handout } from '../paper/Paper';
 import { cuts } from '../stage/Marks';
 import { stage } from '../stage/director';
 import { Clip } from './Clip';
+import { Guide } from './Guide';
 import { Inside, RUNGS } from './Inside';
-import { at, Card, Follow, Head, Hub } from './kit';
+import { at, Card, Follow, Head } from './kit';
 import { Jacket } from './RealEditor';
 
 interface P {
@@ -33,6 +34,7 @@ const IDEAS = [
 
 function Idea({ step }: P) {
   const i = IDEAS[step];
+  if (step === 1) return <Guide />;
   if (step === 3)
     return (
       <Head className="is-top" sub={i.s}>
@@ -41,7 +43,6 @@ function Idea({ step }: P) {
     );
   return (
     <div className="pz-side">
-      {step === 1 && <Hub size={330} mood="celebrate" />}
       <Head sub={i.s}>{i.t}</Head>
       {step === 2 && (
         <ul className="pz-people">
