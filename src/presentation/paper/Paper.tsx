@@ -217,13 +217,13 @@ const TEA = [
 
 /** The same day, matched to the course: word on one side, the moment it came from on the other. */
 const MATCH = [
-  { word: 'if', at: 0.2, art: <Kid jacket jacketAt={0.4} />, t: 'scale(.46) translate(0 -80)' },
-  { word: 'variable', at: 1.4, art: <Wallet at={1.5} />, t: 'scale(.5) translate(0 -140)' },
+  { words: ['if'], at: 0.2, art: <Kid jacket jacketAt={0.4} />, t: 'scale(.46) translate(0 -80)' },
+  { words: ['variable'], at: 1.4, art: <Wallet at={1.5} />, t: 'scale(.5) translate(0 -140)' },
   {
-    word: 'list · loop',
+    words: ['function', 'parameter · argument'],
     at: 2.6,
-    art: <Names list={ORDERS.map((o) => o.t)} at={2.7} first={3} gap={0.3} />,
-    t: 'scale(.5) translate(0 80)',
+    art: <Cup at={2.7} />,
+    t: 'scale(.8) translate(0 10)',
   },
 ];
 
@@ -345,7 +345,7 @@ export function ProblemScene({ step }: { step: number }) {
         <>
           <svg className="drawing" viewBox="0 0 1920 1080">
             {MATCH.map((m, i) => (
-              <g key={m.word} transform={`translate(330 ${270 + i * 270})`}>
+              <g key={m.at} transform={`translate(330 ${270 + i * 270})`}>
                 <g transform={m.t}>{m.art}</g>
                 <Pen
                   at={m.at + 0.5}
@@ -359,8 +359,12 @@ export function ProblemScene({ step }: { step: number }) {
           </svg>
           <ul className="match" dir="ltr">
             {MATCH.map((m) => (
-              <li key={m.word}>
-                <code style={{ ['--at' as string]: `${m.at + 0.8}s` }}>{m.word}</code>
+              <li key={m.at}>
+                {m.words.map((w, i) => (
+                  <code key={w} style={{ ['--at' as string]: `${m.at + 0.8 + i * 0.6}s` }}>
+                    {w}
+                  </code>
+                ))}
               </li>
             ))}
           </ul>

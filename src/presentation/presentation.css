@@ -469,7 +469,9 @@
 .match li {
   height: 270px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
 }
 .match code {
   font: 700 54px var(--mono);
