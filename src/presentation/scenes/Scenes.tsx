@@ -730,7 +730,7 @@ export function Scene({ scene, step }: { scene: SceneId; step: number }) {
     case 'levels':
       return <Levels step={step} />;
     case 'offer':
-      return <FullClip id="level-offer" title="إنت اللي بتختار" sub="اللعبة بتلاحظ إنك جاهز، وبتقترح" />;
+      return <FullClip id="level-offer" title="المستوى بيتطوّر معاك" sub="واللي قبله يفضل مفتوح" />;
     case 'evolve':
       return <Evolve step={step} />;
     case 'same':

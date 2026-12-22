@@ -41,7 +41,7 @@ export const CLIPS: Record<ClipId, ClipInfo> = {
   'hub-levels': {},
   'hub-proactive': { focus: { x: 1440, y: 810, w: 480, h: 270 }, focusAt: 13 },
   'docs-library': { focus: { x: 456, y: 88, w: 1012, h: 920 }, focusAt: 1 },
-  'level-offer': { focus: { x: 1191, y: 88, w: 714, h: 480 }, focusAt: 1 },
+  'level-offer': { demo: true, focus: { x: 1040, y: 88, w: 880, h: 495 }, focusAt: 1 },
   'ch1-puzzle': { focus: { x: 470, y: 265, w: 980, h: 551 }, focusAt: 1 },
   'ch2-runaway': { focus: { x: 840, y: 90, w: 1080, h: 608 }, focusAt: 1.2 },
   'ch3-cards-run': { speed: 2.78, focus: { x: 840, y: 90, w: 1080, h: 608 }, focusAt: 1.2 },
