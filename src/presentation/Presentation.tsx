@@ -77,19 +77,12 @@ function act(code: string): boolean {
     case 'KeyZ':
       toggleZoom();
       break;
-    case 'KeyB':
-      toggleBlack();
-      break;
     case 'KeyM':
       useDeck.setState({ sound: !s.sound });
       break;
     case 'KeyF':
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen();
-      break;
-    case 'KeyN':
-    case 'KeyP':
-      window.open('?notes', 'reboot-notes', 'width=1000,height=760');
       break;
     default:
       return false;
