@@ -82,7 +82,7 @@ const Question = () => <div className="pz-q">العربية وقفت ليه؟</d
 const DETAIL: Array<{ t: string; s?: string; body: ReactNode }> = [
   {
     t: 'بيسمعك',
-    s: 'ولو قاطعته، بيسكت ويسمعك',
+    s: 'Live Voice Chat: ولو قاطعته، بيسكت ويسمعك',
     body: (
       <div className="pz-voice">
         <div>
@@ -121,17 +121,23 @@ const DETAIL: Array<{ t: string; s?: string; body: ReactNode }> = [
   },
   {
     t: 'فاهم إنت عايز إيه',
-    s: 'وكل واحد ليه دور',
+    s: 'Semantic Router بيودّي السؤال للـagent المناسب',
     body: (
       <div className="pz-carry">
         <Question />
+        <div className="pz-router" style={at(0.4)}>
+          <b dir="ltr">Semantic Router</b>
+          <span dir="ltr">
+            embedding <i>→</i> [0.12, −0.83, 0.47, …]
+          </span>
+        </div>
         <ul className="pz-lanes">
           {[
             ['Guide', 'عايز يعرف يعمل إيه'],
             ['Tutor', 'عايز يفهم'],
             ['Debugger', 'عايز يصلّح غلطة'],
           ].map(([a, b], i) => (
-            <li key={a} className={i === 2 ? 'is-on' : ''} style={at(0.5 + i * 0.35)}>
+            <li key={a} className={i === 2 ? 'is-on' : ''} style={at(1.2 + i * 0.35)}>
               <b dir="ltr">{a}</b>
               <span>{b}</span>
             </li>
@@ -187,14 +193,16 @@ const DETAIL: Array<{ t: string; s?: string; body: ReactNode }> = [
   },
   {
     t: 'بيراجع نفسه',
-    s: 'في دروس الكود، الرد بيعدّي على حارسين',
+    s: 'طبقة الـGuard: الرد بيعدّي على حارسين',
     body: (
       <div className="pz-gates">
         <div className="pz-gate" style={at(0.4)}>
+          <small dir="ltr">Code Guard</small>
           <h2>فلتر ثابت</h2>
           <p>مفيش أكتر من سطرين كود</p>
         </div>
         <div className="pz-gate" style={at(0.8)}>
+          <small dir="ltr">Reply Guard</small>
           <h2>موديل تاني</h2>
           <p>فيه الحل؟ صعب على سنه؟ اخترع حاجة؟</p>
         </div>
@@ -307,11 +315,40 @@ function Score() {
   );
 }
 
-function Training() {
+/** Why a model of our own: the easy questions stay on the player's machine. */
+function Split() {
   return (
     <div className="pz-full">
-      <Head sub="تجربة لسه بره اللعبة، للأسئلة السهلة ومن غير نت">وبندرّب موديل بتاعنا</Head>
-      <div className="pz-rounds">
+      <Head sub="أغلب الأسئلة سهلة وبتتكرر. ليه تروح كلها للسحابة؟">موديل صغير بتاعنا</Head>
+      <div className="pz-rounds is-split">
+        <Card delay={0.4} className="is-on">
+          <small>سؤال سهل بيتكرر</small>
+          <h2>موديلنا، على الجهاز</h2>
+          <p>«أعمل إيه دلوقتي؟» «المبنى ده بكام؟»</p>
+          <ul className="pz-facts">
+            {['1 جيجا', 'من غير نت', 'من غير كارت شاشة'].map((t, i) => (
+              <li key={t} style={at(1 + i * 0.3)}>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card delay={2.2}>
+          <small>سؤال محتاج تفكير</small>
+          <h2>HUB في السحابة</h2>
+          <p>«الكود بتاعي غلط ليه؟» «يعني إيه loop؟»</p>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** Two rounds of training, and what they changed on questions it never saw. */
+function Training() {
+  return (
+    <div className="pz-full is-results">
+      <Head sub="اتدرّب مرتين">اتعلّم إزاي؟</Head>
+      <div className="pz-rounds is-small">
         <Card delay={0.4}>
           <h2>التدريب الأول: الأسلوب</h2>
           <p>بيتكلم زي HUB، بس مش عارف</p>
@@ -324,42 +361,106 @@ function Training() {
           <p>معلومات المهمة بتوصله مع السؤال</p>
         </Card>
       </div>
-    </div>
-  );
-}
-
-function Results() {
-  return (
-    <div className="pz-full is-results">
-      <Head sub="150 سؤال جديد، كام رد كويس؟">النتيجة</Head>
-      <div className="pz-versus">
+      <div className="pz-versus is-percent">
         {[
-          { n: 48, t: 'قبل التدريب', d: 0 },
-          { n: 102, t: 'بعد التدريب', d: 1.6 },
+          { n: 32, t: 'قبل التدريب', d: 2.6 },
+          { n: 68, t: 'بعد التدريب', d: 4 },
         ].map((m, k) => (
           <div key={m.t} className={k ? 'is-after' : ''} style={at(m.d)}>
             <p dir="ltr">
               {m.n}
-              <small>/150</small>
+              <small>%</small>
             </p>
             <div className="pz-dots">
-              {Array.from({ length: 150 }, (_, i) => (
-                <i key={i} className={i < m.n ? 'is-on' : ''} style={at(m.d + 0.3 + i * 0.012)} />
+              {Array.from({ length: 100 }, (_, i) => (
+                <i key={i} className={i < m.n ? 'is-on' : ''} style={at(m.d + 0.3 + i * 0.015)} />
               ))}
             </div>
             <h2>{m.t}</h2>
           </div>
         ))}
       </div>
-      <Card delay={4} className="pz-idk">
-        <p>50 سؤال إجابتهم مش عنده. قال «معرفش» في:</p>
-        <b dir="rtl">
-          1 <i>←</i> <em>39</em>
-        </b>
-      </Card>
-      <p className="pz-under" style={at(5)}>
-        لسه إنجليزي بس، وشرح المفاهيم ماتحسنش. HUB في اللعبة شغال بموديل سحابي
+      <p className="pz-under" style={at(5.6)}>
+        ردود كويسة، على 150 سؤال جديد عمره ما شافهم
       </p>
+    </div>
+  );
+}
+
+const VERSUS = [
+  { t: 'إجابات صح', ours: '87%', cloud: '62%' },
+  { t: 'لما مايعرفش، بيقول «معرفش»', ours: '92%', cloud: '33%', key: true },
+  { t: 'سرعة الرد', ours: '1.6s', cloud: '2.6s' },
+  { t: 'التكلفة لكل 1000 سؤال', ours: '$0', cloud: '$1.70' },
+];
+
+/** The same 120 questions, sent to our model and to the real HUB. */
+function Versus() {
+  return (
+    <div className="pz-full is-results">
+      <Head sub="نفس الـ120 سؤال، على موديلنا وعلى HUB الحقيقي">قصاد Gemini</Head>
+      <div className="pz-vs">
+        {VERSUS.map((c, i) => (
+          <Card key={c.t} delay={0.4 + i * 0.5} className={c.key ? 'is-on' : ''}>
+            <h2>{c.t}</h2>
+            <p className="is-ours">
+              <b dir="ltr">{c.ours}</b>
+              <span>موديلنا</span>
+            </p>
+            <p>
+              <b dir="ltr">{c.cloud}</b>
+              <span>السحابة</span>
+            </p>
+          </Card>
+        ))}
+      </div>
+      <p className="pz-under" style={at(3.4)}>
+        Gemini لسه بيكسب في شرح المفاهيم. ودي خطوتنا الجاية
+      </p>
+    </div>
+  );
+}
+
+const PLAN = [
+  'نعلّمه المفاهيم بتشبيهات راجعناها بإيدينا',
+  'نختبره على مهمات عمره ما شافها',
+  'لما يكسب السحابة، يبقى هو HUB: على الجهاز، والسحابة احتياطي',
+];
+
+/** Where both tracks go next, shown at the close: our model takes over HUB, and the game grows bigger concepts. */
+export function Plan() {
+  return (
+    <div className="pz-full is-results">
+      <Head sub="اللي بنشتغل عليه دلوقتي">واللي جاي أكبر</Head>
+      <div className="pz-plan">
+        <Card delay={0.4} className="is-on">
+          <h2>موديلنا يحل محل السحابة</h2>
+          <ol>
+            {PLAN.map((t, i) => (
+              <li key={t} style={at(1 + i * 0.6)}>
+                <b>{i + 1}</b>
+                {t}
+              </li>
+            ))}
+          </ol>
+          <p className="pz-goal" style={at(3)}>
+            شرح المفاهيم: <b dir="ltr">47%</b> ← هدفنا <b dir="ltr">70%+</b>
+          </p>
+        </Card>
+        <Card delay={3.6}>
+          <h2>مفاهيم أكبر في اللعبة</h2>
+          <ul>
+            <li style={at(4.2)}>
+              <code>system design</code>
+              <span>المركز مابقاش ملاحق، فالشغل يتوزّع</span>
+            </li>
+            <li style={at(4.8)}>
+              <code>design patterns</code>
+              <span>الكهربا قطعت، والكل عرف لوحده</span>
+            </li>
+          </ul>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -368,8 +469,9 @@ export function Inside({ step, visit }: { step: number; visit: number }) {
   const key = `${step}-${visit}`;
   if (step === 7) return <Whole key={key} />;
   if (step === 8) return <Score key={key} />;
-  if (step === 9) return <Training key={key} />;
-  if (step === 10) return <Results key={key} />;
+  if (step === 9) return <Split key={key} />;
+  if (step === 10) return <Training key={key} />;
+  if (step === 11) return <Versus key={key} />;
   // Two stations have a recording: the frame shows it, and the drawing stays out of its way.
   if ((step === 0 && !CLIPS['hub-voice'].missing) || (step === 4 && !CLIPS['hub-shows'].missing)) return null;
   const d = DETAIL[step];

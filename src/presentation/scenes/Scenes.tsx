@@ -8,7 +8,7 @@ import { cuts } from '../stage/Marks';
 import { stage } from '../stage/director';
 import { Clip } from './Clip';
 import { Guide } from './Guide';
-import { Inside, RUNGS } from './Inside';
+import { Inside, Plan, RUNGS } from './Inside';
 import { at, Card, Follow, Head } from './kit';
 import { Jacket } from './RealEditor';
 
@@ -263,51 +263,52 @@ function SamePage() {
   );
 }
 
-const KNOWS = ['hub', 'water', 'farm', 'shelter', 'workshop', 'warehouse'];
-
-/** Two big names, each one first as a thing that happens in the city. */
-function Next() {
+/** The last word: "hard" is rubbed out, "in your day" is written in its place, and his day comes back as code. */
+function Last() {
+  const day: Array<{ x: number; name: string; code: string; at: number }> = [
+    { x: 1400, name: 'الجاكيت', code: 'if', at: 5 },
+    { x: 960, name: 'المحفظة', code: 'variable', at: 6.3 },
+    { x: 520, name: 'الشاي', code: 'function', at: 7.6 },
+  ];
   return (
-    <>
-      <Head className="is-top" sub="قريبًا">
-        واللي جاي أكبر
-      </Head>
-      {[0, 1, 2].map((i) => (
-        <Follow key={i} to={`g:${i}`} className="is-ghost" delay={1 + i * 0.4}>
-          مركز جديد
-        </Follow>
-      ))}
-      {KNOWS.map((k, i) => (
-        <Follow key={k} to={`b:${k}`} className="is-knows" delay={12.4 + i * 0.22}>
-          عرف
-        </Follow>
-      ))}
-      <div className="pz-names">
-        <Card delay={5}>
-          <p>الشغل اتوزّع على كذا مركز</p>
-          <code>system design</code>
-        </Card>
-        <Card delay={14.5}>
-          <p>الكهربا قطعت، والكل عرف لوحده</p>
-          <code>design pattern</code>
-        </Card>
-      </div>
-    </>
+    <div className="pz-last">
+      <h1>
+        البرمجة{' '}
+        <span className="pz-swap">
+          <s>صعبة</s>
+          <em>في يومك</em>
+        </span>
+      </h1>
+      <svg className="pz-chalk" viewBox="0 0 1920 1080" aria-hidden="true">
+        <g transform="translate(1400 455) scale(.48)">
+          <Kid at={5} jacket jacketAt={5.4} />
+        </g>
+        <g transform="translate(960 470) scale(.55)">
+          <Wallet at={6.3} />
+        </g>
+        <g transform="translate(520 570) scale(.72)">
+          <Cup at={7.6} />
+        </g>
+        {day.map((d) => (
+          <g key={d.code}>
+            <Ink x={d.x} y={730} size={50} at={d.at + 0.8}>
+              {d.name}
+            </Ink>
+            <Ink x={d.x} y={800} size={56} at={d.at + 1.1} color="var(--ui-amber)">
+              {d.code}
+            </Ink>
+          </g>
+        ))}
+      </svg>
+      <p>كانت بس بتبدأ من المكان الغلط</p>
+    </div>
   );
 }
 
 function Closing({ step }: P) {
   if (step === 0) return <SamePage />;
-  if (step === 1) return <Next />;
-  if (step === 2)
-    return (
-      <div className="pz-last">
-        <h1>
-          البرمجة <s>صعبة</s>
-        </h1>
-        <p>كانت بس بتبدأ من المكان الغلط</p>
-      </div>
-    );
+  if (step === 1) return <Plan />;
+  if (step === 2) return <Last />;
   return (
     <div className="pz-thanks">
       <h1>شكرًا</h1>

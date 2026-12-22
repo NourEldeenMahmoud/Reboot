@@ -350,8 +350,9 @@ const INSIDE = [
   'بيفتكرك',
   'الصورة كاملة',
   'إزاي بيعرف مستواك؟',
-  'وبندرّب موديل بتاعنا',
-  'النتيجة',
+  'موديل صغير بتاعنا',
+  'اتعلّم إزاي؟',
+  'قصاد Gemini',
 ];
 
 /** The finished city at night, behind the last slides. */
@@ -994,7 +995,7 @@ export const BEATS: Beat[] = [
     part: PART.end,
     title: 'واللي جاي',
     ...say('12/واللي جاي', 5),
-    cue: () => night(1),
+    cue: () => night(0),
   },
   {
     scene: 'closing',
