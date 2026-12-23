@@ -38,7 +38,7 @@
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   background: #fbf9f4;
   font-family: 'Cairo', 'Nunito', sans-serif;
   color: var(--ui-text);
@@ -915,6 +915,44 @@
 .pz-switches .is-off i {
   background: radial-gradient(circle 13px at 16px 50%, #fff 96%, transparent) var(--ui-rust);
 }
+/* The question that opens «رحلتي» */
+.pz-doubt {
+  position: absolute;
+  inset: 0 100px 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 64px;
+}
+.pz-doubt::before {
+  content: '';
+  position: absolute;
+  inset: -1200px -1920px;
+  background: rgb(14 18 26 / 0.5);
+  animation: fade 0.8s both;
+}
+.pz-doubt .pz-head {
+  position: relative;
+}
+.pz-doubt .pz-head h1 {
+  font-size: 136px;
+}
+.pz-doubt ul {
+  position: relative;
+  display: flex;
+  gap: 36px;
+}
+.pz-doubt li {
+  padding: 16px 44px;
+  border: 5px solid var(--ui-ink);
+  border-radius: 24px;
+  background: var(--ui-card);
+  box-shadow: 0 8px 0 var(--ui-ink);
+  font-size: 48px;
+  font-weight: 900;
+  animation: pop 0.55s var(--at) var(--pop) both;
+}
 /* Inside HUB */
 .s-inside:has(.pz-full)::before,
 .s-backup::before {
@@ -1433,10 +1471,28 @@
 .pz-road-stops {
   position: relative;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
   gap: 12px;
   height: 100%;
+  transition: grid-template-columns 0.8s var(--out);
+}
+/* The section we are in opens into its parts, and the others make room. */
+.pz-road-parts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  padding-inline: 10px;
+  background: rgb(233 169 58 / 0.12);
+}
+.pz-road .is-split button {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.pz-road .is-split .pz-road-parts button {
+  font-size: 22px;
+  color: #f5eddc;
+}
+.pz-road .is-split .pz-road-parts button.is-on {
+  color: var(--ui-amber);
 }
 .pz-road button {
   all: unset;
@@ -1796,6 +1852,29 @@
 .pz-steps li.is-now::before {
   background: var(--ui-amber);
   box-shadow: 0 0 0 8px rgb(255 181 46 / 0.28);
+}
+.pz-steps dl {
+  display: grid;
+  gap: 14px;
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 3px solid rgb(255 255 255 / 0.2);
+}
+.pz-steps dl > div {
+  animation: head 0.5s var(--at, 0s) var(--out) both;
+}
+.pz-steps dt {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #7fd6c8;
+}
+.pz-steps dd {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 .pz-steps ol.is-many li {
   padding-block: 5px;
@@ -2257,13 +2336,12 @@
 
 /* ───────── Inside HUB ───────── */
 
-.pz-board,
-.pz-whole {
+.pz-board {
   position: absolute;
   inset: 0;
   color: #e6fbff;
 }
-:is(.pz-board, .pz-whole)::before {
+.pz-board::before {
   content: '';
   position: absolute;
   inset: -1200px -1920px;
@@ -2326,7 +2404,7 @@
   color: var(--ui-ink);
   box-shadow: 0 0 44px rgb(255 181 46 / 0.6);
 }
-:is(.pz-path, .pz-rungs, .pz-whole) svg[viewBox='0 0 40 40'] {
+:is(.pz-path, .pz-rungs, .pz-sys-part) svg[viewBox='0 0 40 40'] {
   width: 56px;
   height: 56px;
   fill: none;
@@ -2628,75 +2706,6 @@
 .pz-memory b {
   color: var(--ui-amber);
 }
-.pz-whole {
-  padding: 230px 80px 130px;
-  display: flex;
-  align-items: center;
-}
-.pz-whole .pz-card {
-  position: relative;
-}
-.deck .pz-whole h2 {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  font-size: 44px;
-  color: var(--ui-cyan);
-}
-.pz-whole .is-device {
-  width: 470px;
-  border-color: #a8e08f;
-}
-.deck .pz-whole .is-device h2 {
-  color: #a8e08f;
-}
-.pz-whole ul {
-  display: grid;
-  gap: 14px;
-  margin: 20px 0;
-}
-.pz-whole ul li {
-  padding: 10px 24px;
-  border-radius: 14px;
-  background: #123a4d;
-  font-size: 36px;
-  font-weight: 800;
-}
-.pz-whole .pz-card > p {
-  font-size: 36px;
-  font-weight: 900;
-  text-align: center;
-  color: #a8e08f;
-}
-.pz-whole .is-hub {
-  flex: 1;
-}
-.pz-whole ol {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 16px;
-}
-.pz-whole ol li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 18px;
-  border-radius: 14px;
-  background: #123a4d;
-  font-size: 32px;
-  font-weight: 800;
-  animation: pop 0.4s var(--pop) both;
-}
-.pz-whole ol li:first-child {
-  grid-column: 1 / -1;
-}
-.pz-whole ol svg {
-  width: 40px !important;
-  height: 40px !important;
-  color: var(--ui-amber);
-}
 .pz-wire {
   position: relative;
   flex: none;
@@ -2706,23 +2715,6 @@
   animation:
     fade 0.4s both,
     dash 0.8s linear infinite;
-}
-.pz-models {
-  position: relative;
-  display: grid;
-  gap: 50px;
-  width: 370px;
-}
-.pz-models .is-spare {
-  border-style: dashed;
-  opacity: 0.85;
-}
-.deck .pz-models h2 {
-  font-size: 38px;
-  white-space: nowrap;
-}
-.pz-models .pz-card > p {
-  color: #8fc3d2;
 }
 .pz-rounds {
   display: flex;
@@ -3114,4 +3106,892 @@
 .pz-old .cm-line {
   box-shadow: none !important;
   background: none !important;
+}
+
+/* ───────── The architecture: a map, then a screen for each part ───────── */
+
+.pz-sys {
+  --edge: #2c6478;
+  --sheet: #0d2f42;
+  --go: #a8e08f;
+  --stop: #ff9b80;
+  --soft: #b9dbe5;
+  position: absolute;
+  inset: 0;
+  color: #e6fbff;
+  text-align: right;
+}
+.pz-sys::before {
+  content: '';
+  position: absolute;
+  inset: -1200px -1920px;
+  background: rgb(3 14 22 / 0.72);
+}
+.pz-sys [style*='--at'] {
+  animation-delay: var(--at);
+}
+.pz-sys code {
+  font-family: var(--mono);
+  font-weight: 700;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.pz-sys button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pz-sys-arrow {
+  flex: none;
+  width: 64px;
+  fill: none;
+  stroke: var(--ui-cyan);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The map */
+.pz-sys-map {
+  position: absolute;
+  inset: 290px 60px 150px;
+  display: flex;
+  align-items: stretch;
+}
+.pz-sys-part {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 300px;
+  padding: 22px 16px;
+  border: 5px solid var(--rest, var(--ui-cyan));
+  border-radius: 24px;
+  background: var(--sheet);
+  text-align: center;
+  transition: background 0.2s;
+}
+.pz-sys .pz-sys-part {
+  animation:
+    pop 0.5s var(--at) var(--pop) both,
+    pz-sys-turn 9s calc(2.6s + var(--n) * 1.1s) infinite;
+}
+.pz-sys-part:is(:hover, :focus-visible) {
+  background: #164a63;
+}
+@keyframes pz-sys-turn {
+  0%,
+  18%,
+  100% {
+    border-color: var(--rest, var(--ui-cyan));
+    box-shadow: none;
+  }
+  4%,
+  12% {
+    border-color: var(--ui-amber);
+    box-shadow: 0 0 44px rgb(255 181 46 / 0.6);
+  }
+}
+.pz-sys-part svg {
+  flex: none;
+  color: var(--ui-amber);
+}
+.pz-sys-part b {
+  font-size: 42px;
+  font-weight: 900;
+}
+.pz-sys-part span {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.pz-sys-part.is-device {
+  --rest: var(--go);
+}
+.pz-sys-hub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 22px 26px 26px;
+  border: 4px dashed var(--ui-cyan);
+  border-radius: 30px;
+  background: rgb(8 30 44 / 0.8);
+  animation: fade 0.6s both;
+}
+.deck .pz-sys-hub h2 {
+  font-size: 42px;
+  font-weight: 900;
+  color: var(--ui-cyan);
+}
+.pz-sys-hub h2 code {
+  margin-inline-start: 14px;
+  font-size: 26px;
+  color: var(--soft);
+}
+.pz-sys-hub > div {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.pz-sys-hub > div > .pz-sys-part {
+  flex: 1;
+  width: auto;
+}
+.pz-sys-hub .pz-sys-arrow {
+  align-self: center;
+  width: 44px;
+}
+.pz-sys-part.is-wide {
+  width: 100%;
+  flex-direction: row;
+  gap: 24px;
+}
+.pz-sys-link {
+  flex: none;
+  align-self: center;
+  width: 150px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  animation: fade 0.5s both;
+}
+.pz-sys-link code {
+  font-size: 23px;
+  color: var(--ui-cyan);
+}
+.pz-sys-link .pz-wire {
+  width: 130px;
+}
+
+/* One part: tabs on top, the drawing on the right, its points on the left */
+.pz-sys-tabs {
+  position: absolute;
+  top: 24px;
+  right: 40px;
+  display: flex;
+  gap: 12px;
+}
+.pz-sys-tabs button {
+  padding: 6px 26px;
+  border: 3px solid var(--edge);
+  border-radius: 16px;
+  background: var(--sheet);
+  font-size: 28px;
+  font-weight: 800;
+}
+.pz-sys-tabs button:hover {
+  border-color: var(--ui-cyan);
+}
+.pz-sys-tabs .is-on {
+  color: var(--ui-ink);
+  background: var(--ui-amber);
+  border-color: var(--ui-amber);
+}
+.pz-sys-tabs .is-home {
+  margin-inline-end: 22px;
+  color: var(--ui-cyan);
+}
+.pz-sys-box {
+  position: absolute;
+  right: 40px;
+  top: 104px;
+  width: 1456px;
+  height: 819px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  padding: 32px;
+  border: 5px solid var(--ui-cyan);
+  border-radius: 24px;
+  background: rgb(6 24 36 / 0.95);
+  box-shadow: 0 0 34px rgb(79 209 229 / 0.32);
+  animation: pop 0.5s var(--out) both;
+}
+.pz-sys-side {
+  position: absolute;
+  left: 36px;
+  top: 96px;
+  width: 356px;
+  color: #fff;
+}
+.pz-sys-side h1 {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.28;
+  animation: head 0.5s var(--out) both;
+}
+.pz-sys-side > p {
+  margin-top: 6px;
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ui-amber-light);
+  animation: head 0.5s 0.1s var(--out) both;
+}
+.pz-sys-side dl {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+  padding-top: 26px;
+  border-top: 3px solid rgb(255 255 255 / 0.2);
+}
+.pz-sys-side dl > div {
+  animation: head 0.5s var(--out) both;
+}
+.pz-sys-side dt {
+  font-size: 33px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: #7fd6c8;
+}
+.pz-sys-side dd {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.deck .pz-sys-box h2 {
+  font-size: 38px;
+  font-weight: 900;
+  color: var(--ui-cyan);
+}
+.pz-sys-picks {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.pz-sys-picks span {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--soft);
+}
+.pz-sys-picks button {
+  padding: 8px 28px;
+  border: 4px solid var(--edge);
+  border-radius: 18px;
+  background: var(--sheet);
+  font-size: 32px;
+  font-weight: 800;
+}
+.pz-sys-picks button:hover {
+  border-color: var(--ui-amber);
+}
+.pz-sys-picks .is-on {
+  color: var(--ui-ink);
+  background: var(--ui-amber);
+  border-color: var(--ui-amber);
+}
+.pz-sys-rule {
+  padding: 14px 28px;
+  border-radius: 18px;
+  background: #123a4d;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.5;
+  animation: fade 0.5s both;
+}
+.pz-sys-rule > :is(b, code) {
+  margin-left: 14px;
+  color: var(--ui-amber);
+}
+.pz-sys-rule > code {
+  font-size: 28px;
+}
+.pz-sys-rule.is-ok > code {
+  color: var(--go);
+}
+
+/* The game and HUB, message by message */
+.pz-sys-client {
+  display: flex;
+  align-items: stretch;
+  gap: 40px;
+}
+.pz-sys-wire {
+  flex: 1;
+}
+.pz-sys-wire header {
+  display: flex;
+  justify-content: space-between;
+}
+.pz-sys-wire header b {
+  width: 150px;
+  padding: 4px 0;
+  border-radius: 16px;
+  font-size: 36px;
+  font-weight: 900;
+  text-align: center;
+  color: var(--ui-ink);
+  background: var(--go);
+}
+.pz-sys-wire header b:last-child {
+  background: var(--ui-cyan);
+}
+.pz-sys-wire ol {
+  display: grid;
+  gap: 14px;
+  margin-inline: 73px;
+  padding: 22px 24px;
+  border-inline: 4px dashed var(--edge);
+}
+.pz-sys-wire li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px 20px;
+  border-radius: 16px;
+  background: #123a4d;
+  animation: pz-sys-from-game 0.5s var(--out) both;
+}
+.pz-sys-wire .to-game {
+  animation-name: pz-sys-from-hub;
+}
+@keyframes pz-sys-from-game {
+  from {
+    opacity: 0;
+    transform: translateX(90px);
+  }
+}
+@keyframes pz-sys-from-hub {
+  from {
+    opacity: 0;
+    transform: translateX(-90px);
+  }
+}
+.pz-sys-wire li code {
+  justify-self: start;
+  font-size: 30px;
+  color: var(--go);
+}
+.pz-sys-wire .to-game code {
+  color: var(--ui-cyan);
+}
+.pz-sys-wire li span {
+  grid-column: 1 / -1;
+  font-size: 28px;
+  font-weight: 700;
+}
+.pz-sys-wire .to-game svg {
+  transform: scaleX(-1);
+}
+.pz-sys-wire .to-hub svg {
+  stroke: var(--go);
+}
+.pz-sys-client figure {
+  width: 500px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.pz-sys-client figcaption {
+  margin-bottom: 14px;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--soft);
+}
+.pz-sys-client figcaption code {
+  color: var(--ui-amber);
+}
+.pz-sys pre {
+  margin: 0;
+  padding: 24px;
+  border-radius: 18px;
+  background: #041621;
+  font: 600 25px / 1.7 var(--mono);
+  text-align: left;
+  color: #d4f3fa;
+}
+
+/* Router */
+.pz-sys-layers {
+  display: grid;
+  gap: 16px;
+}
+.pz-sys-layers li {
+  display: grid;
+  grid-template-columns: 62px 220px 1fr auto;
+  align-items: center;
+  gap: 20px;
+  min-height: 104px;
+  padding: 14px 26px;
+  border: 4px solid var(--edge);
+  border-radius: 20px;
+  background: var(--sheet);
+  font-size: 31px;
+  font-weight: 800;
+  animation: pop 0.45s var(--pop) both;
+}
+.pz-sys-layers b {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--edge);
+}
+.pz-sys-layers code {
+  color: var(--ui-cyan);
+}
+.pz-sys-layers em {
+  font-style: normal;
+  color: #8fc3d2;
+}
+.pz-sys-layers .is-hit {
+  border-color: var(--ui-amber);
+  box-shadow: 0 0 34px rgb(255 181 46 / 0.35);
+}
+.pz-sys-layers .is-hit b {
+  color: var(--ui-ink);
+  background: var(--ui-amber);
+}
+.pz-sys-layers .is-hit em {
+  color: var(--ui-amber);
+}
+.pz-sys-layers :is(.is-off, .is-past) > * {
+  opacity: 0.6;
+}
+.pz-sys-agents {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.pz-sys-agents li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px;
+  border: 4px solid var(--edge);
+  border-radius: 20px;
+  background: var(--sheet);
+  font-size: 27px;
+  font-weight: 700;
+}
+.pz-sys-agents b {
+  font-size: 40px;
+  font-weight: 900;
+}
+.pz-sys-agents .is-on {
+  color: var(--ui-ink);
+  background: var(--ui-amber);
+  border-color: var(--ui-amber);
+  transition:
+    color 0.3s 0.9s,
+    background 0.3s 0.9s,
+    border-color 0.3s 0.9s;
+}
+
+/* Agent graph */
+.pz-sys-graph {
+  width: 100%;
+  overflow: visible;
+}
+.pz-sys-graph .is-edges path {
+  fill: none;
+  stroke: var(--ui-cyan);
+  stroke-width: 6;
+  marker-end: url('#pz-tip');
+}
+.pz-sys-graph .is-edges .is-back {
+  stroke: var(--stop);
+  stroke-dasharray: 16 12;
+}
+.pz-sys-graph marker path {
+  fill: var(--ui-cyan);
+}
+.pz-sys-graph rect {
+  fill: var(--sheet);
+  stroke: var(--ui-cyan);
+  stroke-width: 5;
+}
+.pz-sys-graph .is-main {
+  stroke: var(--ui-amber);
+}
+.pz-sys-graph text {
+  text-anchor: middle;
+  fill: #e6fbff;
+}
+.pz-sys-graph .is-names text {
+  font: 800 36px var(--mono);
+}
+.pz-sys-graph .is-says text {
+  font-size: 28px;
+  font-weight: 700;
+  fill: var(--soft);
+}
+.pz-sys-graph circle {
+  fill: var(--ui-amber);
+  stroke: var(--ui-ink);
+  stroke-width: 5;
+}
+
+/* Guard */
+.pz-sys-gates {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 0.8fr;
+  gap: 24px;
+}
+.pz-sys-gates > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 430px;
+  padding: 24px;
+  border: 5px solid var(--edge);
+  border-radius: 24px;
+  background: var(--sheet);
+  animation: pop 0.45s var(--pop) both;
+}
+.pz-sys-gates small {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.pz-sys-gates ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pz-sys-gates li {
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+}
+.pz-sys-gates b {
+  margin-top: auto;
+  padding: 6px 28px;
+  border-radius: 16px;
+  font-size: 32px;
+  font-weight: 900;
+  text-align: center;
+  background: #123a4d;
+}
+.pz-sys-gates .is-ok {
+  border-color: var(--go);
+}
+.pz-sys-gates .is-ok b {
+  color: var(--ui-ink);
+  background: var(--go);
+}
+.pz-sys-gates .is-bad {
+  border-color: var(--stop);
+}
+.pz-sys-gates .is-bad b {
+  color: var(--ui-ink);
+  background: var(--stop);
+}
+.pz-sys-gates .is-off > * {
+  opacity: 0.6;
+}
+
+/* Memory */
+.pz-sys-memory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: 36px;
+}
+.pz-sys-memory section {
+  width: 350px;
+  height: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 5px solid var(--edge);
+  border-radius: 24px;
+  background: var(--sheet);
+  animation: pop 0.45s var(--pop) both;
+}
+.pz-sys-memory .is-row {
+  width: 510px;
+  border-color: var(--ui-amber);
+}
+.pz-sys-memory .is-row h2 {
+  color: var(--ui-amber);
+}
+.pz-sys-memory small {
+  font-size: 27px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.pz-sys-memory section > p {
+  margin-block: auto;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.7;
+}
+.pz-sys-memory section > p b {
+  color: var(--ui-amber);
+}
+.pz-sys-memory .pz-talk {
+  align-content: center;
+}
+.pz-sys-memory pre {
+  margin-block: auto;
+  padding: 16px 22px;
+  line-height: 1.5;
+}
+.pz-sys-memory > .pz-sys-rule {
+  width: 100%;
+}
+
+/* Models */
+.pz-sys-models {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 48px;
+}
+.pz-sys-models :is(dl, ol) {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+.pz-sys-models dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 84px;
+  padding: 0 24px;
+  border-radius: 16px;
+  background: #123a4d;
+  animation: pop 0.4s var(--pop) both;
+}
+.pz-sys-models dt {
+  font-size: 30px;
+  font-weight: 800;
+}
+.pz-sys-models dd {
+  margin: 0;
+  font-size: 26px;
+  color: var(--ui-cyan);
+}
+.pz-sys-models li {
+  animation: pop 0.4s var(--pop) both;
+}
+.pz-sys-models li button {
+  width: 100%;
+  min-height: 109px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px 24px;
+  border: 4px dashed var(--edge);
+  border-radius: 18px;
+  background: var(--sheet);
+  text-align: right;
+}
+.pz-sys-models li code {
+  justify-self: start;
+  font-size: 29px;
+}
+.pz-sys-models li small {
+  grid-row: 2;
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.pz-sys-models li b {
+  grid-area: 1 / 2 / 3;
+  font-size: 29px;
+  font-weight: 900;
+}
+.pz-sys-models .is-live {
+  border: 4px solid var(--go);
+  box-shadow: 0 0 34px rgb(168 224 143 / 0.35);
+}
+.pz-sys-models .is-live b {
+  color: var(--go);
+}
+.pz-sys-models .is-down {
+  border-color: var(--stop);
+}
+.pz-sys-models .is-down code {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.pz-sys-models .is-down b {
+  color: var(--stop);
+}
+.pz-sys-models > .pz-sys-rule {
+  grid-column: 1 / -1;
+}
+
+/* The way into «جوه HUB», and the attempts on it */
+:is(.pz-doors, .pz-try) {
+  position: absolute;
+  inset: 40px 60px 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  color: #e6fbff;
+}
+:is(.pz-doors, .pz-try)::before {
+  content: '';
+  position: absolute;
+  inset: -1200px -1920px;
+  background: rgb(3 14 22 / 0.72);
+}
+:is(.pz-doors, .pz-try) > * {
+  position: relative;
+}
+:is(.pz-doors, .pz-try) .pz-head {
+  text-align: center;
+}
+:is(.pz-doors, .pz-try) button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.pz-doors > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 26px;
+  width: 100%;
+}
+.pz-doors button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  height: 430px;
+  padding: 20px;
+  border: 5px solid var(--ui-cyan);
+  border-radius: 26px;
+  background: #0d2f42;
+  color: inherit;
+  text-align: center;
+  transition: background 0.2s;
+  animation: pop 0.55s var(--at) var(--pop) both;
+}
+.pz-doors button:hover {
+  background: #164a63;
+}
+.pz-doors i {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ui-amber);
+  color: var(--ui-ink);
+  font-size: 48px;
+  font-style: normal;
+  font-weight: 900;
+}
+.pz-doors b {
+  font-size: 44px;
+  font-weight: 900;
+}
+.pz-doors span {
+  min-height: 90px;
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #b9dbe5;
+  text-wrap: balance;
+}
+.pz-try {
+  gap: 34px;
+}
+.pz-try > div {
+  display: grid;
+  grid-template-columns: 1fr 1074px;
+  gap: 36px;
+  /* The presenter tools open on the left while the mouse moves. */
+  width: calc(100% - 130px);
+  margin-left: 130px;
+}
+.pz-try ul {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 24px;
+}
+.pz-try li {
+  animation: pop 0.5s var(--at) var(--pop) both;
+}
+.pz-try li button {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 10px 30px;
+  border: 5px solid var(--ui-ink);
+  border-radius: 22px;
+  background: #f5eddc;
+  color: var(--ui-ink);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: right;
+  text-wrap: balance;
+}
+.pz-try li button.is-on {
+  background: var(--ui-amber);
+}
+.pz-try li em {
+  position: absolute;
+  left: 18px;
+  bottom: -16px;
+  padding: 2px 16px;
+  border: 4px solid var(--ui-ink);
+  border-radius: 14px;
+  background: #a8e08f;
+  font-size: 23px;
+  font-style: normal;
+  /* After the picture has moved in on the answer. */
+  animation: pop 0.4s 2.4s var(--pop) both;
+}
+.pz-try-screen {
+  position: relative;
+  height: 604px;
+  padding: 0;
+  overflow: hidden;
+  border: 5px solid var(--ui-cyan);
+  border-radius: 26px;
+  background: #061824;
+  animation: pop 0.5s var(--at) var(--pop) both;
+}
+.pz-try-screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  transform-origin: 0 0;
+}
+.pz-try-screen img.is-on {
+  visibility: visible;
+}
+.pz-try-screen img.is-near {
+  animation: try-near 0.9s 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+/* The chat is at 73.4% × 27.1% of the game's screen and a quarter of its width. */
+@keyframes try-near {
+  from {
+    transform: none;
+  }
+  to {
+    transform: scale(3.95) translate(-73.4%, -27.1%);
+  }
+}
+.pz-try small {
+  font-size: 28px;
+  font-weight: 700;
+  color: #b9dbe5;
+}
+.pz-try small b {
+  color: #a8e08f;
 }

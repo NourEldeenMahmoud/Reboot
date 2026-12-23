@@ -270,7 +270,7 @@ function FarmLight() {
 }
 
 /** Slides whose cards cover most of the valley: it keeps moving there, at a lower rate nobody sees. */
-const COVERED = '.s-inside, .s-backup, .pz-full';
+const COVERED = '.s-inside, .s-arch, .s-doors, .s-try, .s-backup, .pz-full';
 const SLOW_FPS = 30;
 
 /** Asks for each frame: every display frame normally, fewer while cards cover the valley. */

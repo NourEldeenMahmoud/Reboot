@@ -12,6 +12,8 @@ const ICON = {
   tools: 'M6 34 L22 18 M20 10 a9 9 0 0 1 13 -5 l-6 6 3 4 6 -5 a9 9 0 0 1 -12 11',
   check: 'M20 3 L35 9 V20 C35 30 28 35 20 38 C12 35 5 30 5 20 V9 Z M13 20 L18 26 L28 14',
   memory: 'M8 4 H32 V36 L20 28 L8 36 Z',
+  screen: 'M4 7 H36 V28 H4 Z M20 28 V35 M12 35 H28',
+  chip: 'M10 10 H30 V30 H10 Z M16 4 V10 M24 4 V10 M16 30 V36 M24 30 V36 M4 16 H10 M4 24 H10 M30 16 H36 M30 24 H36',
 } as const;
 
 const NODES: Array<{ icon: keyof typeof ICON; t: string }> = [
@@ -24,7 +26,7 @@ const NODES: Array<{ icon: keyof typeof ICON; t: string }> = [
   { icon: 'memory', t: 'الذاكرة' },
 ];
 
-function Icon({ name }: { name: keyof typeof ICON }) {
+export function Icon({ name }: { name: keyof typeof ICON }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d={ICON[name]} />
@@ -238,48 +240,6 @@ const DETAIL: Array<{ t: string; s?: string; body: ReactNode }> = [
   },
 ];
 
-/** The same drawing from further back: which part runs where. */
-function Whole() {
-  return (
-    <div className="pz-whole" dir="rtl">
-      <Head className="is-top">الصورة كاملة</Head>
-      <Card delay={0.3} className="is-device">
-        <h2>جهاز اللاعب</h2>
-        <ul>
-          <li>المدينة والمحاكاة</li>
-          <li>الكود والتصحيح</li>
-          <li>المستوى والتقدّم</li>
-        </ul>
-        <p>شغالة من غير نت</p>
-      </Card>
-      <i className="pz-wire" style={at(0.9)} />
-      <Card delay={1.1} className="is-hub">
-        <h2>
-          <Hub size={96} /> HUB على Cloudflare
-        </h2>
-        <ol>
-          {NODES.map((n, i) => (
-            <li key={n.t} style={at(1.4 + i * 0.12)}>
-              <Icon name={n.icon} />
-              {n.t}
-            </li>
-          ))}
-        </ol>
-      </Card>
-      <i className="pz-wire" style={at(2.2)} />
-      <div className="pz-models">
-        <Card delay={2.4}>
-          <h2 dir="ltr">Gemini</h2>
-        </Card>
-        <Card delay={2.8} className="is-spare">
-          <h2>موديل احتياطي</h2>
-          <p>لو الأول وقع</p>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
 const SCORE = [
   { t: 'نوع المساعدة', v: 35 },
   { t: 'استخدم مفهوم قديم', v: 25 },
@@ -467,11 +427,10 @@ export function Plan() {
 
 export function Inside({ step, visit }: { step: number; visit: number }) {
   const key = `${step}-${visit}`;
-  if (step === 7) return <Whole key={key} />;
-  if (step === 8) return <Score key={key} />;
-  if (step === 9) return <Split key={key} />;
-  if (step === 10) return <Training key={key} />;
-  if (step === 11) return <Versus key={key} />;
+  if (step === 7) return <Score key={key} />;
+  if (step === 8) return <Split key={key} />;
+  if (step === 9) return <Training key={key} />;
+  if (step === 10) return <Versus key={key} />;
   // Two stations have a recording: the frame shows it, and the drawing stays out of its way.
   if ((step === 0 && !CLIPS['hub-voice'].missing) || (step === 4 && !CLIPS['hub-shows'].missing)) return null;
   const d = DETAIL[step];

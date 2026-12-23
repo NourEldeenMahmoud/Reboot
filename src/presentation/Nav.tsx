@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BEATS, LAST, PARTS } from './beats';
+import { BRANCHES } from './content';
 import { goTo } from './control';
 import { useDeck } from './deck';
 import { useTools } from './tools';
@@ -8,30 +9,66 @@ import { useTools } from './tools';
 export const STOPS = PARTS.slice(2);
 export const firstOf = (part: string) => BEATS.findIndex((b) => b.part === part);
 
+/** How many sections wide the open one is, while its parts are listed in it. */
+const OPEN = 5.6;
+
 /** The bar along the bottom: one button per section, and the game's own cart driving over them. */
 export function Road({ index }: { index: number }) {
   const part = BEATS[index].part;
   const n = STOPS.indexOf(part);
   if (n < 0) return null;
-  const steps = BEATS.filter((b) => b.part === part).length;
+  const inPart = BEATS.filter((b) => b.part === part);
+  const steps = inPart.length;
   const here = index - firstOf(part);
-  const pos = ((n + (here + 0.5) / steps) / STOPS.length) * 100;
+  const { branch } = BEATS[index];
+  const split = inPart.some((b) => b.branch);
+  const at = BRANCHES.findIndex((b) => b.name === branch);
+  const inBranch = inPart.filter((b) => b.branch === branch);
+  const along = inBranch.indexOf(BEATS[index]) + 1;
+  // How far the cart is through the section it is in, 0 to 1.
+  const way = !split
+    ? (here + 0.5) / steps
+    : at < 0
+      ? 0
+      : (at + (along - 0.5) / inBranch.length) / BRANCHES.length;
+  const wide = split ? OPEN : 1;
+  const pos = ((n + way * wide) / (STOPS.length - 1 + wide)) * 100;
   return (
     <nav className="pz-road" aria-label="أجزاء العرض" dir="rtl">
-      <div className="pz-road-stops">
+      <div
+        className={`pz-road-stops ${split ? 'is-split' : ''}`}
+        style={{ gridTemplateColumns: STOPS.map((_, i) => `minmax(0, ${i === n ? wide : 1}fr)`).join(' ') }}
+      >
         <img className="pz-road-cart" src="/presentation/cart.png" alt="" style={{ right: `${pos}%` }} />
-        {STOPS.map((s, i) => (
-          <button
-            key={s}
-            type="button"
-            tabIndex={-1}
-            className={i < n ? 'is-done' : i === n ? 'is-on' : ''}
-            onClick={() => goTo(firstOf(s))}
-          >
-            <i>{i === n && <u style={{ width: `${((here + 1) / steps) * 100}%` }} />}</i>
-            {s}
-          </button>
-        ))}
+        {STOPS.map((s, i) =>
+          split && i === n ? (
+            <div key={s} className="pz-road-parts">
+              {BRANCHES.map((b, k) => (
+                <button
+                  key={b.name}
+                  type="button"
+                  tabIndex={-1}
+                  className={k < at ? 'is-done' : k === at ? 'is-on' : ''}
+                  onClick={() => goTo(BEATS.findIndex((x) => x.branch === b.name))}
+                >
+                  <i>{k === at && <u style={{ width: `${(along / inBranch.length) * 100}%` }} />}</i>
+                  {b.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button
+              key={s}
+              type="button"
+              tabIndex={-1}
+              className={i < n ? 'is-done' : i === n ? 'is-on' : ''}
+              onClick={() => goTo(firstOf(s))}
+            >
+              <i>{i === n && <u style={{ width: `${((here + 1) / steps) * 100}%` }} />}</i>
+              {s}
+            </button>
+          ),
+        )}
       </div>
     </nav>
   );

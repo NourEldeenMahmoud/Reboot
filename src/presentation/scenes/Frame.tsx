@@ -44,7 +44,7 @@ function Content({ beat }: { beat: Beat }): ReactNode {
 function Rail({ beat }: { beat: Beat }) {
   const here = BEATS.indexOf(beat);
   const group = BEATS.map((b, i) => ({ b, i })).filter(
-    ({ b }) => b.part === beat.part && b.group === beat.group && !b.twin,
+    ({ b }) => b.part === beat.part && b.branch === beat.branch && b.group === beat.group && !b.twin,
   );
   const now = beat.twin ? here - 1 : here;
   return (
@@ -60,6 +60,16 @@ function Rail({ beat }: { beat: Beat }) {
           </li>
         ))}
       </ol>
+      {beat.glance && (
+        <dl key={`${beat.title}-glance`}>
+          {beat.glance.map(([label, text], i) => (
+            <div key={label} style={at(0.4 + i * 0.3)}>
+              <dt>{label}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </aside>
   );
 }

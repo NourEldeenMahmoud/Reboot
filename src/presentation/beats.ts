@@ -1,6 +1,17 @@
 import type { BuildingType } from '../game/sim/defs';
 import { CLIPS, type ClipId } from './clips';
-import { AMBIENT, CHAPTER_PINS, FUNCTION, IF_WAIT, IF_WAREHOUSE, LOOP, LOOP_FOREVER } from './content';
+import {
+  AMBIENT,
+  ARCH,
+  type Branch,
+  CHAPTER_GLANCE,
+  CHAPTER_PINS,
+  FUNCTION,
+  IF_WAIT,
+  IF_WAREHOUSE,
+  LOOP,
+  LOOP_FOREVER,
+} from './content';
 import { useDeck, type LiveId } from './deck';
 import { SAY } from './say';
 import type { Part } from './scenes/Clip';
@@ -28,7 +39,11 @@ export type SceneId =
   | 'rungs'
   | 'chapters'
   | 'city'
+  | 'journey'
   | 'inside'
+  | 'arch'
+  | 'doors'
+  | 'try'
   | 'closing'
   | 'backup'
   | 'none';
@@ -50,6 +65,8 @@ export interface Beat {
   live?: LiveId;
   /** Slides with the same group are listed together beside the frame. */
   group?: string;
+  /** Part of the section, shown on the bar while we are in it. */
+  branch?: Branch;
   /** The second half of the slide before it: no line of its own in that list. */
   twin?: boolean;
   /** Heading on screen, when the title is too long for it. */
@@ -63,6 +80,8 @@ export interface Beat {
   marks?: Array<{ to: string; name: string; text: string; at: number }>;
   /** Short words along the bottom of the frame. */
   chips?: string[];
+  /** Label and short line, under the steps beside the frame. */
+  glance?: Array<[string, string]>;
   /** Shows the jacket from the first slides beside the editor. */
   jacket?: boolean;
   /** Sets the 3D stage. Always absolute, so any beat can be entered from anywhere. */
@@ -243,7 +262,7 @@ function idea(n: number): void {
 
 function chapters(focus: number): void {
   city();
-  setHour(focus === 8 ? 21 : 16.2, 2.4);
+  setHour(16.2, 2.4);
   stage.pinsGoal = 1;
   stage.pinFocus = focus;
   cart('ambient', AMBIENT);
@@ -262,7 +281,7 @@ function chapters(focus: number): void {
     const p = CHAPTER_PINS[focus - 1];
     shot({
       at: [p.x, 5, p.z],
-      bearing: focus === 9 ? 30 : 58,
+      bearing: 58,
       pitch: 22,
       distance: 48,
       fov: 38,
@@ -340,6 +359,9 @@ const LEVELS: Array<Omit<Beat, 'scene' | 'step' | 'part'>> = [
   { title: 'كود كامل', sub: 'لوحده', screen: { live: { who: 'pro', level: 4 } }, ...say('7/كود كامل') },
 ];
 
+/** Where INSIDE is cut: the question's path, then how it knows the level, then our own model. */
+const STATIONS = 7;
+const MODEL = 8;
 const INSIDE = [
   'بيسمعك',
   'شايف كل حاجة',
@@ -348,12 +370,34 @@ const INSIDE = [
   'بيوريك، مش بس بيقولك',
   'بيراجع نفسه',
   'بيفتكرك',
-  'الصورة كاملة',
   'إزاي بيعرف مستواك؟',
   'موديل صغير بتاعنا',
   'اتعلّم إزاي؟',
   'قصاد Gemini',
 ];
+
+function insideBeats(): Beat[] {
+  return INSIDE.map((title, i): Beat => ({
+    scene: 'inside',
+    step: i,
+    part: PART.inside,
+    branch: i < STATIONS ? 'رحلة السؤال' : i < MODEL ? 'مستواك' : 'موديلنا',
+    title,
+    place: 'b:hub',
+    screen: i === 0 ? ready('hub-voice') : i === 4 ? ready('hub-shows') : undefined,
+    ...say(`11/${title}`, i === 0 ? 10 : 3),
+    cue: inside,
+  }));
+}
+
+/** The whole system: its map, then a slide for each part. */
+function archBeats(): Beat[] {
+  const same = { scene: 'arch', part: PART.inside, branch: 'Architecture', cue: inside } as const;
+  return [
+    { ...same, step: 0, title: 'الـAI System من جوه', ...say('11/الـAI System من جوه', 5) },
+    ...ARCH.map((p, i): Beat => ({ ...same, step: i + 1, title: p.title, ...say(`11/${p.title}`) })),
+  ];
+}
 
 /** The finished city at night, behind the last slides. */
 function night(step: number): void {
@@ -762,7 +806,7 @@ export const BEATS: Beat[] = [
     ...say('8/خريطة الفصول', 5),
     cue: () => chapters(0),
   },
-  ...([5, 8, 9] as const).map((n): Beat => {
+  ...([5, 6, 7] as const).map((n): Beat => {
     const p = CHAPTER_PINS[n - 1];
     return {
       scene: 'none',
@@ -771,10 +815,11 @@ export const BEATS: Beat[] = [
       title: `فصل ${n}`,
       head: p.title,
       sub: p.extra,
+      glance: CHAPTER_GLANCE[n],
       place: `p:${n}`,
       pin: `فصل ${n}`,
       live: `ch${n}`,
-      screen: { clip: n === 5 ? 'ch5-predict' : n === 8 ? 'ch8-radio' : 'ch9-nadia' },
+      screen: { clip: n === 5 ? 'ch5-predict' : n === 6 ? 'ch6-list' : 'ch7-error' },
       ...say(`8/فصل ${n}`, 5),
       cue: () => chapters(n),
     };
@@ -921,6 +966,15 @@ export const BEATS: Beat[] = [
   },
   // ───────── رحلتي
   {
+    scene: 'journey',
+    step: 0,
+    part: PART.journey,
+    title: 'يعرف منين إنه اتعلّم؟',
+    group: 'question',
+    ...say('10/يعرف منين إنه اتعلّم؟', 10),
+    cue: () => backdrop(22.4),
+  },
+  {
     scene: 'none',
     step: 0,
     part: PART.journey,
@@ -970,16 +1024,27 @@ export const BEATS: Beat[] = [
     cue: () => backdrop(22.4),
   },
   // ───────── جوه HUB
-  ...INSIDE.map((title, i): Beat => ({
-    scene: 'inside',
-    step: i,
+  {
+    scene: 'doors',
+    step: 0,
     part: PART.inside,
-    title,
-    place: 'b:hub',
-    screen: i === 0 ? ready('hub-voice') : i === 4 ? ready('hub-shows') : undefined,
-    ...say(`11/${title}`, i === 0 ? 10 : 3),
+    title: 'جوه HUB',
+    ...say('11/جوه HUB', 4),
     cue: inside,
-  })),
+  },
+  ...insideBeats().slice(0, STATIONS),
+  ...archBeats(),
+  ...insideBeats().slice(STATIONS, MODEL),
+  {
+    scene: 'try',
+    step: 0,
+    part: PART.inside,
+    branch: 'تعالوا نجرّب',
+    title: 'تعالوا نجرّب',
+    ...say('11/تعالوا نجرّب', 25),
+    cue: inside,
+  },
+  ...insideBeats().slice(MODEL),
   // ───────── الختام
   {
     scene: 'closing',

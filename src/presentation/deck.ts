@@ -18,7 +18,7 @@ export interface DeckState {
   startedAt: number | null;
 }
 
-export type LiveId = 'if' | 'hub' | 'lamp' | 'journey' | 'ch5' | 'ch8' | 'ch9';
+export type LiveId = 'if' | 'hub' | 'lamp' | 'journey' | 'ch5' | 'ch6' | 'ch7';
 
 const saved =
   typeof window === 'undefined' ? 0 : Number(new URLSearchParams(window.location.search).get('beat') ?? 0);

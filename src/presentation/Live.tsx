@@ -10,12 +10,15 @@ import { openCode } from '../game/ui/actions';
 import { doneFlag, LEARNED, seenFlag } from '../game/ui/concepts/lessons';
 import { JourneyScreen } from '../game/ui/journey/JourneyScreen';
 import type { LearnerProfile } from '../game/assistant/profile';
-import { FUNCTION, LOOP_FOREVER } from './content';
+import { FUNCTION, LIST, LOOP_FOREVER, TRY } from './content';
 import { useDeck, type LiveId } from './deck';
 import { stage } from './stage/director';
 
 const AMR: LearnerProfile = { name: 'عمرو', age_band: 'under_10', experience: 'first_time' };
 const AHMED: LearnerProfile = { name: 'أحمد', age_band: '18_plus', experience: 'programmer' };
+
+/** The program each chapter opens with: the same one as in its recording. */
+const CHAPTER_CODE = { ch5: FUNCTION, ch6: LIST, ch7: TRY };
 
 /** Puts the real game in the exact state each live moment starts from. */
 function prepare(id: LiveId): void {
@@ -45,13 +48,21 @@ function prepare(id: LiveId): void {
     }
     if (cart) openCode(w, cart.id);
     if (id === 'hub') useGame.setState({ assistantOpen: true });
-  } else if (id === 'ch5' || id === 'ch8' || id === 'ch9') {
-    jumpToChapter(id[2] as '5' | '8' | '9');
+  } else if (id === 'ch5' || id === 'ch6' || id === 'ch7') {
+    jumpToChapter(id[2] as '5' | '6' | '7');
     const w = useGame.getState().world!;
-    w.setClockTo(id === 'ch8' ? 18.5 : 9);
+    w.setClockTo(9);
+    if (id === 'ch7') {
+      // No room in the warehouse: the first plan fails, and the second one has to work.
+      const store = w.buildings.find((x) => x.type === 'warehouse');
+      if (store) store.stock.materials += w.freeSpace(store);
+      // Room in the Hub for several runs in a row.
+      const hub = w.buildings.find((x) => x.type === 'hub');
+      if (hub) hub.stock.materials = Math.max(0, hub.stock.materials - 40);
+    }
     const cart = w.machines.find((m) => m.name === 'Cart-1');
-    if (id === 'ch5' && cart?.programId) {
-      w.setProgramSource(cart.programId, FUNCTION);
+    if (cart?.programId) {
+      w.setProgramSource(cart.programId, CHAPTER_CODE[id]);
       openCode(w, cart.id);
     }
   } else {

@@ -8,6 +8,8 @@ import { cuts } from '../stage/Marks';
 import { stage } from '../stage/director';
 import { Clip } from './Clip';
 import { Guide } from './Guide';
+import { Arch } from './Arch';
+import { Doors, Try } from './Branches';
 import { Inside, Plan, RUNGS } from './Inside';
 import { at, Card, Follow, Head } from './kit';
 import { Jacket } from './RealEditor';
@@ -231,6 +233,22 @@ function City({ step }: P) {
   );
 }
 
+/** The question the next slides answer. It stays until the presenter moves on. */
+function Doubt() {
+  return (
+    <div className="pz-doubt">
+      <Head>يعرف منين إنه اتعلّم؟</Head>
+      <ul>
+        {['فهم ولا حفظ؟', 'لوحده ولا بمساعدة؟', 'لسه فاكر؟'].map((q, i) => (
+          <li key={q} style={at(2 + i * 0.9)}>
+            {q}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The grey page from the first minutes. Nothing on it changed: he now knows where three of its words come from. */
 function SamePage() {
   return (
@@ -416,6 +434,14 @@ export function Scene({ scene, step, visit }: { scene: SceneId; step: number; vi
       return <City key={key} step={step} />;
     case 'inside':
       return <Inside step={step} visit={visit} />;
+    case 'journey':
+      return <Doubt key={key} />;
+    case 'doors':
+      return <Doors key={key} />;
+    case 'try':
+      return <Try key={key} />;
+    case 'arch':
+      return <Arch key={key} step={step} />;
     case 'closing':
       return <Closing key={key} step={step} />;
     case 'backup':
