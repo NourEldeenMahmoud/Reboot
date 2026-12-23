@@ -97,6 +97,19 @@ export const IF_WAREHOUSE = `repeat 3 times:
         go to hub
     drop all`;
 
+/** The whole answer at once: it asks first, and one function delivers to either place. */
+export const IDEAL = `function deliver(place):
+    go to place
+    drop all
+
+repeat 3 times:
+    go to scrap pile
+    pick up materials
+    if hub is full:
+        deliver("warehouse")
+    else:
+        deliver("hub")`;
+
 /** One trip, any place: like the tea, where only the sugar changes. */
 export const FUNCTION = `function make_trip(place):
     go to scrap pile

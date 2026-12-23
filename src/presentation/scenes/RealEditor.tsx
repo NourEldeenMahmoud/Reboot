@@ -49,6 +49,10 @@ export interface EditorProps {
   arabic?: boolean;
   /** The program turns over line by line when it appears. */
   flip?: boolean;
+  /** The line to look at, before and after the program is replaced on the slide. */
+  lit?: [number, number];
+  /** More lines than fit at the usual size. */
+  long?: boolean;
   /** Objective id of the chapter 3 lesson the program belongs to; without it, Free Play. */
   lesson?: 'loop';
   /** Opens the code of this building instead of the cart's. */
@@ -97,7 +101,16 @@ function foldAway(): void {
   window.setTimeout(() => old.remove(), 4200);
 }
 
-export function RealEditor({ who, level, arabic = false, lesson, building, flip = false }: EditorProps) {
+export function RealEditor({
+  who,
+  level,
+  arabic = false,
+  lesson,
+  building,
+  flip = false,
+  lit,
+  long,
+}: EditorProps) {
   const edits = useDeck((s) => s.edits);
   const open = useGame((s) => s.terminalMachineId !== null || s.terminalBuildingId !== null);
   useLayoutEffect(() => {
@@ -131,6 +144,8 @@ export function RealEditor({ who, level, arabic = false, lesson, building, flip 
       settings: { ...settings, codeLanguage: arabic ? 'ar' : 'en' },
     });
     return () => {
+      // Moving on before the lines finish turning must not leave them over the next slide.
+      document.querySelectorAll('.pz-old').forEach((n) => n.remove());
       if (arabic) arabicCode = copyCode();
       setCodeLanguage('en');
       document.documentElement.classList.remove('is-ar-code');
@@ -166,7 +181,10 @@ export function RealEditor({ who, level, arabic = false, lesson, building, flip 
   }, [level]);
   if (!open || !stage.world) return null;
   return (
-    <div className={`pz-real is-l${level} ${flip || edits ? 'is-flip' : ''}`}>
+    <div className={`pz-real is-l${level} ${flip || edits ? 'is-flip' : ''} ${long ? 'is-long' : ''}`}>
+      {lit && (
+        <style>{`.pz-real .cm-line:nth-child(${lit[edits ? 1 : 0]}) { box-shadow: inset 0 0 0 4px var(--ui-amber); border-radius: 8px; }`}</style>
+      )}
       {building ? <BuildingTerminal world={stage.world} /> : <Terminal key={edits} world={stage.world} />}
     </div>
   );

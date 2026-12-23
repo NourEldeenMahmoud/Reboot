@@ -1810,6 +1810,29 @@
   color: var(--ui-amber-light);
   animation: head 0.5s 0.1s var(--out) both;
 }
+.pz-stages {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+.pz-steps .pz-stages li {
+  padding: 8px 20px;
+  border: 4px solid var(--ui-ink);
+  border-radius: 14px;
+  background: var(--ui-frame);
+  color: var(--ui-text-light-muted);
+  font-size: 32px;
+  font-weight: 900;
+  animation: pop 0.5s var(--pop) both;
+}
+.pz-steps .pz-stages li::before,
+.pz-steps .pz-stages li::after {
+  display: none !important;
+}
+.pz-steps .pz-stages li.is-on {
+  background: var(--ui-amber);
+  color: var(--ui-ink);
+}
 .pz-steps ol {
   margin-top: 36px;
 }
@@ -1886,6 +1909,89 @@
 .pz-steps ol.is-many li::after {
   top: 32px;
   bottom: -16px;
+}
+.pz-steps .pz-ladder {
+  position: absolute;
+  top: 330px;
+  right: 0;
+  width: 100%;
+  height: 497px;
+  margin: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 7px;
+}
+.pz-steps .pz-ladder li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: rgb(35 39 48 / 0.72);
+  font-size: 27px;
+  line-height: 1.2;
+  transition: background 0.4s;
+}
+.pz-steps .pz-ladder li::before,
+.pz-steps .pz-ladder li::after {
+  display: none;
+}
+.pz-ladder li:nth-child(2) {
+  margin-right: 14px;
+}
+.pz-ladder li:nth-child(3) {
+  margin-right: 28px;
+}
+.pz-ladder li:nth-child(4) {
+  margin-right: 42px;
+}
+.pz-ladder li:nth-child(5) {
+  margin-right: 56px;
+}
+.pz-ladder li:nth-child(6) {
+  margin-right: 70px;
+}
+.pz-ladder b {
+  opacity: 0;
+  font-weight: 900;
+}
+.pz-steps .pz-ladder li.is-done {
+  background: #24584f;
+  color: #fff;
+}
+.pz-ladder li:is(.is-done, .is-now) b {
+  opacity: 1;
+  color: #9fe6da;
+}
+.pz-steps .pz-ladder li.is-now {
+  background: var(--ui-amber);
+  color: var(--ui-ink);
+  animation: pop 0.5s 0.15s var(--pop) both;
+}
+.pz-ladder li.is-now b {
+  color: inherit;
+}
+.pz-words {
+  position: absolute;
+  left: 520px;
+  top: 428px;
+  width: 190px;
+}
+.pz-words li {
+  height: 66px;
+  margin-bottom: 14px;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--ui-ink);
+  border-radius: 16px;
+  background: var(--ui-amber);
+  color: var(--ui-ink);
+  font-size: 42px;
+  font-weight: 900;
+  line-height: 1;
+  animation: pop 0.5s var(--at) var(--pop) both;
 }
 .pz-btn.is-back {
   margin-top: 40px;
@@ -2094,6 +2200,9 @@
 }
 .pz-real .cm-editor {
   font-size: 31px;
+}
+.pz-real.is-long .cm-editor {
+  font-size: 25px;
 }
 .pz-real.is-flip .cm-line {
   animation: turn-in 0.35s both;
@@ -2305,8 +2414,9 @@
 .note-line.is-bridge {
   top: 90px;
   right: 160px;
+  white-space: nowrap;
   width: 1600px;
-  font-size: 104px;
+  font-size: 84px;
   font-weight: 700;
   line-height: 144px;
 }
@@ -3066,7 +3176,7 @@
 }
 .pz-last em {
   color: var(--ui-amber);
-  animation: write 1.1s 4s var(--out) both;
+  animation: chalk-write 1.1s 4s var(--out) both;
 }
 @keyframes rub {
   20% {
@@ -3081,7 +3191,7 @@
     clip-path: inset(-20% 100% -20% 0);
   }
 }
-@keyframes write {
+@keyframes chalk-write {
   from {
     clip-path: inset(-20% 0 -20% 100%);
   }

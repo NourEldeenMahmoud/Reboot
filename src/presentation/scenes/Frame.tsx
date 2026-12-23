@@ -40,6 +40,22 @@ function Content({ beat }: { beat: Beat }): ReactNode {
   return null;
 }
 
+/** From cards to code, climbed from the bottom: every step already reached keeps the word for what it added. */
+function Ladder({ steps, now }: { steps: Array<{ b: Beat; i: number }>; now: number }) {
+  return (
+    <ol className="pz-ladder">
+      {steps
+        .filter(({ b }) => b.rung)
+        .map(({ b, i }) => (
+          <li key={i} className={i < now ? 'is-done' : i === now ? 'is-now' : ''}>
+            <span>{b.title}</span>
+            <b>{b.rung}</b>
+          </li>
+        ))}
+    </ol>
+  );
+}
+
 /** Title, one line, and the steps of this section with the current one lit. */
 function Rail({ beat }: { beat: Beat }) {
   const here = BEATS.indexOf(beat);
@@ -47,19 +63,33 @@ function Rail({ beat }: { beat: Beat }) {
     ({ b }) => b.part === beat.part && b.branch === beat.branch && b.group === beat.group && !b.twin,
   );
   const now = beat.twin ? here - 1 : here;
+  const edited = useDeck((s) => s.edits > 0);
   return (
     <aside className="pz-steps" dir="rtl">
       <div key={beat.title}>
         <h1>{beat.head ?? beat.title}</h1>
         {beat.sub && <p>{beat.sub}</p>}
+        {beat.stages && (
+          <ul className="pz-stages">
+            {beat.stages.map((s, i) => (
+              <li key={s} className={i === Number(edited) ? 'is-on' : ''} hidden={i === 1 && !edited}>
+                {s}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <ol className={group.length > 7 ? 'is-many' : ''}>
-        {group.map(({ b, i }) => (
-          <li key={i} className={i < now ? 'is-done' : i === now ? 'is-now' : ''}>
-            {b.title}
-          </li>
-        ))}
-      </ol>
+      {beat.group === 'levels' ? (
+        <Ladder steps={group} now={now} />
+      ) : (
+        <ol className={group.length > 7 ? 'is-many' : ''}>
+          {group.map(({ b, i }) => (
+            <li key={i} className={i < now ? 'is-done' : i === now ? 'is-now' : ''}>
+              {b.title}
+            </li>
+          ))}
+        </ol>
+      )}
       {beat.glance && (
         <dl key={`${beat.title}-glance`}>
           {beat.glance.map(([label, text], i) => (
@@ -177,6 +207,15 @@ export function Frame({ index, visit }: { index: number; visit: number }) {
           ))}
           {b.jacket && <Jacket />}
           <RealEditor {...live} />
+          {b.words && (
+            <ol className="pz-words">
+              {b.words.map((w, i) => (
+                <li key={i} style={at(1.2 + i * 0.8)}>
+                  {w}
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       )}
       <span className="pz-tag">{tagOf(b)}</span>

@@ -324,7 +324,7 @@ export function ProblemScene({ step }: { step: number }) {
       {step === 3 && (
         <>
           <Line at={0.2} className="is-bridge">
-            ده الشاي اللي بتعمله للضيوف
+            <code dir="ltr">function</code> = الشاي اللي عمله للضيوف
           </Line>
           <svg className="drawing" viewBox="0 0 1920 1080">
             <g transform="translate(330 640) scale(1.5)">

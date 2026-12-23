@@ -6,7 +6,7 @@ import {
   type Branch,
   CHAPTER_GLANCE,
   CHAPTER_PINS,
-  FUNCTION,
+  IDEAL,
   IF_WAIT,
   IF_WAREHOUSE,
   LOOP,
@@ -72,6 +72,12 @@ export interface Beat {
   /** Heading on screen, when the title is too long for it. */
   head?: string;
   sub?: string;
+  /** What is new on this step of the ladder from cards to code. */
+  rung?: string;
+  /** The four cards read out as words, one after another. */
+  words?: string[];
+  /** Before and after the program is replaced on the slide: the second lights up with the new code. */
+  stages?: [string, string];
   screen?: Screen;
   /** The spot in the city the frame grows out of, and the label that points at it first. */
   place?: string;
@@ -321,20 +327,31 @@ const ready = (id: ClipId): Screen | undefined => (CLIPS[id].missing ? undefined
 const LEVELS: Array<Omit<Beat, 'scene' | 'step' | 'part'>> = [
   {
     title: 'كروت',
-    sub: 'يرتّبها ورا بعض',
+    head: 'الطفل هيوصل للكود إزاي؟',
+    sub: 'يبدأ بكروت، من غير ولا سطر كود',
+    rung: 'يرتّب',
+    words: ['روح', 'شيل', 'روح', 'نزّل'],
     screen: { live: { who: 'kid', level: 0, lesson: 'loop' } },
     ...say('7/كروت'),
   },
-  { title: 'بلوكات', sub: 'يركّبها في بعض', screen: { live: { who: 'adult', level: 1 } }, ...say('7/بلوكات') },
+  {
+    title: 'بلوكات',
+    sub: 'يركّب الخطوات في بعض',
+    rung: 'يركّب',
+    screen: { live: { who: 'adult', level: 1 } },
+    ...say('7/بلوكات'),
+  },
   {
     title: 'بلوكات والكود جنبها',
-    sub: 'عينه بتتعوّد على الكود',
+    sub: 'عينه تتعوّد على الكود',
+    rung: 'يشوف',
     screen: { live: { who: 'adult', level: 2 } },
     ...say('7/بلوكات والكود جنبها'),
   },
   {
     title: 'اللغة مش عائق',
-    sub: 'افهم الفكرة بلغتك',
+    sub: 'اللعبة كلها بالعربي، وحتى الكود',
+    rung: 'يفهم',
     screen: { live: { who: 'pro', level: 4, arabic: true } },
     jacket: true,
     notes: SAY['7/اللغة مش عائق'].slice(0, 2),
@@ -343,7 +360,7 @@ const LEVELS: Array<Omit<Beat, 'scene' | 'step' | 'part'>> = [
   {
     title: 'اللغة مش عائق: إنجليزي',
     head: 'اللغة مش عائق',
-    sub: 'وبعدها اقلبها إنجليزي',
+    sub: 'نفس البرنامج، الكلمات بس اتغيّرت',
     twin: true,
     screen: { live: { who: 'pro', level: 4, flip: true } },
     jacket: true,
@@ -352,11 +369,18 @@ const LEVELS: Array<Omit<Beat, 'scene' | 'step' | 'part'>> = [
   },
   {
     title: 'تكملة كود',
-    sub: 'يكمّل السطور بإيده',
+    sub: 'شاف الكود وفهمه، دلوقتي يكمّله',
+    rung: 'يكمّل',
     screen: { live: { who: 'adult', level: 3 } },
     ...say('7/تكملة كود'),
   },
-  { title: 'كود كامل', sub: 'لوحده', screen: { live: { who: 'pro', level: 4 } }, ...say('7/كود كامل') },
+  {
+    title: 'كود كامل',
+    sub: 'بدأ بكروت، ووصل لكود',
+    rung: 'يكتب',
+    screen: { live: { who: 'pro', level: 4 } },
+    ...say('7/كود كامل'),
+  },
 ];
 
 /** Where INSIDE is cut: the question's path, then how it knows the level, then our own model. */
@@ -719,15 +743,17 @@ export const BEATS: Beat[] = [
     step: 1,
     part: PART.ways,
     group: 'solutions',
-    title: 'ابدأ، وبعدين طوّر',
-    sub: '«استنى» بقت «روح المخزن»',
+    title: 'حل بسيط، وطوّره بعدين',
+    sub: 'مش لازم أول حل يبقى الأحسن',
+    stages: ['الأول: تستنى', 'وبعدين: تروح المخزن'],
     place: 'b:warehouse',
-    screen: { live: { who: 'pro', level: 4 } },
-    ...say('6/ابدأ بأي حل، وبعدين طوّره', 6),
+    screen: { live: { who: 'pro', level: 4, lit: [6, 5] } },
+    ...say('6/حل بسيط، وطوّره بعدين', 6),
     cue: () => {
       job(S.haul);
       fullHub('wait', IF_WAIT, 2.2);
-      later(9000, () => {
+      useDeck.setState({ edits: 0 });
+      later(8000, () => {
         fullHub('warehouse', IF_WAREHOUSE, 2.2);
         useDeck.setState((s) => ({ edits: s.edits + 1 }));
       });
@@ -738,14 +764,14 @@ export const BEATS: Beat[] = [
     step: 2,
     part: PART.ways,
     group: 'solutions',
-    title: 'وطوّره كمان',
-    sub: 'زي الشاي، والسكر بيتغيّر',
+    title: 'أو حل مثالي من الأول',
+    sub: 'زي الشاي: الطريقة ثابتة، والمكان بيتغيّر',
     place: 'b:warehouse',
-    screen: { live: { who: 'pro', level: 4 } },
-    ...say('6/وطوّره كمان'),
+    screen: { live: { who: 'pro', level: 4, long: true } },
+    ...say('6/أو حل مثالي من الأول'),
     cue: () => {
       job(S.haul);
-      cart('function', FUNCTION, 1.8, () => emptyHub());
+      fullHub('ideal', IDEAL, 1.8);
     },
   },
   {
@@ -791,7 +817,7 @@ export const BEATS: Beat[] = [
     part: PART.ways,
     group: 'levels',
     title: 'اللعبة بتلاحظ مستواك',
-    sub: 'البلوكات اتفتحت لوحدها، والكروت لسه موجودة',
+    sub: 'هو يلعب، واللعبة تعرف إمتى جاهز',
     place: 'b:hub',
     screen: { clip: 'level-offer' },
     ...say('7/اللعبة بتلاحظ مستواك'),
