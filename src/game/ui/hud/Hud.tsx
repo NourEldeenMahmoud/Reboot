@@ -237,11 +237,15 @@ export function TopBar({ world }: { world: GameWorld }) {
       <div className="tb-group">
         {RESOURCES.map((k) => {
           const rLabel = resourceLabel(k);
+          const demoCap =
+            useGame.getState().demoMode && (k === 'materials' || k === 'supplies')
+              ? world.storageCapacityFor(k)
+              : null;
           return (
             <Stat
               key={k}
               icon={RESOURCE_ICON[k]}
-              value={world.totalStock(k)}
+              value={demoCap !== null && demoCap > 0 ? `${world.totalStock(k)}/${demoCap}` : world.totalStock(k)}
               label={rLabel}
               title={
                 k === 'repairKits'
@@ -498,9 +502,54 @@ function actionIcon(a: ObjectiveAction | undefined): IconName {
 export function MissionTracker({ world }: { world: GameWorld }) {
   useLocale();
   useGame((s) => s.version);
+  const demoMode = useGame((s) => s.demoMode);
   const director = useGame((s) => s.director);
   const coach = useCoachHighlight(world);
   const [collapsed, setCollapsed] = useState(false);
+  if (demoMode) {
+    const steps = [
+      { id: 'scrap', label: t('demo.step1', undefined, 'Gather 4 scrap items from a pile'), done: world.flags.has('hero_gathered_materials') },
+      { id: 'crate', label: t('demo.step2', undefined, 'Deliver scrap to Camp Supply Crate'), done: world.totalStock('materials') >= 4 || world.flags.has('demo_rover_repaired') },
+      { id: 'hub', label: t('demo.stepHub', undefined, 'Boot Central Hub (Binary Decoder)'), done: world.flags.has('hub_powered') },
+      { id: 'buggy', label: t('demo.step3', undefined, 'Repair Scout Buggy (Signal Match)'), done: world.flags.has('demo_rover_repaired') },
+      { id: 'power', label: t('demo.step5', undefined, 'Restore Generator (Logic Gates) & Battery Bank (Power Path)'), done: world.flags.has('generator_powered') && world.flags.has('demo_power_path_done') },
+      { id: 'cart1', label: t('demo.step6', undefined, 'Program Cart-1 for its first delivery'), done: world.flags.has('machine_delivered_hub') },
+    ];
+    const done = steps.filter((s) => s.done).length;
+    return (
+      <section className={`goal card ${collapsed ? 'is-collapsed' : ''}`} aria-label={t('hud.goalsAria', undefined, 'Goals')}>
+        <div className="goal-ribbon">
+          <div>
+            <small>{t('demo.kicker', { done, total: steps.length }, 'HACKATHON DEMO · {done}/{total}')}</small>
+            <b>{t('demo.title', undefined, 'Restore Home Valley')}</b>
+          </div>
+          <button type="button" className="goal-toggle" onClick={() => setCollapsed((c) => !c)}>
+            {collapsed ? '▾' : '▴'}
+          </button>
+        </div>
+        {!collapsed && (
+          <ul className="goal-list">
+            {steps.map((s) => (
+              <li key={s.id} className={`goal-item ${s.done ? 'is-done' : ''}`}>
+                <span className="goal-check" aria-hidden>{s.done ? '✓' : '○'}</span>
+                <span>{s.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {useGame.getState().demoMode && useGame.getState().activeIncident && (
+          <button
+            type="button"
+            className="kit kit-sm kit-rust kit-wide"
+            style={{ marginTop: '0.45rem' }}
+            onClick={() => useGame.setState({ incidentOpen: true })}
+          >
+            {t('inc.openBtn', undefined, 'Inspect Active Incident')}
+          </button>
+        )}
+      </section>
+    );
+  }
   if (!director) return null;
   const v = director.view(world);
   const total = v.objectives.length;
@@ -594,6 +643,7 @@ export function MissionTracker({ world }: { world: GameWorld }) {
 export function ChapterCompleteCard({ world }: { world: GameWorld }) {
   useLocale();
   useGame((s) => s.version);
+  const demoMode = useGame((s) => s.demoMode);
   const notice = useGame((s) => s.chapterComplete);
   const director = useGame((s) => s.director);
   const cinematic = useGame((s) => s.cinematic);
@@ -601,12 +651,12 @@ export function ChapterCompleteCard({ world }: { world: GameWorld }) {
   const hasPendingLearned = Object.keys(LEARNED).some(
     (k) => world.flags.has(doneFlag(k)) && !world.flags.has(seenFlag(k)),
   );
-  const cardVisible = Boolean(notice && !cinematic && !minigame && !hasPendingLearned);
+  const cardVisible = Boolean(notice && !demoMode && !cinematic && !minigame && !hasPendingLearned);
   useHubSpeech(
     (notice?.outro ?? []).map((l) => voiceIdForText(l.text)),
     cardVisible && notice ? `${notice.missionId}@${notice.completedAt}` : null,
   );
-  if (!notice || cinematic || minigame || hasPendingLearned) return null;
+  if (!notice || demoMode || cinematic || minigame || hasPendingLearned) return null;
 
   const stayInValley = () => {
     useGame.setState({ chapterComplete: null, offerDeferred: true, briefOpen: false });
@@ -1341,9 +1391,11 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
         <Row
           k={t('hud.status', undefined, 'Status')}
           v={
-            r.mounted
-              ? t('hud.drivingStatus', undefined, 'Driving (WASD / Right-Click)')
-              : t('hud.parked', undefined, 'Parked')
+            world.roverDamaged
+              ? t('hud.roverDamaged', undefined, 'Damaged · Needs 4 Materials')
+              : r.mounted
+                ? t('hud.drivingStatus', undefined, 'Driving (WASD / Right-Click)')
+                : t('hud.parked', undefined, 'Parked')
           }
         />
         <Row
@@ -1357,7 +1409,7 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
         <Row k={t('hud.headlights', undefined, 'Headlights')} v={hlUpper} />
         <div className="insp-actions">
           <button
-            className={`kit ${r.mounted ? 'kit-amber' : 'kit-teal'}`}
+            className={`kit ${world.roverDamaged ? 'kit-amber' : r.mounted ? 'kit-amber' : 'kit-teal'}`}
             onClick={() => {
               const res = world.toggleRover();
               play(res === 'mounted' ? 'select' : 'click');
@@ -1365,9 +1417,11 @@ function InspectorBody({ world, sel }: { world: GameWorld; sel: EntityRef }) {
               useGame.getState().bump();
             }}
           >
-            {r.mounted
-              ? t('hud.exitSuv', undefined, 'Exit Buggy (V)')
-              : t('hud.driveSuv', undefined, 'Drive Buggy (V)')}
+            {world.roverDamaged
+              ? t('hud.repairBuggy', undefined, 'Repair Buggy (Signal Match)')
+              : r.mounted
+                ? t('hud.exitSuv', undefined, 'Exit Buggy (V)')
+                : t('hud.driveSuv', undefined, 'Drive Buggy (V)')}
           </button>
           <button
             className="kit kit-cream kit-sm"
@@ -1787,6 +1841,21 @@ export function CommandBar({ world }: { world: GameWorld }) {
               {world.logs.length > 0 ? ` (${world.logs.length})` : ''}
             </span>
             <kbd>K</kbd>
+          </button>
+        )}
+        {useGame.getState().demoMode && (
+          <button
+            className={`cmd ${useGame.getState().cyberOpen ? 'on' : ''}`}
+            onClick={() => {
+              useGame.setState((s) => ({ cyberOpen: !s.cyberOpen }));
+              play('click');
+            }}
+            title={t('cyber.cmdTitle', undefined, 'Cyber Defense & Network Scanner')}
+          >
+            <span className={`cmd-tile kit-sq ${useGame.getState().cyberOpen ? 'kit-amber' : 'kit-cream'}`}>
+              <Icon name="power" size={32} />
+            </span>
+            <span className="cmd-label">{t('cyber.cmdLabel', undefined, 'Shield')}</span>
           </button>
         )}
       </nav>

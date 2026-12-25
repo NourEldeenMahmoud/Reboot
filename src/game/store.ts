@@ -18,11 +18,14 @@ import {
 } from './i18n';
 import type { CampaignDirector, HighlightId } from './content/missions';
 import type { BeforeAfterSummary } from './content/workOrders';
+import type { CyberIncidentId } from './cyber/cyberDefense';
+import type { IncidentId } from './incidents/incidents';
 import type { BuildingType } from './sim/defs';
 import type { DialogueLine, EntityRef, I18nVars } from './sim/types';
 import type { GameWorld } from './sim/world';
 
 export type Panel = 'library' | 'programs' | 'build' | 'report' | 'settings' | 'pause' | 'requests' | null;
+export type MiniGameKind = 'hub' | 'generator' | 'radio' | 'scrap' | 'signal-match' | 'power-path';
 
 export interface Toast {
   id: number;
@@ -143,8 +146,25 @@ export interface GameStore {
   placing: { type: BuildingType; rot: number; moveId?: string } | null;
   /** Build card a goal asked for (pulses in the Build menu). */
   buildHighlight: BuildingType | null;
-  /** Guided startup or radio decoding mini-game currently open. */
-  minigame: 'hub' | 'generator' | 'radio' | null;
+  /** Guided startup, radio decoding, or hackathon demo mini-game currently open. */
+  minigame: MiniGameKind | null;
+  /** Resource node id when Scrap Picking mini-game is open. */
+  minigameNodeId: string | null;
+  /** Saved pause/speed state before opening a mini-game, restored on close. */
+  savedSimBeforeMiniGame: { paused: boolean; speed: 1 | 2 | 3 } | null;
+  /** Latest HUB debugging reaction line shown below a machine's error in Terminal. */
+  hubDebugLine: { machineId: string; text: string } | null;
+  /** Active Bug Hunt side panel (Level 1..5), world stays unpaused so player watches Cart-1. */
+  bugHunt: { level: 1 | 2 | 3 | 4 | 5; interference?: boolean } | null;
+  /** Active world incident (Runaway Irrigation, Unauthorized Access, Signal Intrusion). */
+  activeIncident: IncidentId | null;
+  /** Whether the Incident code panel is currently open. */
+  incidentOpen: boolean;
+  /** Cyber Defense system state (active incident + panel open). */
+  cyberIncidentId: CyberIncidentId | null;
+  cyberOpen: boolean;
+  /** True when running in the 5-minute Hackathon Demo mode. */
+  demoMode: boolean;
   /** Fast-forwarding the camp until night or morning (the ⏭ button); null when running normally. */
   skipTo: 'night' | 'morning' | null;
   /** Programs open as text instead of cards (once text editing is unlocked). */
@@ -229,6 +249,15 @@ export const useGame = create<GameStore>()((set, get) => ({
   placing: null,
   buildHighlight: null,
   minigame: null,
+  minigameNodeId: null,
+  savedSimBeforeMiniGame: null,
+  hubDebugLine: null,
+  bugHunt: null,
+  activeIncident: null,
+  incidentOpen: false,
+  cyberIncidentId: 'impostor-device',
+  cyberOpen: false,
+  demoMode: false,
   skipTo: null,
   codeTextMode: false,
   toolboxOpen: false,

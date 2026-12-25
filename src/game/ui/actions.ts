@@ -6,9 +6,40 @@ import { buildingTypeLabel } from '../i18n/content';
 import { BUILDING_DEFS } from '../sim/defs';
 import type { EntityRef } from '../sim/types';
 import type { GameWorld } from '../sim/world';
-import { useGame, type Panel } from '../store';
+import { useGame, type MiniGameKind, type Panel } from '../store';
 
 /** UI actions shared by the HUD, panels and keyboard shortcuts. */
+
+export function openMiniGame(kind: MiniGameKind, nodeId: string | null = null): void {
+  const st = useGame.getState();
+  const saved = st.savedSimBeforeMiniGame ?? {
+    paused: Boolean(st.world?.paused),
+    speed: st.speed,
+  };
+  if (st.world) st.world.paused = true;
+  useGame.setState({
+    minigame: kind,
+    minigameNodeId: nodeId,
+    savedSimBeforeMiniGame: saved,
+  });
+  st.bump();
+}
+
+export function closeMiniGame(): void {
+  const st = useGame.getState();
+  const saved = st.savedSimBeforeMiniGame;
+  if (st.world && saved) {
+    if (saved.paused) st.world.paused = true;
+    else st.world.resume();
+  }
+  useGame.setState({
+    minigame: null,
+    minigameNodeId: null,
+    savedSimBeforeMiniGame: null,
+    ...(saved ? { speed: saved.speed } : {}),
+  });
+  st.bump();
+}
 
 export function openPanel(panel: Panel): void {
   const cur = useGame.getState().panel;
@@ -223,7 +254,7 @@ export function runObjectiveAction(world: GameWorld, action: ObjectiveAction): v
         useGame.setState({ selection: { kind: 'building', id: b.id } });
         focusOn(world, { kind: 'building', id: b.id });
       }
-      useGame.setState({ minigame: action.building });
+      openMiniGame(action.building);
       play('click');
       break;
     }

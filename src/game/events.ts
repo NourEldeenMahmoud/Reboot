@@ -1,3 +1,6 @@
+import { canSpawnIncident, INCIDENTS, pickSettlerReaction } from './incidents/incidents';
+import { classifyDebugError, hubDebugReactor } from './ui/editors/hubDebugReactions';
+import { openMiniGame } from './ui/actions';
 import { UI_THEME } from '../style/uiTheme';
 import { play } from './audio/sfx';
 import { requestSettlerLine } from './assistant/settlerLineClient';
@@ -37,6 +40,23 @@ export function handleGameEvents(world: GameWorld, events: GameEvent[]): void {
         st.floater(e.x, e.z, `+${e.amount} ${resourceLabel(e.kind)}`, RESOURCE_COLOR[e.kind]);
         burst('sparkle', e.x, e.z);
         if (e.by === 'hero' || world.machine(e.by)) play('deliver');
+        if (
+          st.demoMode &&
+          world.machine(e.by) &&
+          !world.flags.has('incident_started_demo') &&
+          canSpawnIncident(st)
+        ) {
+          world.flags.add('incident_started_demo');
+          const m = world.machine(e.by)!;
+          const incId = 'runaway-irrigation';
+          const spec = INCIDENTS[incId];
+          burst('water', m.x, m.z);
+          play('error');
+          const react = pickSettlerReaction(incId, 'problem');
+          world.say([{ speaker: 'mara', text: react }]);
+          st.toast(t(spec.titleKey, undefined, spec.titleFallback), 'warn');
+          useGame.setState({ activeIncident: incId, incidentOpen: true });
+        }
         break;
       case 'picked':
         burst('dust', e.x, e.z);
@@ -70,6 +90,12 @@ export function handleGameEvents(world: GameWorld, events: GameEvent[]): void {
         noteRuntimeError(e.message);
         const m = world.machine(e.machineId);
         play('error');
+        const reaction = st.demoMode
+          ? hubDebugReactor.reactFailure(e.machineId, classifyDebugError(e.message))
+          : null;
+        if (reaction) {
+          useGame.setState({ hubDebugLine: { machineId: e.machineId, text: reaction } });
+        }
         // With its code panel open, the panel already shows the stuck card and explains it.
         if (st.terminalMachineId !== e.machineId) {
           const machineName = m?.name;
@@ -88,7 +114,13 @@ export function handleGameEvents(world: GameWorld, events: GameEvent[]): void {
         break;
       }
       case 'machine-done': {
-        // Keep HUD quiet when a routine program finishes; status dot & inspector already show Idle.
+        if (st.demoMode) {
+          const winLine = hubDebugReactor.reactSuccess(e.machineId);
+          if (winLine) {
+            useGame.setState({ hubDebugLine: null });
+            st.toast(`HUB: "${winLine}"`, 'good');
+          }
+        }
         break;
       }
       case 'settler-arrived': {
@@ -206,10 +238,11 @@ export function handleGameEvents(world: GameWorld, events: GameEvent[]): void {
         useGame.setState({ cinematic: { kind: 'hub-boot', started: performance.now(), duration: 6 } });
         break;
       }
-      case 'minigame-ready':
+      case 'minigame-ready': {
         play('unlock');
-        useGame.setState({ minigame: e.kind });
+        openMiniGame(e.kind, e.nodeId ?? null);
         break;
+      }
       case 'toast':
         st.toast(e.text, e.tone, e.key, e.vars);
         break;

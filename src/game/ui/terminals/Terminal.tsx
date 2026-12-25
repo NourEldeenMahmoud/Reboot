@@ -1389,6 +1389,11 @@ function CodePane({
               )}
             </strong>
             <small>{explainRuntimeError(err.message)}</small>
+            {useGame.getState().hubDebugLine?.machineId === machine.id && (
+              <small className="hub-dbg-line">
+                <b>HUB:</b> {useGame.getState().hubDebugLine!.text}
+              </small>
+            )}
             {pageForError(world, err.message) && (
               <button
                 className="kit kit-cream kit-sm"

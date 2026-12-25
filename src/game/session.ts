@@ -100,6 +100,7 @@ export function newGame(): void {
     ...RESET(),
     world,
     director,
+    demoMode: false,
     screen: 'game',
     speed: 1,
     briefOpen: false,
@@ -107,6 +108,73 @@ export function newGame(): void {
   });
   startOpeningFilm();
   startAmbience();
+}
+
+/** Starts or resets the 5–6 minute Hackathon Playtest Demo without touching campaign saves. */
+export function startDemo(): void {
+  const { world: w, director: d } = freshWorld();
+  w.flags.add('demo_mode');
+  w.flags.add('library_open');
+  w.roverDamaged = true;
+
+  // Keep Central Hub (Binary Decoder) and Generator (Logic Gates) intact; place a damaged Battery Bank (substation) for Power Path.
+  const hub = w.buildings.find((b) => b.type === 'hub');
+  if (hub) {
+    hub.delivered = hub.required;
+    hub.storageCap = 0;
+  }
+  const gen = w.buildings.find((b) => b.type === 'generator');
+  if (gen) gen.delivered = gen.required;
+  if (!w.buildings.some((b) => b.type === 'substation')) {
+    const sub = w.addBuilding('substation', -18, 22, 0, 'damaged');
+    sub.delivered = sub.required;
+  }
+
+  // Place separate Materials (320) and Food (320) storage crates near the starting area.
+  if (!w.buildings.some((b) => b.type === 'warehouse')) {
+    const matCrate = w.addBuilding('warehouse', -54, 8, 0, 'operational');
+    matCrate.name = 'materials crate';
+    matCrate.storageKind = 'materials';
+    matCrate.storageCap = 320;
+
+    const foodCrate = w.addBuilding('warehouse', -42, -10, 0, 'operational');
+    foodCrate.name = 'food crate';
+    foodCrate.storageKind = 'supplies';
+    foodCrate.storageCap = 320;
+  }
+
+  // Ensure Cart-1 is ready for Step 6 programming.
+  const hauler = w.machines.find((m) => m.name === 'Hauler' || m.name === 'Cart-1');
+  if (hauler) {
+    hauler.state = 'idle';
+    hauler.name = 'Cart-1';
+    w.flags.add('shutdown_hauler');
+    w.flags.add('repaired_hauler');
+  }
+
+  w.say([
+    {
+      speaker: 'hub',
+      text: 'Welcome to Home Valley! Right-click a glowing scrap pile to gather 4 items, deliver them to the Camp Supply Crate, then repair the Scout Buggy.',
+    },
+  ]);
+
+  useGame.setState({
+    ...RESET(),
+    world: w,
+    director: d,
+    demoMode: true,
+    screen: 'game',
+    speed: 1,
+    briefOpen: false,
+    onboardingOpen: false,
+    cinematic: null,
+  });
+  startAmbience();
+}
+
+export function resetDemo(): void {
+  startDemo();
 }
 
 /** Jumps directly into any chapter (1–9 or Free Play) with a ready-to-test world state. */

@@ -12,6 +12,7 @@ import {
   type ScriptHost,
   type Value,
 } from '../../script';
+import { createScrapPileItems, type ScrapItem } from '../ui/panels/ScrapPickingMiniGame';
 import { GridPathfinder, type WalkableGridData } from '../../sim/pathfinding';
 import { CampVoiceRuntime, type VoiceContext } from '../content/campVoices';
 import {
@@ -167,6 +168,10 @@ export class GameWorld {
   hero: Hero;
   /** Personal drivable Scout SUV for fast valley exploration, night scouting, and field scanning. */
   rover: Rover;
+  /** True in Hackathon Demo until Signal Match repairs the buggy. */
+  roverDamaged = false;
+  /** Persistent 9-item scrap arrangements per scrap pile node id (for Scrap Picking mini-game). */
+  scrapPiles = new Map<string, ScrapItem[]>();
   /** Live screen-aligned world-space drive direction (dx, dz) + Shift boost while mounted in the Scout Buggy. */
   roverInput = { x: 0, z: 0, boost: false };
   /** Inverse of simulation speed (1 / speed) so WASD driving stays controllable even at 3x speed. */
@@ -329,11 +334,15 @@ export class GameWorld {
     return this.programs.find((p) => p.id === id);
   }
 
+  buildingStorageCap(b: Building): number {
+    return b.storageCap ?? BUILDING_DEFS[b.type].storage;
+  }
+
   /** Total stock of a resource across all operational stores. */
   totalStock(kind: ResourceKind): number {
     let n = 0;
     for (const b of this.buildings) {
-      if (BUILDING_DEFS[b.type].storage > 0 || b.type === 'farm' || b.type === 'workshop') n += b.stock[kind];
+      if (this.buildingStorageCap(b) > 0 || b.type === 'farm' || b.type === 'workshop') n += b.stock[kind];
     }
     return n;
   }
@@ -341,12 +350,18 @@ export class GameWorld {
   storageCapacity(): number {
     return this.buildings
       .filter((b) => b.state === 'operational')
-      .reduce((n, b) => n + BUILDING_DEFS[b.type].storage, 0);
+      .reduce((n, b) => n + this.buildingStorageCap(b), 0);
+  }
+
+  storageCapacityFor(kind: 'materials' | 'supplies'): number {
+    return this.buildings
+      .filter((b) => b.state === 'operational' && (!b.storageKind || b.storageKind === kind))
+      .reduce((n, b) => n + this.buildingStorageCap(b), 0);
   }
 
   storageUsed(): number {
     return this.buildings.reduce(
-      (n, b) => n + (BUILDING_DEFS[b.type].storage > 0 ? stockTotal(b.stock) : 0),
+      (n, b) => n + (this.buildingStorageCap(b) > 0 ? stockTotal(b.stock) : 0),
       0,
     );
   }
@@ -370,9 +385,13 @@ export class GameWorld {
     return this.director.s.missionIndex >= BALANCE.logisticsFromChapter - 1;
   }
 
-  freeSpace(b: Building): number {
-    const cap = BUILDING_DEFS[b.type].storage;
+  freeSpace(b: Building, kind?: ResourceKind): number {
+    const cap = this.buildingStorageCap(b);
     if (cap <= 0 || b.state !== 'operational') return 0;
+    if (b.storageKind && kind) {
+      const allowed = kind === b.storageKind || (b.storageKind === 'materials' && kind === 'repairKits');
+      if (!allowed) return 0;
+    }
     return Math.max(0, cap - stockTotal(b.stock));
   }
 
@@ -1021,7 +1040,7 @@ export class GameWorld {
     if (b.type === 'workshop' && kind === 'materials' && this.logisticsEnabled()) {
       return b.stock.materials < BALANCE.bufferCapacity ? 'store' : 'none';
     }
-    if (this.freeSpace(b) > 0) return 'store';
+    if (this.freeSpace(b, kind) > 0) return 'store';
     return 'none';
   }
 
@@ -1045,7 +1064,7 @@ export class GameWorld {
       const cap =
         b.type === 'workshop' && kind === 'materials'
           ? Math.max(0, BALANCE.bufferCapacity - b.stock.materials)
-          : this.freeSpace(b);
+          : this.freeSpace(b, kind);
       put = Math.min(amount, cap);
       b.stock[kind] += put;
     }
@@ -1264,6 +1283,17 @@ export class GameWorld {
       return 'dismounted';
     }
     if (dist(h, r) <= 6.5) {
+      if (this.roverDamaged) {
+        if (this.totalStock('materials') < 4) {
+          this.emit({
+            type: 'hero-blocked',
+            message: 'Repairing the Scout Buggy takes 4 Materials. Deliver scrap to the Camp Supply Crate first.',
+          });
+          return 'walking';
+        }
+        this.emit({ type: 'minigame-ready', buildingId: '', kind: 'signal-match' });
+        return 'walking';
+      }
       r.mounted = true;
       h.x = r.x;
       h.z = r.z;
@@ -1396,6 +1426,66 @@ export class GameWorld {
     if (this.totalStock('materials') < need)
       return `Fixing the ${BUILDING_DEFS[b.type].label} takes ${need} Materials. Gather some from a scrap pile.`;
     return null;
+  }
+
+  getOrCreateScrapPile(nodeId: string): ScrapItem[] {
+    let items = this.scrapPiles.get(nodeId);
+    if (!items) {
+      const n = this.node(nodeId);
+      const remaining = n ? n.amount : 16;
+      const pileKind = n?.kind === 'supplies' ? 'supplies' : 'materials';
+      items = createScrapPileItems(() => this.rand(), remaining, pileKind);
+      this.scrapPiles.set(nodeId, items);
+    }
+    return items;
+  }
+
+  /** Completes Scrap/Food Picking: deducts 1 from the pile per picked item and puts the scaled reward in the hero's hands. */
+  completeScrapPicking(nodeId: string, totalMaterials: number, pickedCount = 1): boolean {
+    const n = this.node(nodeId);
+    if (!n || n.amount <= 0) return false;
+    const pileLoss = Math.min(n.amount, Math.max(1, Math.round(pickedCount)));
+    const gained = Math.max(0, Math.round(totalMaterials));
+    n.amount -= pileLoss;
+    this.scrapPiles.delete(nodeId);
+    this.hero.carrying = { kind: n.kind, amount: gained };
+    this.hero.task = { kind: 'none' };
+    this.hero.status = n.kind === 'supplies' ? 'Carrying food' : 'Carrying salvage';
+    this.flags.add(n.kind === 'supplies' ? 'hero_gathered_supplies' : 'hero_gathered_materials');
+    this.emit({ type: 'picked', x: n.x, z: n.z, kind: n.kind, amount: gained, by: 'hero' });
+    return true;
+  }
+
+  /** Completes Signal Match: spends 4 Materials from storage and makes the Scout Buggy drivable. */
+  completeSignalMatch(): boolean {
+    if (!this.roverDamaged || this.totalStock('materials') < 4) return false;
+    let rem = 4;
+    for (const b of this.buildings) {
+      if (rem <= 0) break;
+      const take = Math.min(rem, b.stock.materials);
+      if (take > 0) {
+        b.stock.materials -= take;
+        rem -= take;
+      }
+    }
+    this.roverDamaged = false;
+    this.rover.headlights = 'on';
+    this.flags.add('demo_rover_repaired');
+    this.emit({ type: 'repaired', x: this.rover.x, z: this.rover.z, label: 'Scout Buggy' });
+    return true;
+  }
+
+  /** Completes Power Path on the Battery Bank (substation) in Hackathon Demo without replacing Generator Logic Gates. */
+  completePowerPath(): boolean {
+    const b = this.buildings.find((x) => x.type === 'substation' && x.state === 'damaged');
+    if (!b) return false;
+    b.delivered = b.required;
+    b.state = 'operational';
+    b.progress = 1;
+    this.flags.add('demo_power_path_done');
+    this.emit({ type: 'repaired', x: b.x, z: b.z, label: BUILDING_DEFS[b.type].label });
+    this.updatePower();
+    return true;
   }
 
   /** Completes the guided boot/startup mini-game for a repaired Hub or Generator. */
@@ -1576,6 +1666,51 @@ export class GameWorld {
       r.speed = dt > 0 ? moved / dt : 0;
     }
     if (!arrived) {
+      if (this.flags.has('demo_mode') && !r.mounted) {
+        if (t.kind === 'gather') {
+          const n = this.node(t.nodeId);
+          if (n && (n.kind === 'materials' || n.kind === 'supplies') && n.amount > 0 && dist(h, n) <= 3.6) {
+            h.path = [];
+            h.task = { kind: 'none' };
+            h.status = 'Ready';
+            h.clip = 'Idle_Loop';
+            this.emit({ type: 'minigame-ready', buildingId: '', kind: 'scrap', nodeId: n.id });
+            return;
+          }
+        } else if (t.kind === 'mountRover' && this.roverDamaged && dist(h, r) <= 4.5) {
+          h.path = [];
+          h.task = { kind: 'none' };
+          h.status = 'Ready';
+          h.clip = 'Idle_Loop';
+          if (this.totalStock('materials') < 4) {
+            this.emit({
+              type: 'hero-blocked',
+              message: 'Repairing the Scout Buggy takes 4 Materials. Deliver scrap to the Camp Supply Crate first.',
+            });
+          } else {
+            this.emit({ type: 'minigame-ready', buildingId: '', kind: 'signal-match' });
+          }
+          return;
+        } else if (t.kind === 'fix') {
+          const b = this.building(t.buildingId);
+          if (b && dist(h, { x: b.accessX, z: b.accessZ }) <= 4.0) {
+            if (b.type === 'hub' || b.type === 'generator' || (this.flags.has('demo_mode') && b.type === 'substation')) {
+              if (b.delivered >= b.required) {
+                h.path = [];
+                h.task = { kind: 'none' };
+                h.status = 'Ready';
+                h.clip = 'Idle_Loop';
+                this.emit({
+                  type: 'minigame-ready',
+                  buildingId: b.id,
+                  kind: b.type === 'substation' ? 'power-path' : b.type,
+                });
+                return;
+              }
+            }
+          }
+        }
+      }
       h.clip = walkClip;
       return;
     }
@@ -1584,6 +1719,20 @@ export class GameWorld {
         h.clip = 'Idle_Loop';
         return;
       case 'mountRover':
+        if (this.roverDamaged) {
+          h.task = { kind: 'none' };
+          h.status = 'Ready';
+          h.clip = 'Idle_Loop';
+          if (this.totalStock('materials') < 4) {
+            this.emit({
+              type: 'hero-blocked',
+              message: 'Repairing the Scout Buggy takes 4 Materials. Deliver scrap to the Camp Supply Crate first.',
+            });
+          } else {
+            this.emit({ type: 'minigame-ready', buildingId: '', kind: 'signal-match' });
+          }
+          return;
+        }
         r.mounted = true;
         h.x = r.x;
         h.z = r.z;
@@ -1605,6 +1754,13 @@ export class GameWorld {
           return;
         }
         this.face(h, n, dt);
+        if (this.flags.has('demo_mode') && !this.rover.mounted && (n.kind === 'materials' || n.kind === 'supplies') && n.amount > 0) {
+          h.task = { kind: 'none' };
+          h.status = 'Ready';
+          h.clip = 'Idle_Loop';
+          this.emit({ type: 'minigame-ready', buildingId: '', kind: 'scrap', nodeId: n.id });
+          return;
+        }
         if (t.phase === 'to-node') {
           t.phase = 'work';
           t.timer = this.logisticsEnabled() && !this.rover.mounted ? BALANCE.heroGatherSecondsLate : BALANCE.heroGatherSeconds;
@@ -1733,6 +1889,22 @@ export class GameWorld {
         }
         this.face(h, b, dt);
         if (t.phase === 'to') {
+          if (b.type === 'substation' && this.flags.has('demo_mode')) {
+            h.task = { kind: 'none' };
+            h.status = 'Ready';
+            h.clip = 'Idle_Loop';
+            this.emit({ type: 'minigame-ready', buildingId: b.id, kind: 'power-path' });
+            return;
+          }
+          if (b.type === 'hub' || b.type === 'generator') {
+            if (b.delivered >= b.required) {
+              h.task = { kind: 'none' };
+              h.status = 'Ready';
+              h.clip = 'Idle_Loop';
+              this.emit({ type: 'minigame-ready', buildingId: b.id, kind: b.type });
+              return;
+            }
+          }
           const blocked = this.fixBlocker(b);
           if (blocked) {
             this.emit({ type: 'hero-blocked', message: blocked });

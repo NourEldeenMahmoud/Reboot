@@ -9,9 +9,10 @@ import type { GameWorld } from './sim/world';
 import { ensureBackdropWorld } from './session';
 import { GameCanvas } from './scene/GameCanvas';
 import { isTypingTarget } from './scene/sceneUtils';
+import { resetDemo } from './session';
 import { preloadGameModels } from './scene/models';
 import { useGame } from './store';
-import { focusOn, openCode, openPanel, togglePause } from './ui/actions';
+import { closeMiniGame, focusOn, openCode, openPanel, togglePause } from './ui/actions';
 import { getHudFocusMode, isHudSlotHidden, type HudSlot } from './ui/hudFocus';
 import {
   // Removed unused ChapterBriefCard, ChapterCompleteCard, BeforeAfterCard imports (now ConceptCard).
@@ -25,6 +26,9 @@ import {
   TopBar,
 } from './ui/hud/Hud';
 import { BuildMenu, LibraryPanel, PauseMenu, ProgramsPanel, SettingsPanel } from './ui/panels/Panels';
+import { BugHuntPanel } from './ui/panels/BugHuntPanel';
+import { IncidentPanel } from './ui/panels/IncidentPanel';
+import { CyberDefensePanel } from './ui/panels/CyberDefensePanel';
 import { BuildingCard } from './ui/terminals/BuildingCard';
 import { RecipeStrip } from './ui/panels/RecipeStrip';
 import { LogConsole } from './ui/hud/LogConsole';
@@ -269,6 +273,9 @@ export function GameHud({ world }: { world: GameWorld }) {
       )}
       {panel === 'settings' && <SettingsPanel />}
       {panel === 'pause' && <PauseMenu />}
+      {useGame((s) => s.demoMode) && <BugHuntPanel world={world} />}
+      {useGame((s) => s.demoMode) && <IncidentPanel world={world} />}
+      {useGame((s) => s.demoMode) && <CyberDefensePanel world={world} />}
       <MiniGameModal world={world} />
       <ConceptCard world={world} />
       <StoryVoice world={world} />
@@ -292,7 +299,10 @@ export function useGameKeys(world: GameWorld | null) {
           return;
         }
         e.preventDefault();
-        if (st.minigame) useGame.setState({ minigame: null });
+        if (st.minigame) closeMiniGame();
+        else if (st.cyberOpen) useGame.setState({ cyberOpen: false });
+        else if (st.incidentOpen) useGame.setState({ incidentOpen: false });
+        else if (st.bugHunt) useGame.setState({ bugHunt: null });
         else if (st.chapterComplete) useGame.setState({ chapterComplete: null, offerDeferred: true });
         else if (st.assistantOpen) useGame.setState({ assistantOpen: false });
         else if (st.placing) useGame.setState({ placing: null });
@@ -307,6 +317,12 @@ export function useGameKeys(world: GameWorld | null) {
           });
         else if (st.selection) useGame.setState({ selection: null });
         else useGame.setState({ panel: 'pause' });
+        return;
+      }
+      if (e.altKey && e.code === 'KeyR' && st.demoMode) {
+        e.preventDefault();
+        play('boot');
+        resetDemo();
         return;
       }
       if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;

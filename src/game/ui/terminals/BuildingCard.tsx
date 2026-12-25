@@ -9,7 +9,7 @@ import { isCartWorkOrder } from '../../content/workOrders';
 import { BUILDING_DEFS, RESOURCE_LABEL, RESOURCES, type BuildingType } from '../../sim/defs';
 import type { GameWorld } from '../../sim/world';
 import { useGame } from '../../store';
-import { openCode, openLibrary } from '../actions';
+import { openCode, openLibrary, openMiniGame } from '../actions';
 import { describeBuilding, type Need } from './buildingInfo';
 import { BUILDING_ICON } from '../iconMaps';
 import { Icon } from '../Icons';
@@ -403,7 +403,7 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
               className="kit kit-amber bt-pulse"
               aria-label={tower?.actionLabel ?? t('tower.teen.signal-ready.action', undefined, 'Decode signal')}
               onClick={() => {
-                useGame.setState({ minigame: 'radio' });
+                openMiniGame('radio');
                 play('click');
               }}
             >
@@ -493,21 +493,24 @@ export function BuildingCard({ world, id }: { world: GameWorld; id: string }) {
           </button>
         )}
         {b.state === 'damaged' &&
-          (b.type === 'hub' || b.type === 'generator') &&
+          (b.type === 'hub' || b.type === 'generator' || (useGame.getState().demoMode && b.type === 'substation')) &&
           b.delivered >= b.required && (
             <button
               className="kit kit-teal"
               onClick={() => {
-                useGame.setState({ minigame: b.type as 'hub' | 'generator' });
+                const kind = b.type === 'substation' ? 'power-path' : (b.type as 'hub' | 'generator');
+                openMiniGame(kind);
                 play('click');
               }}
             >
               {b.type === 'hub'
                 ? t('bcard.bootHub', undefined, 'Boot Hub')
-                : t('bcard.startGenerator', undefined, 'Start Generator')}
+                : b.type === 'substation'
+                  ? t('bcard.powerPath', undefined, 'Route Power Path')
+                  : t('bcard.startGenerator', undefined, 'Start Generator')}
             </button>
           )}
-        {b.state === 'damaged' && b.type !== 'hub' && b.type !== 'generator' && (
+        {b.state === 'damaged' && b.type !== 'hub' && b.type !== 'generator' && !(useGame.getState().demoMode && b.type === 'substation') && (
           <button
             className="kit kit-amber"
             disabled={Boolean(blocker)}

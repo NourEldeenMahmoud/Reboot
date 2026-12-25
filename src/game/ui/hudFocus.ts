@@ -1,4 +1,4 @@
-import type { Panel } from '../store';
+import type { MiniGameKind, Panel } from '../store';
 
 /**
  * Single source of truth for HUD focus & panel exclusion.
@@ -25,7 +25,7 @@ export type HudSlot =
 export interface HudFocusInput {
   panel: Panel;
   hasTerminal: boolean;
-  minigame: 'hub' | 'generator' | 'radio' | null;
+  minigame: MiniGameKind | null;
   conceptCardOpen: boolean;
   onboardingOpen: boolean;
 }

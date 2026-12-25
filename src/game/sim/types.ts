@@ -46,6 +46,10 @@ export interface Building {
   /** Materials required for construction or repair. */
   required: number;
   stock: Stock;
+  /** Optional dedicated resource type for separated storage buildings (e.g., demo materials vs food crates). */
+  storageKind?: 'materials' | 'supplies';
+  /** Optional override for this building's storage capacity. */
+  storageCap?: number;
   powered: boolean;
   /** Settler ids working here. */
   workers: string[];
@@ -263,7 +267,7 @@ export type GameEvent =
   | { type: 'mission-done'; missionId: string }
   | { type: 'tier'; tier: SettlementTier }
   | { type: 'hub-boot' }
-  | { type: 'minigame-ready'; buildingId: string; kind: 'hub' | 'generator' | 'radio' }
+  | { type: 'minigame-ready'; buildingId: string; kind: 'hub' | 'generator' | 'radio' | 'scrap' | 'signal-match' | 'power-path'; nodeId?: string }
   | { type: 'toast'; text: string; tone: 'info' | 'good' | 'warn'; key?: string; vars?: I18nVars }
   | { type: 'say'; machineId: string; text: string }
   | { type: 'impact'; x: number; z: number; strength: number }

@@ -3,7 +3,7 @@ import { useProgress } from '@react-three/drei';
 import { play } from '../../audio/sfx';
 import { filmRuntime } from '../../cinematic/runtime';
 import { LOCALE_OPTIONS, t, tp, useLocale } from '../../i18n';
-import { loadGame, newGame, saveInfo } from '../../session';
+import { loadGame, newGame, saveInfo, startDemo } from '../../session';
 import { enterJourney } from '../../journey/sessionBridge';
 import { useGame } from '../../store';
 import { ChapterSelectPanel, SettingsPanel } from './Panels';
@@ -265,6 +265,11 @@ export function TitleScreen() {
             label={t('title.newGame', undefined, 'New game')}
             hint={t('title.newGameHint', undefined, 'Wake the valley, one machine at a time')}
             onClick={startNew}
+          />
+          <MenuButton
+            label={t('title.hackathonDemo', undefined, 'Hackathon Demo')}
+            hint={t('title.hackathonDemoHint', undefined, '5-min playable intro: Scrap Picking, Signal Match & Power Path')}
+            onClick={() => go(startDemo)}
           />
           <MenuButton
             label={t('title.chapterSelect', undefined, 'Chapter select')}

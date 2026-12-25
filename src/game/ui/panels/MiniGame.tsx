@@ -3,25 +3,33 @@ import { play } from '../../audio/sfx';
 import { useI18n } from '../../i18n';
 import type { GameWorld, RadioSignal } from '../../sim/world';
 import { useGame } from '../../store';
+import { closeMiniGame } from '../actions';
 import { Icon } from '../Icons';
+import { PowerPathMiniGame } from './PowerPathMiniGame';
+import { ScrapPickingMiniGame } from './ScrapPickingMiniGame';
+import { SignalMatchMiniGame } from './SignalMatchMiniGame';
 
-/** Playable CS-themed mini-games: Binary Encoding (Central Hub), Logic Gates (Generator), and Radio Encoding (Comm Tower). */
+/** Playable CS-themed mini-games: Binary Encoding (Central Hub), Logic Gates (Generator), Radio Encoding (Comm Tower), plus Hackathon Demo mini-games. */
 export function MiniGameModal({ world }: { world: GameWorld }) {
   const { t } = useI18n();
   const kind = useGame((s) => s.minigame);
+  const nodeId = useGame((s) => s.minigameNodeId);
   if (!kind) return null;
   const close = () => {
-    useGame.setState({ minigame: null });
+    closeMiniGame();
     play('click');
   };
   const finish = () => {
     if (kind === 'radio') {
       world.completeRadioDecode();
-    } else {
+    } else if (kind === 'signal-match') {
+      world.completeSignalMatch();
+    } else if (kind === 'power-path') {
+      world.completePowerPath();
+    } else if (kind === 'hub' || kind === 'generator') {
       world.completeMinigame(kind);
     }
-    useGame.setState({ minigame: null });
-    useGame.getState().bump();
+    closeMiniGame();
   };
   return (
     <div className="minigame-backdrop" role="dialog" aria-modal="true" aria-label={t('mg.aria')}>
@@ -30,8 +38,29 @@ export function MiniGameModal({ world }: { world: GameWorld }) {
           <BinaryEncoderMiniGame onFinish={finish} onClose={close} />
         ) : kind === 'generator' ? (
           <LogicGatesMiniGame onFinish={finish} onClose={close} />
-        ) : (
+        ) : kind === 'radio' ? (
           <RadioDecoderMiniGame signal={world.radioSignal()} onFinish={finish} onClose={close} />
+        ) : kind === 'scrap' && nodeId ? (
+          (() => {
+            const pileNode = world.node(nodeId);
+            return (
+              <ScrapPickingMiniGame
+                items={world.getOrCreateScrapPile(nodeId)}
+                pileKind={pileNode?.kind === 'supplies' ? 'supplies' : 'materials'}
+                remainingAmount={pileNode?.amount}
+                maxAmount={pileNode?.max}
+                onGrab={(totalMaterials, pickedCount) => {
+                  world.completeScrapPicking(nodeId, totalMaterials, pickedCount);
+                  closeMiniGame();
+                }}
+                onClose={close}
+              />
+            );
+          })()
+        ) : kind === 'signal-match' ? (
+          <SignalMatchMiniGame onFinish={finish} onClose={close} />
+        ) : (
+          <PowerPathMiniGame onFinish={finish} onClose={close} />
         )}
       </div>
     </div>

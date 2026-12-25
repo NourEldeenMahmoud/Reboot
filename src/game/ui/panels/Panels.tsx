@@ -68,7 +68,7 @@ import {
   type ScriptScope,
   type VaultScript,
 } from '../../content/scriptVault';
-import { CHAPTER_PRESETS, jumpToChapter, loadGame, quitToTitle, saveGame, saveInfo } from '../../session';
+import { CHAPTER_PRESETS, jumpToChapter, loadGame, quitToTitle, resetDemo, saveGame, saveInfo } from '../../session';
 import {
   clearJournalOnNewGameEnabled,
   clearLearningJournal,
@@ -1722,6 +1722,7 @@ export function ChapterSelectPanel({ onClose }: { onClose: () => void }) {
 export function PauseMenu() {
   const locale = useLocale();
   const [sub, setSub] = useState<'menu' | 'settings' | 'chapters'>('menu');
+  const demoMode = useGame((s) => s.demoMode);
   const info = saveInfo();
   if (sub === 'settings') return <SettingsPanel onClose={() => setSub('menu')} />;
   if (sub === 'chapters') return <ChapterSelectPanel onClose={() => setSub('menu')} />;
@@ -1732,6 +1733,17 @@ export function PauseMenu() {
         <button className="kit kit-amber kit-wide" onClick={() => useGame.setState({ panel: null })}>
           {t('pause.resume', undefined, 'Resume')}
         </button>
+        {demoMode && (
+          <button
+            className="kit kit-teal kit-wide"
+            onClick={() => {
+              play('boot');
+              resetDemo();
+            }}
+          >
+            {t('pause.resetDemo', undefined, 'Reset Demo (Alt+R)')}
+          </button>
+        )}
         <button className="kit kit-teal kit-wide" onClick={() => setSub('chapters')}>
           {t('pause.chapterSelect', undefined, 'Chapter select')}
         </button>
